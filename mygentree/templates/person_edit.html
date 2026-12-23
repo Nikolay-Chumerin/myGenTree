@@ -4,8 +4,12 @@
 {% block content %}
 <div class="page-head">
   <div><p class="eyebrow">{{ _('New record') if is_new else _('Edit record') }}</p><h1>{{ _('Add a person') if is_new else display_name(person) }}</h1></div>
+  <div class="actions">
+    <button class="btn btn-primary" type="submit" form="person-form">{{ _('Create person') if is_new else _('Save changes') }}</button>
+    <a class="btn btn-ghost" href="{{ url_for('people.person_view', pid=person.id) if not is_new else url_for('people.people_list') }}">{{ _("Cancel") }}</a>
+  </div>
 </div>
-<form method="post" class="editor stack">
+<form method="post" class="editor stack" id="person-form">
   {{ csrf() }}
   <section class="card">
     <h2>{{ _("Names") }}</h2>
@@ -35,7 +39,7 @@
     {{ citation_rows(person.sources, tree) }}
     <p class="hint">{{ _("Need a new source?") }} <a href="{{ url_for('people.sources') }}" target="_blank">{{ _("Manage sources") }}</a> {{ _("(opens in a new tab)") }}</p>
   </section>
-  <div class="actions">
+  <div class="actions sticky-actions">
     <button class="btn btn-primary" type="submit">{{ _('Create person') if is_new else _('Save changes') }}</button>
     <a class="btn btn-ghost" href="{{ url_for('people.person_view', pid=person.id) if not is_new else url_for('people.people_list') }}">{{ _("Cancel") }}</a>
   </div>

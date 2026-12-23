@@ -158,6 +158,8 @@ small, .small { font-size: .85rem; }
 .avatar { width: 28px; height: 28px; border-radius: 50%; object-fit: cover; vertical-align: middle; margin-right: .5rem; box-shadow: 0 0 0 1px var(--rule); background: var(--paper-2); }
 .avatar.empty { display: inline-block; background: repeating-linear-gradient(45deg, var(--paper-2) 0 3px, var(--paper-3) 3px 4px); }
 .hero-actions, .actions { display: flex; gap: .5rem; flex-wrap: wrap; align-items: center; }
+/* long forms keep their submit bar in view */
+.sticky-actions { position: sticky; bottom: 0; z-index: 5; padding: .7rem 0; background: var(--paper); border-top: 1px solid var(--rule); }
 .grid-2 { display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap: 1.2rem; }
 .profile-grid { display: grid; grid-template-columns: minmax(0, 1.6fr) minmax(280px, 1fr); gap: 1.4rem; align-items: start; }
 @media (max-width: 820px) { .profile-grid { grid-template-columns: 1fr; } }

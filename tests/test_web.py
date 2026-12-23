@@ -561,3 +561,11 @@ def test_native_name_shown_first_in_russian_ui(client):
     r = post(client, "/people/new", given_names="Solo", surname="Latin")
     html = client.get(r.headers["Location"]).get_data(as_text=True)
     assert html.count("Solo Latin") == 2  # <title> and <h1>
+
+
+def test_person_editor_has_save_button_at_top_and_bottom(app, client):
+    tree, gp, p, c = seeded(app)
+    html = client.get(f"/people/{p['id']}/edit").get_data(as_text=True)
+    assert html.count(">Save changes</button>") == 2
+    assert 'id="person-form"' in html and 'type="submit" form="person-form"' in html
+    assert 'class="actions sticky-actions"' in html
