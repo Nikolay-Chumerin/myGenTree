@@ -111,9 +111,18 @@ def create_app(config=None):
             alt = model.join_name(person, not native)
             primary = model.join_name(person, native)
             return alt if alt and primary and alt != primary else ""
-        return model.display_name(person, native)
+        return model.display_name(person, native, i18n.date_words())
+
+    def surname_first(person):
+        return model.surname_first(person, i18n.prefer_native(), i18n.date_words())
+
+    def by_surname(people):
+        native = i18n.prefer_native()
+        return sorted(people, key=lambda p: model.surname_sort_key(p, native))
 
     def initials(person):
+        if not (model.join_name(person) or model.join_name(person, True)):
+            return "?"
         words = [w for w in display_name(person).replace("(", "").split() if w[:1].isalpha()]
         return "".join(w[0].upper() for w in words[:2]) or "·"
 
@@ -121,6 +130,7 @@ def create_app(config=None):
     app.jinja_env.globals.update(
         _=i18n._, _n=i18n._n, living_label=i18n.living_label, status_label=i18n.status_label,
         csrf_token=auth.csrf_token, display_name=display_name, initials=initials,
+        surname_first=surname_first, by_surname=by_surname,
         display_date=lambda value: display_date(value, i18n.date_words()),
         event_of=model.event_of, EVENT_LABELS=model.EVENT_LABELS, SEX_LABELS=model.SEX_LABELS,
         PERSON_EVENT_TYPES=model.PERSON_EVENT_TYPES, FAMILY_EVENT_TYPES=model.FAMILY_EVENT_TYPES,

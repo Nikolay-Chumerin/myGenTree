@@ -29,7 +29,8 @@ Mapping:
 | any other level-0 record | kept in `gedcom_unknown_records` |
 
 Not imported: `HEAD`, `SUBM`, `SUBN`, `TRLR`. Xrefs are kept in `gedcom_id`; every entity gets a
-fresh internal UUID. Duplicate detection (same normalised name + birth year) only **reports**
+fresh internal UUID. Unknown-name placeholders that other programs write instead of an empty name
+(`?`, `(?)`, `-`, `(1)`) are dropped from name parts. Duplicate detection (same normalised name + birth year) only **reports**
 candidates; *Add* never merges.
 
 Character sets: UTF-8 (with or without BOM). Files that are not valid UTF-8 are decoded as Latin-1, which only approximates ANSEL.

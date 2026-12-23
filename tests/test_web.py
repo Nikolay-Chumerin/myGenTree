@@ -62,6 +62,18 @@ def seeded(app):
     return tree, gp, p, c
 
 
+
+def test_person_selects_list_surname_first_sorted(app, client):
+    tree, gp, p, c = seeded(app)
+    nameless = model.new_person(given_names="Aaron")
+    tree["people"][nameless["id"]] = nameless
+    storage_of(app).save(tree)
+    html = client.get(f"/people/{gp['id']}").get_data(as_text=True)
+    options = re.findall(r'<option value="[0-9a-f-]{36}">([^<·]+)', html)
+    assert [o.strip() for o in options[:3]] == ["Ent Par", "Ld Chi", "Aaron"]
+    tree_html = client.get(f"/tree?focus={gp['id']}").get_data(as_text=True)
+    assert re.findall(r'<option value="[0-9a-f-]{36}"[^>]*>([^<]+)', tree_html) == ["Ent Par", "Ld Chi", "Parent Grand", "Aaron"]
+
 # ---------- auth / csrf ----------
 
 def test_health_is_public(anon):

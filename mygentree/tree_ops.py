@@ -110,7 +110,7 @@ def person_summary(tree, person_id, native=False, words=None):
     death = model.event_of(p, "DEAT")
     return {
         "id": p["id"],
-        "name": model.display_name(p, native),
+        "name": model.display_name(p, native, words),
         "sex": p["sex"],
         "birth": parse_date(birth["date"]).display(words) if birth else "",
         "death": parse_date(death["date"]).display(words) if death else "",

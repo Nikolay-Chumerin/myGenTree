@@ -67,6 +67,14 @@ def test_import_551_creates_expected_records():
     assert any("_VENDOR" in w.message for w in res.warnings)
 
 
+def test_import_drops_unknown_name_placeholders():
+    text = ("0 HEAD\n1 CHAR UTF-8\n0 @I1@ INDI\n1 NAME (1) /?/\n0 @I2@ INDI\n1 NAME Катя /(?)/\n"
+            "0 @I3@ INDI\n1 NAME (?) /Гурпа/\n0 @I4@ INDI\n1 NAME Пётр /-/\n0 @I5@ INDI\n1 NAME Anne-Marie /O?Neil/\n0 TRLR\n")
+    people = gedcom.import_gedcom(text, current_year=2026).tree["people"].values()
+    names = sorted((p["given_names"], p["surname"]) for p in people)
+    assert names == [("", ""), ("", "Гурпа"), ("Anne-Marie", "O?Neil"), ("Катя", ""), ("Пётр", "")]
+
+
 def test_import_reports_duplicates_but_does_not_merge():
     res = gedcom.import_gedcom(load("sample551.ged"))
     assert len(res.tree["people"]) == 5

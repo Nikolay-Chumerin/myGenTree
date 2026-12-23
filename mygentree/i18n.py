@@ -89,7 +89,7 @@ DATE_WORDS = {"ru": {
     "January": "января", "February": "февраля", "March": "марта", "April": "апреля", "May": "мая", "June": "июня",
     "July": "июля", "August": "августа", "September": "сентября", "October": "октября", "November": "ноября",
     "December": "декабря", "BC": "до н. э.", "about": "ок.", "calculated": "вычисл.", "estimated": "оценочно",
-    "before": "до", "after": "после", "between": "между", "and": "и", "from": "с", "to": "по",
+    "before": "до", "after": "после", "between": "между", "and": "и", "from": "с", "to": "по", "(unnamed)": "(имя неизвестно)",
 }}
 
 # (one, few, many)

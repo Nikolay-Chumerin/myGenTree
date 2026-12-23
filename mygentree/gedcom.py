@@ -384,7 +384,7 @@ def _split_name(name_rec):
     if m:
         given = given or " ".join((m.group("given") or "").split() + (m.group("suffix") or "").split())
         surname = surname or (m.group("surname") or "").strip()
-    return given.strip(), surname.strip()
+    return model.strip_placeholders(given), model.strip_placeholders(surname)
 
 
 def _guess_living(person, current_year):

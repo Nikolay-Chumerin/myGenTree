@@ -26,7 +26,7 @@ def load():
 
 
 def name(person):
-    return model.display_name(person, i18n.prefer_native())
+    return model.display_name(person, i18n.prefer_native(), i18n.date_words())
 
 
 def save(tree):

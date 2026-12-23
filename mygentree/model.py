@@ -128,23 +128,58 @@ def new_media(**fields):
     return media
 
 
-def display_name(person, native=False):
+def display_name(person, native=False, words=None):
     """Primary (Latin) name, or the native-spelling name when ``native`` and one is recorded.
 
-    A differing birth (maiden) surname follows in brackets: ``Mary Smith (Jones)``."""
+    A differing birth (maiden) surname follows in brackets: ``Mary Smith (Jones)``.
+    ``words`` is the display-word table that also translates "(unnamed)"."""
     name = join_name(person, native) or join_name(person, not native)
     if not name:
-        return "(unnamed)"
+        return (words or {}).get("(unnamed)", "(unnamed)")
     maiden = person.get("birth_surname", "")
     if maiden and maiden not in (person.get("surname", ""), person.get("native_surname", "")):
         name += f" ({maiden})"
     return name
 
 
+def surname_first(person, native=False, words=None):
+    """``Surname Given (Maiden)`` for sorted lists; falls back to the other spelling like ``display_name``."""
+    for script in (native, not native):
+        prefix = "native_" if script else ""
+        parts = [person.get(prefix + "surname", ""), person.get(prefix + "given_names", "")]
+        name = " ".join(p for p in parts if p)
+        if name:
+            break
+    else:
+        return (words or {}).get("(unnamed)", "(unnamed)")
+    maiden = person.get("birth_surname", "")
+    if maiden and maiden not in (person.get("surname", ""), person.get("native_surname", "")):
+        name += f" ({maiden})"
+    return name
+
+
+def surname_sort_key(person, native=False):
+    """Sort by surname, then given names; people without a surname go last."""
+    prefix = "native_" if native else ""
+    if not (person.get(prefix + "surname") or person.get(prefix + "given_names")):
+        prefix = "" if native else "native_"
+    surname = person.get(prefix + "surname", "").casefold().replace("ё", "е")
+    given = person.get(prefix + "given_names", "").casefold().replace("ё", "е")
+    return (not surname, surname, given)
+
+
 def join_name(person, native=False):
     prefix = "native_" if native else ""
     parts = [person.get(prefix + "given_names", ""), person.get(prefix + "surname", "")]
     return " ".join(p for p in parts if p).strip()
+
+
+_PLACEHOLDER = re.compile(r"^(?:\?+|\(\?+\)|-+|\(\d+\))$")
+
+
+def strip_placeholders(text):
+    """Drop unknown-name markers ('?', '(?)', '-', '(2)') that other programs write instead of an empty name."""
+    return " ".join(w for w in (text or "").split() if not _PLACEHOLDER.match(w))
 
 
 def event_of(record, type_):

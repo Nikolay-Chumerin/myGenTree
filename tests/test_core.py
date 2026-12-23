@@ -231,6 +231,7 @@ def test_display_name_native_fallbacks():
     p["native_given_names"] = p["native_surname"] = ""
     assert model.display_name(p, native=True) == "Peter Ent"
     assert model.display_name(model.new_person(), native=True) == "(unnamed)"
+    assert model.display_name(model.new_person(), words={"(unnamed)": "(имя неизвестно)"}) == "(имя неизвестно)"
 
 
 def test_date_display_accepts_word_table():

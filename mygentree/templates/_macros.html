@@ -15,8 +15,8 @@
   <label>{{ label or _('Existing person') }}
     <select name="{{ name }}" {% if required %}required{% endif %}>
       <option value="">{{ _("— choose —") }}</option>
-      {% for p in people %}{% if p.id != exclude %}
-        <option value="{{ p.id }}">{{ display_name(p) }}{% set b = event_of(p, 'BIRT') %}{% if b and b.date %} · {{ display_date(b.date) }}{% endif %}</option>
+      {% for p in by_surname(people) %}{% if p.id != exclude %}
+        <option value="{{ p.id }}">{{ surname_first(p) }}{% set b = event_of(p, 'BIRT') %}{% if b and b.date %} · {{ display_date(b.date) }}{% endif %}</option>
       {% endif %}{% endfor %}
     </select>
   </label>
