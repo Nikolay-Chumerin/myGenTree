@@ -13,7 +13,8 @@ from pathlib import Path
 from flask import (Blueprint, Response, abort, current_app, flash, redirect, render_template, request,
                    send_file, send_from_directory, url_for)
 
-from . import __version__, gedcom, model, tree_ops
+from . import __version__, gedcom, merge, model, tree_ops
+from .forms import clean
 from .i18n import _
 from .storage import dumps, normalize_tree
 from .validation import errors, validate_tree
@@ -124,9 +125,15 @@ def gedcom_apply(token):
     if not path.exists():
         abort(400, _("This import preview has expired. Upload the file again."))
     mode = request.form.get("mode")
-    if mode not in ("replace", "add"):
-        abort(400, "choose replace or add")
+    if mode not in ("replace", "add", "merge"):
+        abort(400, "choose replace, add or merge")
     result = gedcom.import_gedcom(path.read_text(encoding="utf-8"))
+    if mode == "merge":
+        # parse once: GEDCOM import mints fresh IDs, the review steps need stable ones
+        defaults = merge.suggest(load(), result.tree)[1]
+        _write_merge_state(token, {"imported": result.tree, "matches": defaults, "warnings": len(result.warnings)})
+        path.unlink(missing_ok=True)
+        return redirect(url_for("data.merge_match", token=token))
     if mode == "replace":
         storage().backup("pre-import")
         tree = result.tree
@@ -142,6 +149,91 @@ def gedcom_apply(token):
     log.info("GEDCOM import applied: mode=%s people=%d families=%d", mode, len(result.tree["people"]),
              len(result.tree["families"]))
     return render_template("gedcom_result.html", result=result, mode=mode)
+
+
+# ---------- merge an imported tree into the existing one ----------
+
+def _merge_state_path(token):
+    if not TOKEN_RE.match(token):
+        abort(400, "bad token")
+    return storage().tmp_dir / f"merge-{token}.json"
+
+
+def _write_merge_state(token, state):
+    _merge_state_path(token).write_text(json.dumps(state, ensure_ascii=False), encoding="utf-8")
+
+
+def _merge_state(token):
+    path = _merge_state_path(token)
+    if not path.exists():
+        abort(400, _("This import preview has expired. Upload the file again."))
+    return json.loads(path.read_text(encoding="utf-8"))
+
+
+def _merge_pairs(state, existing):
+    """[(imported person, existing person, differences)] for the confirmed matches."""
+    imported = state["imported"]["people"]
+    return [(imported[i], existing["people"][e], merge.differences(existing["people"][e], imported[i]))
+            for i, e in state["matches"].items() if i in imported and e in existing["people"]]
+
+
+@bp.route("/merge/<token>/match", methods=["GET", "POST"])
+def merge_match(token):
+    state, existing = _merge_state(token), load()
+    imported = state["imported"]
+    candidates, _defaults = merge.suggest(existing, imported)
+    if request.method == "POST":
+        matches = {}
+        for pid, options in candidates.items():
+            choice = request.form.get(f"m-{pid}", "")
+            if choice and choice not in options:
+                abort(400, "invalid match")
+            if choice:
+                matches[pid] = choice
+        state["matches"] = matches
+        _write_merge_state(token, state)
+        return redirect(url_for("data.merge_resolve", token=token))
+    rows = sorted(((imported["people"][pid], [existing["people"][e] for e in options])
+                   for pid, options in candidates.items()), key=lambda r: tree_ops.sort_key_name(r[0]))
+    return render_template("merge_match.html", token=token, rows=rows, matches=state["matches"],
+                           imported=imported, unmatched=len(imported["people"]) - len(candidates))
+
+
+@bp.get("/merge/<token>/resolve")
+def merge_resolve(token):
+    state, existing = _merge_state(token), load()
+    pairs = _merge_pairs(state, existing)
+    return render_template("merge_resolve.html", token=token, pairs=pairs, FIELDS=merge.FIELDS,
+                           default_value=merge.default_value,
+                           added=len(state["imported"]["people"]) - len(pairs))
+
+
+@bp.post("/merge/<token>/apply")
+def merge_apply(token):
+    state, existing = _merge_state(token), load()
+    values = {}
+    for imp, _mine, diffs in _merge_pairs(state, existing):
+        for field, _a, _b in diffs:
+            key = f"f-{imp['id']}-{field}"
+            if key not in request.form:
+                continue
+            value = clean(request.form[key], 20000 if field == "notes" else 200)
+            if field == "sex" and value not in model.SEX_VALUES:
+                abort(400, "invalid sex value")
+            values[(imp["id"], field)] = value
+    tree = merge.merge_trees(existing, state["imported"], state["matches"], values)
+    problems = errors(validate_tree(tree))
+    if problems:
+        return render_template("error.html", title=_("Import rejected"),
+                               message=_("The imported data is inconsistent: {problems}", problems="; ".join(p.message for p in problems[:10]))
+                               + " " + _("Nothing was changed.")), 400
+    storage().backup("pre-merge")
+    save(tree)
+    _merge_state_path(token).unlink(missing_ok=True)
+    merged = len(_merge_pairs(state, existing))
+    added = len(state["imported"]["people"]) - merged
+    log.info("Tree merge applied: merged=%d added=%d families=%d", merged, added, len(state["imported"]["families"]))
+    return render_template("merge_result.html", merged=merged, added=added)
 
 
 @bp.route("/gedcom/export", methods=["GET", "POST"])

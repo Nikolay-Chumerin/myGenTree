@@ -25,6 +25,7 @@
     <fieldset class="choice">
       <legend>{{ _("How should the data be applied?") }}</legend>
       <label class="check"><input type="radio" name="mode" value="add" checked> <strong>{{ _("Add") }}</strong> {{ _("to the existing tree ({n} people). Imported records get new IDs; nothing is merged.", n=existing.people|length) }}</label>
+      <label class="check"><input type="radio" name="mode" value="merge"> <strong>{{ _("Merge") }}</strong> {{ _("with the existing tree: people already in your tree are matched, you choose which version of each differing field to keep, the rest is added. A backup is written first.") }}</label>
       <label class="check"><input type="radio" name="mode" value="replace"> <strong>{{ _("Replace") }}</strong> {{ _("the whole tree. A timestamped backup of the current tree is written first.") }}</label>
     </fieldset>
     <button class="btn btn-primary" type="submit">{{ _("Apply import") }}</button>
@@ -34,7 +35,7 @@
 <div class="grid-2">
   <section class="card">
     <h2>{{ _("Possible duplicates") }} <small class="count">{{ preview.duplicates|length + cross_duplicates|length }}</small></h2>
-    <p class="hint">{{ _("Same name and birth year. Nothing is merged automatically — review these after import.") }}</p>
+    <p class="hint">{{ _("Same name and birth year. Choose Merge to combine them with your tree, or review them after import.") }}</p>
     <ul class="plain">
       {% for a, b, reason in preview.duplicates %}
         <li>{{ display_name(tree.people[a]) }} <code>{{ tree.people[a].gedcom_id }}</code> ↔ {{ display_name(tree.people[b]) }} <code>{{ tree.people[b].gedcom_id }}</code> <span class="muted">{{ _("(within file)") }}</span></li>

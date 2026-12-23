@@ -2,7 +2,7 @@ from pathlib import Path
 
 import pytest
 
-from mygentree import gedcom, model, tree_ops
+from mygentree import gedcom, merge, model, tree_ops
 from tests.conftest import make_tree
 
 FIXTURES = Path(__file__).parent / "fixtures"
@@ -204,3 +204,78 @@ def test_native_name_roundtrips_as_typed_name():
     back = next(x for x in again["people"].values() if x["given_names"] == "Par")
     assert (back["native_given_names"], back["native_surname"]) == ("Пётр", "Энт")
     assert back["alternative_names"] == []
+
+
+# ---------- merging an imported tree ----------
+
+MERGE_GED = """0 HEAD
+1 GEDC
+2 VERS 5.5.1
+1 CHAR UTF-8
+0 @I1@ INDI
+1 NAME Par /Ent/
+1 SEX M
+1 BIRT
+2 DATE 1950
+2 PLAC Kyiv
+1 DEAT
+2 DATE 2020
+1 OCCU Teacher
+1 NOTE Imported note.
+1 FAMS @F1@
+0 @I2@ INDI
+1 NAME Chi /Ld/
+1 BIRT
+2 DATE 12 MAR 1980
+1 FAMC @F1@
+0 @I3@ INDI
+1 NAME New /Kid/
+1 FAMC @F1@
+0 @I4@ INDI
+1 NAME Spo /Use/
+1 SEX F
+1 FAMS @F1@
+0 @I5@ INDI
+1 NAME Chi /Ld/
+1 SEX F
+1 BIRT
+2 DATE 1930
+0 @F1@ FAM
+1 HUSB @I1@
+1 WIFE @I4@
+1 CHIL @I2@
+1 CHIL @I3@
+0 TRLR
+"""
+
+
+def test_merge_suggests_matches_by_name_year_and_sex():
+    tree, gp, p, c = make_tree()
+    imported = gedcom.import_gedcom(MERGE_GED).tree
+    candidates, defaults = merge.suggest(tree, imported)
+    par, chi, old_chi = (by_gedcom_id(imported, "people", g)["id"] for g in ("@I1@", "@I2@", "@I5@"))
+    assert defaults == {par: p["id"], chi: c["id"]}
+    # a namesake born 50 years earlier is offered but never pre-selected
+    assert candidates[old_chi] == [c["id"]] and old_chi not in defaults
+
+
+def test_merge_trees_resolves_fields_and_combines_the_rest():
+    tree, gp, p, c = make_tree()
+    imported = gedcom.import_gedcom(MERGE_GED).tree
+    par, chi, kid, spouse = (by_gedcom_id(imported, "people", g)["id"] for g in ("@I1@", "@I2@", "@I3@", "@I4@"))
+    assert [(f, a, b) for f, a, b in merge.differences(p, imported["people"][par])] == [
+        ("sex", "", "M"), ("BIRT.date", "ABT 1950", "1950"), ("BIRT.place", "", "Kyiv"),
+        ("DEAT.date", "", "2020"), ("notes", "", "Imported note.")]
+    out = merge.merge_trees(tree, imported, {par: p["id"], chi: c["id"]}, {(par, "BIRT.date"): "ABT 1951"})
+    merged = out["people"][p["id"]]
+    assert model.event_of(merged, "BIRT")["date"] == "ABT 1951"  # edited by the user
+    assert model.event_of(merged, "BIRT")["place"] == "Kyiv"  # filled from the import by default
+    assert model.event_of(merged, "DEAT")["date"] == "2020" and model.event_of(merged, "OCCU")
+    assert merged["sex"] == "M" and merged["notes"] == "Imported note."
+    assert len(out["people"]) == 3 + 3 and kid in out["people"] and spouse in out["people"]
+    assert par not in out["people"] and chi not in out["people"]
+    # the imported couple joins the existing family of Par: the known child keeps its relation
+    fam = next(f for f in out["families"].values() if p["id"] in f["partners"])
+    assert set(fam["partners"]) == {p["id"], spouse}
+    assert {(k["person_id"], k["relation"]) for k in fam["children"]} == {(c["id"], "adopted"), (kid, "birth")}
+    assert tree["people"][p["id"]]["sex"] == ""  # inputs are not mutated

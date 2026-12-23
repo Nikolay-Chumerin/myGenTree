@@ -189,8 +189,34 @@ TRANSLATIONS: dict[str, dict[str, str]] = {"ru": {
     "Replace": "Заменить", "the whole tree. A timestamped backup of the current tree is written first.":
         "всё дерево. Сначала будет сохранена резервная копия текущего дерева.",
     "Apply import": "Применить импорт", "Possible duplicates": "Возможные дубликаты",
-    "Same name and birth year. Nothing is merged automatically — review these after import.":
-        "Совпадают имя и год рождения. Автоматически ничего не объединяется — проверьте после импорта.",
+    "Same name and birth year. Choose Merge to combine them with your tree, or review them after import.":
+        "Совпадают имя и год рождения. Выберите «Объединить», чтобы совместить их с вашим деревом, или проверьте после импорта.",
+    "Merge": "Объединить",
+    "with the existing tree: people already in your tree are matched, you choose which version of each differing field to keep, the rest is added. A backup is written first.":
+        "с текущим деревом: люди, которые уже есть в дереве, сопоставляются, вы выбираете, какую версию "
+        "каждого различающегося поля оставить, остальное добавляется. Сначала будет сохранена резервная копия.",
+    "Merge trees": "Объединение деревьев", "Merge trees · step 1 of 2": "Объединение деревьев · шаг 1 из 2",
+    "Merge trees · step 2 of 2": "Объединение деревьев · шаг 2 из 2", "Match people": "Сопоставьте людей",
+    "Imported people that may already be in your tree are listed below. Pick the existing person each one is, or keep them separate.":
+        "Ниже перечислены импортированные люди, которые, возможно, уже есть в вашем дереве. Укажите, "
+        "кому из существующих людей соответствует каждый, или оставьте их отдельно.",
+    "Without a likely match, added as new:": "Без вероятного совпадения, будут добавлены как новые:",
+    "Imported person": "Импортированный человек", "Same person in your tree": "Тот же человек в вашем дереве",
+    "— not in my tree, add as new —": "— нет в дереве, добавить как нового —",
+    "No imported person resembles anyone in your tree; everybody will be added as new.":
+        "Никто из импортированных людей не похож на людей из вашего дерева; все будут добавлены как новые.",
+    "Next: resolve differences": "Далее: устранить различия", "Resolve differences": "Устраните различия",
+    "Apply merge": "Объединить", "Back": "Назад", "(empty)": "(пусто)", "Field": "Поле", "Your tree": "Ваше дерево",
+    "Imported": "Импорт", "Merged value": "Итоговое значение", "No differences": "Без различий",
+    "Matched:": "Сопоставлено:", "added as new:": "будут добавлены как новые:",
+    "For every field that differs, choose the version to keep or edit the merged value. Other events, alternative names, sources and families are combined automatically. A backup is written first.":
+        "Для каждого различающегося поля выберите, какую версию оставить, или исправьте итоговое значение. "
+        "Остальные события, другие имена, источники и семьи объединяются автоматически. Сначала будет сохранена резервная копия.",
+    "Merge complete": "Объединение завершено", "Trees merged": "Деревья объединены", "Updated:": "Обновлено:", "Added:": "Добавлено:",
+    "A backup of the tree as it was before the merge is listed on the backup page.":
+        "Резервная копия дерева до объединения доступна на странице резервных копий.",
+    "Show tree": "Показать дерево", "Birth date": "Дата рождения", "Birth place": "Место рождения",
+    "Death date": "Дата смерти", "Death place": "Место смерти",
     "(within file)": "(внутри файла)", "(already in tree)": "(уже в дереве)", "None detected.": "Не обнаружено.",
     "Warnings": "Предупреждения", "Line": "Строка", "Record": "Запись", "Message": "Сообщение",
     "Showing first 200.": "Показаны первые 200.", "No warnings.": "Предупреждений нет.",

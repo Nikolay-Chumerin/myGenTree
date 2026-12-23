@@ -1,0 +1,35 @@
+{% extends "base.html" %}
+{% from "_macros.html" import csrf, lifespan, person_link %}
+{% block title %}{{ _("Merge trees") }}{% endblock %}
+{% block content %}
+<div class="page-head">
+  <div><p class="eyebrow">{{ _("Merge trees · step 1 of 2") }}</p><h1>{{ _("Match people") }}</h1></div>
+</div>
+<section class="card">
+  <p class="lede">{{ _("Imported people that may already be in your tree are listed below. Pick the existing person each one is, or keep them separate.") }}
+    {{ _("Without a likely match, added as new:") }} {{ _n('person', 'people', unmatched) }}.</p>
+  <form method="post" class="stack">
+    {{ csrf() }}
+    {% if rows %}
+    <table class="ledger">
+      <thead><tr><th>{{ _("Imported person") }}</th><th>{{ _("Same person in your tree") }}</th></tr></thead>
+      <tbody>
+      {% for p, options in rows %}
+        <tr>
+          <td><strong>{{ display_name(p) }}</strong> {{ lifespan(p) }}</td>
+          <td><select name="m-{{ p.id }}" aria-label="{{ _('Same person in your tree') }}">
+            <option value="">{{ _("— not in my tree, add as new —") }}</option>
+            {% for e in options %}<option value="{{ e.id }}" {% if matches.get(p.id) == e.id %}selected{% endif %}>{{ display_name(e) }}{% set b = event_of(e, 'BIRT') %}{% if b and b.date %} · {{ display_date(b.date) }}{% endif %}</option>{% endfor %}
+          </select></td>
+        </tr>
+      {% endfor %}
+      </tbody>
+    </table>
+    {% else %}<p class="muted">{{ _("No imported person resembles anyone in your tree; everybody will be added as new.") }}</p>{% endif %}
+    <div class="actions sticky-actions">
+      <button class="btn btn-primary" type="submit">{{ _("Next: resolve differences") }}</button>
+      <a class="btn btn-ghost" href="{{ url_for('data.gedcom_import') }}">{{ _("Cancel") }}</a>
+    </div>
+  </form>
+</section>
+{% endblock %}

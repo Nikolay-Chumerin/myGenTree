@@ -13,7 +13,7 @@ No external services, no CDN assets, no telemetry. Everything stays on your NAS.
 - One portrait per person (JPEG/PNG/GIF/WebP), stored as `data/portraits/<Given_Surname>_<birth date>.<ext>`; shown on the profile, in the people list and on tree cards. Deceased people carry a black mourning ribbon on their tree card.
 - Russian (default) and English interface; dark (default) and light theme, switchable from the header and remembered per browser.
 - Interactive tree, shown on start for the oldest ancestor: ancestors and descendants together, horizontal or vertical layout, large branches folded until selected, animated transitions, pan with left/middle mouse and wheel zoom, per-card edit shortcut, partner links that open the partner's tree, plus an accessible text outline. The dashboard is at `/overview`.
-- GEDCOM 5.5.1 import (add or replace, with preview, duplicate detection and validation) and export (all / ancestors / descendants).
+- GEDCOM 5.5.1 import (add, merge with per-person matching and per-field conflict resolution, or replace; with preview, duplicate detection and validation) and export (all / ancestors / descendants).
 - Full backup (JSON or ZIP with media) and restore; automatic safety backups before import/restore/replace.
 - Single administrator login, CSRF protection, secure session cookies, upload limits, path-traversal-safe media storage.
 - Human-readable `data/tree.json` you can version or copy anywhere.

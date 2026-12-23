@@ -1,0 +1,83 @@
+{% extends "base.html" %}
+{% from "_macros.html" import csrf %}
+{% block title %}{{ _("Merge trees") }}{% endblock %}
+{% macro shown(field, value) -%}
+  {%- if not value.strip() %}<span class="muted">{{ _("(empty)") }}</span>
+  {%- elif field == 'sex' %}{{ _(SEX_LABELS.get(value, value)) }}
+  {%- else %}{{ value }}{% endif -%}
+{%- endmacro %}
+{% block content %}
+<div class="page-head">
+  <div><p class="eyebrow">{{ _("Merge trees · step 2 of 2") }}</p><h1>{{ _("Resolve differences") }}</h1></div>
+  <div class="actions">
+    <button class="btn btn-primary" type="submit" form="merge-form">{{ _("Apply merge") }}</button>
+    <a class="btn btn-ghost" href="{{ url_for('data.merge_match', token=token) }}">{{ _("Back") }}</a>
+  </div>
+</div>
+<form method="post" action="{{ url_for('data.merge_apply', token=token) }}" class="stack" id="merge-form">
+  {{ csrf() }}
+  <p class="lede">{{ _("Matched:") }} {{ _n('person', 'people', pairs|length) }} · {{ _("added as new:") }} {{ _n('person', 'people', added) }}.
+    {{ _("For every field that differs, choose the version to keep or edit the merged value. Other events, alternative names, sources and families are combined automatically. A backup is written first.") }}</p>
+  {% set ns = namespace(identical=[]) %}
+  {% for imp, mine, diffs in pairs %}
+    {% if diffs %}
+    <section class="card merge-pair">
+      <h2>{{ display_name(mine) }} <small class="muted">← {{ display_name(imp) }}</small></h2>
+      <table class="ledger compact">
+        <thead><tr><th>{{ _("Field") }}</th><th>{{ _("Your tree") }}</th><th>{{ _("Imported") }}</th><th>{{ _("Merged value") }}</th></tr></thead>
+        <tbody>
+        {% for field, a, b in diffs %}
+          {% set label = (FIELDS|selectattr(0, 'equalto', field)|first)[1] %}
+          {% set chosen = default_value(field, a, b) %}
+          {% set target = 'f-' ~ imp.id ~ '-' ~ field %}
+          <tr>
+            <th scope="row">{{ _(label) }}</th>
+            {% for side, value in [('a', a), ('b', b)] %}
+            <td><label class="check"><input type="radio" name="r-{{ target }}" data-target="{{ target }}" data-value="{{ value }}" {% if value == chosen %}checked{% endif %}> {{ shown(field, value) }}</label></td>
+            {% endfor %}
+            <td>
+              {% if field == 'sex' %}
+                <select name="{{ target }}" aria-label="{{ _(label) }}">{% for k, v in SEX_LABELS.items() %}<option value="{{ k }}" {% if chosen == k %}selected{% endif %}>{{ _(v) }}</option>{% endfor %}</select>
+              {% elif field == 'notes' %}
+                <textarea name="{{ target }}" rows="4" aria-label="{{ _(label) }}">{{ chosen }}</textarea>
+              {% else %}
+                <input name="{{ target }}" value="{{ chosen }}" aria-label="{{ _(label) }}"{% if field.endswith('.date') %} class="mono"{% endif %}>
+              {% endif %}
+            </td>
+          </tr>
+        {% endfor %}
+        </tbody>
+      </table>
+    </section>
+    {% else %}{% set ns.identical = ns.identical + [mine] %}{% endif %}
+  {% endfor %}
+  {% if ns.identical %}
+  <details class="card outline">
+    <summary>{{ _("No differences") }} <small class="count">{{ ns.identical|length }}</small></summary>
+    <p class="muted">{% for p in ns.identical %}{{ display_name(p) }}{% if not loop.last %} · {% endif %}{% endfor %}</p>
+  </details>
+  {% endif %}
+  <div class="actions sticky-actions">
+    <button class="btn btn-primary" type="submit">{{ _("Apply merge") }}</button>
+    <a class="btn btn-ghost" href="{{ url_for('data.merge_match', token=token) }}">{{ _("Back") }}</a>
+    <a class="btn btn-ghost" href="{{ url_for('data.gedcom_import') }}">{{ _("Cancel") }}</a>
+  </div>
+</form>
+{% endblock %}
+{% block scripts %}<script>
+  /* picking a version copies it into the editable merged value; editing clears the pick */
+  (function () {
+    var form = document.getElementById("merge-form");
+    form.addEventListener("change", function (e) {
+      var r = e.target;
+      if (r.type === "radio" && r.dataset.target) form.elements[r.dataset.target].value = r.dataset.value;
+    });
+    form.addEventListener("input", function (e) {
+      var name = e.target.name;
+      if (!name || name.indexOf("f-") !== 0) return;
+      form.querySelectorAll('input[type="radio"][data-target="' + name + '"]').forEach(function (r) {
+        r.checked = r.dataset.value === e.target.value;
+      });
+    });
+  })();
+</script>{% endblock %}

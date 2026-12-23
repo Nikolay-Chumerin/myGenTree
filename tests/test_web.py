@@ -404,6 +404,35 @@ def test_gedcom_import_preview_apply_and_export(app, client):
     assert post(client, "/gedcom/export", scope="ancestors", focus="nope").status_code == 404
 
 
+def test_gedcom_merge_matches_people_and_applies_chosen_fields(app, client):
+    from tests.test_gedcom import MERGE_GED
+    st = storage_of(app)
+    tree, gp, p, c = seeded(app)
+    token = re.search(r"/gedcom/import/([0-9a-f]{32})/apply", gedcom_upload(client, MERGE_GED).get_data(as_text=True)).group(1)
+    r = post(client, f"/gedcom/import/{token}/apply", mode="merge")
+    assert r.status_code == 302 and r.headers["Location"].endswith(f"/merge/{token}/match")
+    assert st.load() == tree  # nothing written before the review is applied
+    html = client.get(f"/merge/{token}/match").get_data(as_text=True)
+    imported = json.loads((st.tmp_dir / f"merge-{token}.json").read_text())["imported"]["people"]
+    par = next(i for i, x in imported.items() if x["given_names"] == "Par")
+    namesake = next(i for i, x in imported.items() if x["given_names"] == "Chi" and x["sex"] == "F")
+    assert f'<option value="{p["id"]}" selected>' in html and f'name="m-{namesake}"' in html
+    assert post(client, f"/merge/{token}/match", **{f"m-{par}": gp["id"]}).status_code == 400  # not a candidate
+    r = post(client, f"/merge/{token}/match", **{f"m-{par}": p["id"]})
+    assert r.headers["Location"].endswith(f"/merge/{token}/resolve")
+    html = client.get(f"/merge/{token}/resolve").get_data(as_text=True)
+    assert f'name="f-{par}-BIRT.place" value="Kyiv"' in html and "Imported note." in html
+    assert post(client, f"/merge/{token}/apply", **{f"f-{par}-sex": "Q"}).status_code == 400
+    r = post(client, f"/merge/{token}/apply", **{f"f-{par}-sex": "F", f"f-{par}-BIRT.place": "Kiev"})
+    assert r.status_code == 200 and "Trees merged" in r.get_data(as_text=True)
+    merged = st.load()
+    person = merged["people"][p["id"]]
+    assert person["sex"] == "F" and model.event_of(person, "BIRT")["place"] == "Kiev"
+    assert len(merged["people"]) == 3 + 4  # only Par was matched: Chi stays separate as chosen
+    assert any("pre-merge" in b.name for b in st.list_backups())
+    assert not (st.tmp_dir / f"merge-{token}.json").exists()
+
+
 def test_invalid_gedcom_does_not_modify_data(app, client):
     st = storage_of(app)
     tree, *_ = seeded(app)

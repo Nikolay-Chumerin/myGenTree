@@ -1,0 +1,11 @@
+{% extends "base.html" %}
+{% block title %}{{ _("Merge complete") }}{% endblock %}
+{% block content %}
+<section class="card narrow">
+  <p class="eyebrow">{{ _("Merge complete") }}</p>
+  <h1>{{ _("Trees merged") }}</h1>
+  <p class="lede">{{ _("Updated:") }} {{ _n('person', 'people', merged) }} · {{ _("Added:") }} {{ _n('person', 'people', added) }}.</p>
+  <p class="hint">{{ _("A backup of the tree as it was before the merge is listed on the backup page.") }}</p>
+  <p class="actions"><a class="btn btn-primary" href="{{ url_for('people.tree_view') }}">{{ _("Show tree") }}</a> <a class="btn" href="{{ url_for('data.settings') }}">{{ _("Validation report") }}</a></p>
+</section>
+{% endblock %}
