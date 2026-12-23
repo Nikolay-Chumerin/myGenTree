@@ -7,10 +7,11 @@ Supported grammar (GEDCOM 5.5.1 DATE_VALUE subset, case-insensitive):
     [ABT|CAL|EST|BEF|AFT] <date>
     BET <date> AND <date>
     FROM <date> [TO <date>] | TO <date>
-    <date> := [[day] month] year[/yy] [B.C.]
+    <date> := [[day] month] year[/yy] [B.C.] | YYYY-MM[-DD] (ISO 8601)
     (<text>) free-text date phrase
 """
 
+import calendar
 import re
 from dataclasses import dataclass, field
 
@@ -25,6 +26,8 @@ QUALIFIERS = {"ABT": "about", "CAL": "calculated", "EST": "estimated", "BEF": "b
 _DATE_RE = re.compile(
     r"^(?:(?P<day>\d{1,2})\s+)?(?:(?P<month>[A-Z]{3})\s+)?(?P<year>\d{1,4})(?:/(?P<alt>\d{2}))?(?P<bc>\s+B\.?C\.?)?$"
 )
+
+_ISO_RE = re.compile(r"(?<![\w-])(\d{4})-(\d{1,2})(?:-(\d{1,2}))?(?![\w-])")
 
 
 @dataclass
@@ -87,7 +90,21 @@ class ParsedDate:
         return f"{w.get(self.kind, self.kind)} {d[0]}"
 
 
+def _parse_iso(text):
+    m = _ISO_RE.fullmatch(text)
+    if not m:
+        return None
+    year, month = int(m.group(1)), int(m.group(2))
+    day = int(m.group(3)) if m.group(3) else None
+    if not 1 <= month <= 12 or (day is not None and not 1 <= day <= calendar.monthrange(year or 4, month)[1]):
+        return None
+    return SimpleDate(year, month, day)
+
+
 def _parse_simple(text):
+    iso = _parse_iso(text.strip())
+    if iso:
+        return iso
     m = _DATE_RE.match(text.strip().upper())
     if not m:
         return None
@@ -123,6 +140,18 @@ def parse_date(value):
             return ParsedDate(text, kind, [d]) if d else ParsedDate(text, "invalid")
     d = _parse_simple(upper)
     return ParsedDate(text, "exact", [d]) if d else ParsedDate(text, "invalid")
+
+
+def to_gedcom(value):
+    """GEDCOM form of a stored date: ISO parts such as ``1977-07-29`` become ``29 JUL 1977``."""
+    if parse_date(value).kind in ("invalid", "phrase"):
+        return value
+
+    def gedcom(m):
+        d = _parse_iso(m.group(0))
+        return " ".join(str(x) for x in (d.day, MONTHS[d.month - 1], d.year) if x)
+
+    return _ISO_RE.sub(gedcom, value)
 
 
 def display_date(value, words=None):

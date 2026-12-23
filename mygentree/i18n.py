@@ -164,7 +164,7 @@ TRANSLATIONS: dict[str, dict[str, str]] = {"ru": {
     "Type": "Тип", "Date": "Дата", "Place": "Место", "Description": "Описание", "Source": "Источник",
     "Page": "Страница", "Page / detail": "Страница / деталь", "Event type": "Тип события", "e.g. ABT 1850": "напр. ABT 1850",
     "Dates use GEDCOM notation and are stored exactly as typed:": "Даты записываются в нотации GEDCOM и хранятся как введены:",
-    "or a free phrase in parentheses.": "или произвольная фраза в скобках.",
+    "or": "или", "or a free phrase in parentheses.": "или произвольная фраза в скобках.",
     # family edit
     "Union / family": "Союз / семья", "Unknown partners": "Партнёры неизвестны", "Delete union": "Удалить союз",
     "Children": "Дети", "Child": "Ребёнок",

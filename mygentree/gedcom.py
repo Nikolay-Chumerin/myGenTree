@@ -12,7 +12,7 @@ from dataclasses import dataclass, field
 from datetime import date, datetime, timezone
 
 from . import model
-from .dates import parse_date
+from .dates import parse_date, to_gedcom
 
 LINE_RE = re.compile(r"^(?P<level>\d{1,2})\s+(?:(?P<xref>@[^@\s]+@)\s+)?(?P<tag>[A-Za-z0-9_]+)(?:\s(?P<value>.*))?$")
 MAX_LINE_VALUE = 200
@@ -576,7 +576,7 @@ def _export_event(ev, tree, xref):
         if ev["description"]:
             out += _split_value(2, "TYPE", ev["description"])
     if ev["date"]:
-        out += _split_value(2, "DATE", ev["date"])
+        out += _split_value(2, "DATE", to_gedcom(ev["date"]))
     if ev["place"]:
         out += _split_value(2, "PLAC", ev["place"])
     if ev["notes"]:

@@ -12,7 +12,7 @@
 - **Tree view.** Ancestors and descendants together around one person (no fan chart); layout is a simple
   generational tree without collision-free routing for very wide generations. Printing uses the
   browser's print dialog; no PDF export.
-- **Dates.** Stored verbatim; only GEDCOM-style forms are understood for sorting/validation.
+- **Dates.** Stored verbatim; only GEDCOM-style forms (plus ISO `YYYY-MM-DD`) are understood for sorting/validation.
   Non-Gregorian calendars are kept as text.
 - **Search** is substring matching on names; no fuzzy/soundex search.
 - **Translation** covers the interface; GEDCOM import warnings and validation messages stay in English.

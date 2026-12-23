@@ -84,6 +84,12 @@ def test_media_path_rejects_traversal(storage):
     ("", "empty", ""),
     ("not a date", "invalid", "not a date"),
     ("32 JAN 1900", "invalid", "32 JAN 1900"),
+    ("1977-07-29", "exact", "29 July 1977"),
+    ("1977-07", "exact", "July 1977"),
+    ("ABT 1977-7-9", "about", "about 9 July 1977"),
+    ("BET 1970-01-01 AND 1977-07-29", "between", "between 1 January 1970 and 29 July 1977"),
+    ("1977-02-30", "invalid", "1977-02-30"),
+    ("1977-13-01", "invalid", "1977-13-01"),
 ])
 def test_parse_date(text, kind, display):
     d = parse_date(text)

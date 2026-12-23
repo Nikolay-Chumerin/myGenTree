@@ -57,7 +57,8 @@ families as child (birth and adoptive parents).
 ```
 
 `date` is stored **verbatim** as entered. Supported forms for sorting/validation: exact
-(`12 MAR 1900`, `MAR 1900`, `1900`), `ABT`/`CAL`/`EST`, `BEF`/`AFT`, `BET … AND …`, `FROM … TO …`,
+(`12 MAR 1900`, `MAR 1900`, `1900`, or ISO `1900-03-12` / `1900-03`, written to GEDCOM as
+`12 MAR 1900`), `ABT`/`CAL`/`EST`, `BEF`/`AFT`, `BET … AND …`, `FROM … TO …`,
 and free-text phrases in parentheses. Unparseable dates are kept and reported as a warning.
 
 ## Citation

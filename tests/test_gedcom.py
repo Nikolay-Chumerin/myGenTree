@@ -2,7 +2,7 @@ from pathlib import Path
 
 import pytest
 
-from mygentree import gedcom, merge, model, tree_ops
+from mygentree import dates, gedcom, merge, model, tree_ops
 from tests.conftest import make_tree
 
 FIXTURES = Path(__file__).parent / "fixtures"
@@ -155,6 +155,14 @@ def test_undated_death_exported_as_deat_y_and_reimported():
     again = gedcom.import_gedcom(text, current_year=2026).tree
     grand = next(x for x in again["people"].values() if x["given_names"] == "Grand")
     assert model.event_of(grand, "DEAT") == model.event_of(gp, "DEAT")
+
+
+def test_iso_dates_exported_in_gedcom_notation():
+    tree, gp, p, c = make_tree()
+    gp["events"] = [model.new_event("BIRT", "1977-07-29"), model.new_event("DEAT", "BET 2001-01 AND 2001-03-05")]
+    text = gedcom.export_gedcom(tree)
+    assert "2 DATE 29 JUL 1977" in text and "2 DATE BET JAN 2001 AND 5 MAR 2001" in text
+    assert dates.to_gedcom("(1977-07-29 or so)") == "(1977-07-29 or so)"
 
 
 def test_find_duplicates_against_existing():
