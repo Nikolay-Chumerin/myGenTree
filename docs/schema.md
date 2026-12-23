@@ -1,0 +1,87 @@
+# Data model (`data/tree.json`)
+
+The whole tree is one UTF-8 JSON document, written atomically (temp file + `os.replace`)
+with `indent=2`, sorted keys and a trailing newline, so it diffs cleanly under version control.
+
+```json
+{
+  "schema_version": 1,
+  "people":   { "<uuid>": { ...Person } },
+  "families": { "<uuid>": { ...Family } },
+  "sources":  { "<uuid>": { ...Source } },
+  "media":    { "<uuid>": { ...Media } },
+  "gedcom_unknown_records": [ ["0 @X1@ _CUSTOM", "1 NOTE ..."] ]
+}
+```
+
+Files with a different `schema_version` are rejected on load. Missing keys in older files are
+filled with defaults.
+
+## Person
+
+| Field | Type | Notes |
+|---|---|---|
+| `id` | string | UUID4, stable across edits. |
+| `given_names` | string | |
+| `surname` | string | Current / primary surname. |
+| `native_given_names`, `native_surname` | string | Same name in the native script (e.g. Cyrillic). Shown first when the UI language is Russian. |
+| `portrait` | string | File name of the portrait in `data/portraits/`, or `""`. Named `<Given_Surname>_<birth date>.<ext>` (e.g. `Ivan_Petrov_1950-03-12.jpg`, `-2` suffix on collisions, `unknown` when no birth date); renamed automatically when the name or birth date changes. |
+| `birth_surname` | string | Maiden name, if different; shown in brackets after the surname. |
+| `alternative_names` | string[] | Aliases, spellings. |
+| `sex` | `"M"`, `"F"`, `"X"`, `"U"` or `""` | |
+| `events` | Event[] | Person events (`BIRT`, `DEAT`, `BURI`, `CHR`, `RESI`, `OCCU`, `EVEN`). |
+| `notes` | string | Free text. |
+| `sources` | Citation[] | Person-level citations. |
+| `media` | string[] | Media ids. |
+| `living` | bool | Controls the "living" badge; exported as `_LIVING`. |
+| `gedcom_id` | string | Xref from import (e.g. `@I12@`), reused on export. |
+| `gedcom_extra` | string[] | Raw, unrecognised GEDCOM sub-lines (level-adjusted) preserved for re-export. |
+
+## Family
+
+| Field | Type | Notes |
+|---|---|---|
+| `id` | string | UUID4. |
+| `partners` | string[] | 0–2 person ids; order is not significant. |
+| `children` | `{person_id, relation}[]` | `relation` ∈ `birth`, `adopted`, `foster`, `step`. |
+| `events` | Event[] | `MARR`, `DIV`, `ENGA`, `EVEN`. |
+| `notes`, `sources`, `media`, `gedcom_id`, `gedcom_extra` | | As for Person. |
+
+A person may belong to several families as partner (multiple marriages) and, rarely, to several
+families as child (birth and adoptive parents).
+
+## Event
+
+```json
+{ "type": "BIRT", "description": "", "date": "ABT 1852", "place": "Vellmoor", "notes": "", "sources": [Citation] }
+```
+
+`date` is stored **verbatim** as entered. Supported forms for sorting/validation: exact
+(`12 MAR 1900`, `MAR 1900`, `1900`), `ABT`/`CAL`/`EST`, `BEF`/`AFT`, `BET … AND …`, `FROM … TO …`,
+and free-text phrases in parentheses. Unparseable dates are kept and reported as a warning.
+
+## Citation
+
+```json
+{ "source_id": "<uuid>", "page": "p. 12", "notes": "" }
+```
+
+## Source
+
+`id`, `title`, `citation` (author/publication), `repository`, `url`, `notes`.
+
+## Media
+
+`id`, `path` (basename only; the file is at `data/media/<path>`), `title`, `mime_type`.
+Allowed types: JPEG, PNG, GIF, WebP, PDF.
+
+## Directory layout
+
+```
+data/
+  tree.json           the tree
+  media/              uploaded files, named <uuid>.<ext>
+  portraits/          one portrait per person, named <Given_Surname>_<birth date>.<ext>
+  backups/            tree-YYYYmmddTHHMMSSZ-<label>.json safety copies
+  tmp/                pending GEDCOM imports (transient)
+```

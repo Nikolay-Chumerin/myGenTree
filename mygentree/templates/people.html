@@ -1,0 +1,32 @@
+{% extends "base.html" %}
+{% block title %}{{ _("People") }}{% endblock %}
+{% block content %}
+<div class="page-head">
+  <div><p class="eyebrow">{{ _("Index") }}</p><h1>{{ _("People") }} <small class="count">{{ people|length }}{% if q %} {{ _("of") }} {{ total }}{% endif %}</small></h1></div>
+  <a class="btn btn-primary" href="{{ url_for('people.person_new') }}">{{ _("Add a person") }}</a>
+</div>
+<form method="get" class="searchbar" role="search">
+  <label class="visually-hidden" for="q2">{{ _("Search") }}</label>
+  <input id="q2" name="q" type="search" value="{{ q }}" placeholder="{{ _('Search by any name…') }}" autofocus>
+  <button class="btn" type="submit">{{ _("Search") }}</button>
+  {% if q %}<a class="btn btn-ghost" href="{{ url_for('people.people_list') }}">{{ _("Clear") }}</a>{% endif %}
+</form>
+{% if people %}
+<table class="ledger">
+  <thead><tr><th>{{ _("Name") }}</th><th>{{ _("Sex") }}</th><th>{{ _("Born") }}</th><th>{{ _("Died") }}</th><th></th></tr></thead>
+  <tbody>
+  {% for p in people %}
+    <tr>
+      <td class="with-avatar">{% if p.portrait %}<img class="avatar" src="{{ url_for('people.portrait_file', pid=p.id) }}" alt="">{% else %}<span class="avatar empty" aria-hidden="true"></span>{% endif %}<a href="{{ url_for('people.person_view', pid=p.id) }}">{{ p.name }}</a>{% if p.living %} <span class="pill">{{ living_label(p.sex) }}</span>{% endif %}</td>
+      <td>{{ _(SEX_LABELS[p.sex]) if p.sex else '' }}</td>
+      <td class="mono">{{ p.birth }}</td>
+      <td class="mono">{{ p.death }}</td>
+      <td class="row-actions"><a href="{{ url_for('people.tree_view', focus=p.id) }}">{{ _("tree") }}</a> <a href="{{ url_for('people.person_edit', pid=p.id) }}">{{ _("edit") }}</a></td>
+    </tr>
+  {% endfor %}
+  </tbody>
+</table>
+{% else %}
+<p class="muted">{{ _("No people match") }}{% if q %} “{{ q }}”{% endif %}.</p>
+{% endif %}
+{% endblock %}

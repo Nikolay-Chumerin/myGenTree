@@ -1,0 +1,16 @@
+{% extends "base.html" %}
+{% from "_macros.html" import csrf %}
+{% block title %}{{ title }}{% endblock %}
+{% block content %}
+<section class="card narrow danger-card">
+  <p class="eyebrow">{{ _("Destructive action") }}</p>
+  <h1>{{ title }}</h1>
+  <p>{{ details }}</p>
+  <p class="hint">{{ _("A copy of the previous state is not kept automatically for single edits. Use Backup if you want a snapshot first.") }}</p>
+  <form method="post" class="actions">
+    {{ csrf() }}
+    <button type="submit" class="btn btn-danger">{{ _("Yes, delete") }}</button>
+    <a class="btn btn-ghost" href="{{ back }}">{{ _("Cancel") }}</a>
+  </form>
+</section>
+{% endblock %}

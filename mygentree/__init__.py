@@ -1,0 +1,129 @@
+"""Flask application factory."""
+
+import logging
+import os
+import secrets
+
+from flask import Flask, jsonify, render_template, request, session
+from werkzeug.security import generate_password_hash
+
+from . import i18n, model
+from .dates import display_date
+from .storage import Storage
+
+__version__ = "0.1.0"
+
+
+def _env_bool(name, default=False):
+    value = os.environ.get(name)
+    if value is None:
+        return default
+    return value.strip().lower() in ("1", "true", "yes", "on")
+
+
+def config_from_env():
+    cfg = {
+        "SECRET_KEY": os.environ.get("SECRET_KEY", ""),
+        "DATA_DIR": os.environ.get("DATA_DIR", "data"),
+        "ADMIN_USERNAME": os.environ.get("ADMIN_USERNAME", "admin"),
+        "ADMIN_PASSWORD_HASH": os.environ.get("ADMIN_PASSWORD_HASH", ""),
+        "SESSION_COOKIE_SECURE": _env_bool("SESSION_COOKIE_SECURE", False),
+        "MAX_CONTENT_LENGTH": int(os.environ.get("MAX_UPLOAD_MB", "64")) * 1024 * 1024,
+        "MAX_ZIP_UNCOMPRESSED": int(os.environ.get("MAX_ZIP_UNCOMPRESSED_MB", "1024")) * 1024 * 1024,
+        "LOG_LEVEL": os.environ.get("LOG_LEVEL", "INFO"),
+    }
+    plain = os.environ.get("ADMIN_PASSWORD")
+    if plain and not cfg["ADMIN_PASSWORD_HASH"]:
+        cfg["ADMIN_PASSWORD_HASH"] = generate_password_hash(plain)
+    return cfg
+
+
+def create_app(config=None):
+    app = Flask(__name__, static_folder="static", template_folder="templates")
+    app.config.update(config_from_env())
+    if config:
+        app.config.update(config)
+    app.config.update(
+        SESSION_COOKIE_HTTPONLY=True,
+        SESSION_COOKIE_SAMESITE="Lax",
+        MAX_FORM_MEMORY_SIZE=2 * 1024 * 1024,
+    )
+    logging.basicConfig(level=app.config["LOG_LEVEL"], format="%(asctime)s %(levelname)s %(name)s: %(message)s")
+    log = logging.getLogger("mygentree")
+
+    if not app.config["SECRET_KEY"]:
+        app.config["SECRET_KEY"] = secrets.token_hex(32)
+        log.warning("SECRET_KEY not set; using a random key, sessions will not survive a restart")
+    if not app.config["ADMIN_PASSWORD_HASH"]:
+        log.error("No ADMIN_PASSWORD_HASH or ADMIN_PASSWORD configured; login is impossible")
+
+    app.extensions["storage"] = Storage(app.config["DATA_DIR"])
+
+    from . import auth, views_data, views_people
+
+    app.register_blueprint(auth.bp)
+    app.register_blueprint(views_people.bp)
+    app.register_blueprint(views_data.bp)
+
+    @app.url_defaults
+    def static_version(endpoint, values):
+        # mtime query string so browsers fetch changed CSS/JS instead of a stale cached copy
+        if endpoint == "static" and "filename" in values:
+            try:
+                values["v"] = int(os.path.getmtime(os.path.join(app.static_folder, values["filename"])))
+            except OSError:
+                pass
+    @app.get("/healthz")
+    def healthz():
+        return jsonify(status="ok", version=__version__, schema_version=model.SCHEMA_VERSION)
+
+    @app.errorhandler(413)
+    def too_large(_e):
+        limit_mb = app.config["MAX_CONTENT_LENGTH"] // (1024 * 1024)
+        return render_template("error.html", title=i18n._("Upload too large"),
+                               message=i18n._("The upload exceeds the configured limit of {mb} MB.", mb=limit_mb)), 413
+
+    @app.errorhandler(404)
+    def not_found(_e):
+        return render_template("error.html", title=i18n._("Not found"),
+                               message=i18n._("That page or record does not exist.")), 404
+
+    @app.errorhandler(400)
+    def bad_request(e):
+        return render_template("error.html", title=i18n._("Request rejected"), message=e.description), 400
+
+    @app.context_processor
+    def inject_helpers():
+        return {
+            "app_version": __version__,
+            "schema_version": model.SCHEMA_VERSION,
+            "current_user": session.get("user"),
+            "request_path": request.path,
+            "lang": i18n.current_lang(),
+            "theme": i18n.current_theme(),
+            "LANGUAGES": i18n.LANGUAGES,
+        }
+
+    def display_name(person, other=False):
+        """Name in the UI's preferred script; ``other=True`` gives the secondary spelling (or '')."""
+        native = i18n.prefer_native()
+        if other:
+            alt = model.join_name(person, not native)
+            primary = model.join_name(person, native)
+            return alt if alt and primary and alt != primary else ""
+        return model.display_name(person, native)
+
+    def initials(person):
+        words = [w for w in display_name(person).replace("(", "").split() if w[:1].isalpha()]
+        return "".join(w[0].upper() for w in words[:2]) or "·"
+
+    # macros imported from _macros.html need these as globals, not context variables
+    app.jinja_env.globals.update(
+        _=i18n._, _n=i18n._n, living_label=i18n.living_label,
+        csrf_token=auth.csrf_token, display_name=display_name, initials=initials,
+        display_date=lambda value: display_date(value, i18n.date_words()),
+        event_of=model.event_of, EVENT_LABELS=model.EVENT_LABELS, SEX_LABELS=model.SEX_LABELS,
+        PERSON_EVENT_TYPES=model.PERSON_EVENT_TYPES, FAMILY_EVENT_TYPES=model.FAMILY_EVENT_TYPES,
+    )
+
+    return app

@@ -1,0 +1,90 @@
+0 HEAD
+1 SOUR FictionalApp
+2 VERS 1.0
+1 GEDC
+2 VERS 5.5.1
+2 FORM LINEAGE-LINKED
+1 CHAR UTF-8
+1 SUBM @U1@
+0 @U1@ SUBM
+1 NAME Test Submitter
+0 @I1@ INDI
+1 NAME Aurelio /Vantablack/
+2 GIVN Aurelio
+2 SURN Vantablack
+1 SEX M
+1 BIRT
+2 DATE 12 MAR 1901
+2 PLAC Nowhere-upon-Sea, Fictionland
+2 SOUR @S1@
+3 PAGE p. 14
+1 DEAT
+2 DATE ABT 1975
+2 PLAC Elsewhere
+1 OCCU Lighthouse keeper
+1 EVEN
+2 TYPE Emigration
+2 DATE BET 1920 AND 1922
+1 NOTE Liked long walks
+2 CONT and short sentences.
+1 OBJE @M1@
+1 FAMS @F1@
+1 _CUSTOM some vendor value
+2 _SUB nested custom
+0 @I2@ INDI
+1 NAME Beatrix /Quillfeather/
+1 NAME /Umbra/
+2 TYPE birth
+1 NAME Bea Q.
+2 TYPE aka
+1 SEX F
+1 BIRT
+2 DATE 1905
+1 NOTE @N1@
+1 FAMS @F1@
+0 @I3@ INDI
+1 NAME Cassius /Vantablack/
+1 SEX M
+1 BIRT
+2 DATE 3 JUL 1930
+1 FAMC @F1@
+2 PEDI adopted
+1 RESI
+2 DATE FROM 1950 TO 1960
+2 PLAC Fictionland
+0 @I4@ INDI
+1 NAME Dorotea /Vantablack/
+1 SEX U
+1 BIRT
+2 DATE (in the spring)
+1 FAMC @F1@
+0 @I5@ INDI
+1 NAME Cassius /Vantablack/
+1 BIRT
+2 DATE 1930
+0 @F1@ FAM
+1 HUSB @I1@
+1 WIFE @I2@
+1 CHIL @I3@
+1 CHIL @I4@
+1 MARR
+2 DATE 2 FEB 1929
+2 PLAC Nowhere-upon-Sea
+2 SOUR @S1@
+1 NOTE Family note.
+0 @S1@ SOUR
+1 TITL Parish register of Nowhere
+1 TEXT Baptisms 1890-1910
+1 REPO @R1@
+0 @R1@ REPO
+1 NAME Fictionland Archive
+1 WWW https://example.invalid/archive
+0 @N1@ NOTE Shared note text
+1 CONC  with concatenation.
+0 @M1@ OBJE
+1 FILE portrait.jpg
+2 FORM jpg
+2 TITL Portrait
+0 @X1@ _VENDOR
+1 DATA opaque
+0 TRLR

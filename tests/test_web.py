@@ -1,0 +1,563 @@
+import io
+import json
+import re
+import zipfile
+from pathlib import Path
+
+import pytest
+from werkzeug.security import generate_password_hash
+
+from mygentree import create_app, gedcom, model, tree_ops
+from mygentree.storage import Storage, dumps
+from tests.conftest import make_tree
+
+FIXTURES = Path(__file__).parent / "fixtures"
+
+
+@pytest.fixture
+def app(tmp_path):
+    app = create_app({
+        "DATA_DIR": str(tmp_path / "data"), "SECRET_KEY": "test", "TESTING": True,
+        "ADMIN_USERNAME": "admin", "ADMIN_PASSWORD_HASH": generate_password_hash("pw"),
+        "MAX_CONTENT_LENGTH": 200 * 1024, "MAX_ZIP_UNCOMPRESSED": 300 * 1024,
+    })
+    return app
+
+
+@pytest.fixture
+def anon(app):
+    c = app.test_client()
+    c.set_cookie("lang", "en")
+    return c
+
+
+def csrf_of(client, url="/login"):
+    html = client.get(url).get_data(as_text=True)
+    return re.search(r'name="csrf_token" value="([^"]+)"', html).group(1)
+
+
+@pytest.fixture
+def client(app):
+    c = app.test_client()
+    c.set_cookie("lang", "en")  # tests assert English strings; the default UI language is Russian
+    tok = csrf_of(c)
+    r = c.post("/login", data={"username": "admin", "password": "pw", "csrf_token": tok})
+    assert r.status_code == 302
+    c.tok = csrf_of(c, "/")
+    return c
+
+
+def post(client, path, **data):
+    data.setdefault("csrf_token", client.tok)
+    return client.post(path, data=data)
+
+
+def storage_of(app):
+    return app.extensions["storage"]
+
+
+def seeded(app):
+    tree, gp, p, c = make_tree()
+    storage_of(app).save(tree)
+    return tree, gp, p, c
+
+
+# ---------- auth / csrf ----------
+
+def test_health_is_public(anon):
+    r = anon.get("/healthz")
+    assert r.status_code == 200 and r.get_json()["status"] == "ok"
+
+
+@pytest.mark.parametrize("url", ["/", "/tree", "/people", "/settings", "/backup/tree.json", "/api/tree.json?focus=x"])
+def test_routes_require_login(anon, url):
+    r = anon.get(url)
+    assert r.status_code == 302 and "/login" in r.headers["Location"]
+
+
+def test_media_requires_login(app, anon):
+    st = storage_of(app)
+    (st.media_dir / "x.png").write_bytes(b"png")
+    tree = model.empty_tree()
+    tree["media"]["m"] = model.new_media(id="m", path="x.png", mime_type="image/png")
+    st.save(tree)
+    assert anon.get("/media/m/file").status_code == 302
+
+
+def test_login_wrong_password_and_missing_csrf(anon):
+    tok = csrf_of(anon)
+    r = anon.post("/login", data={"username": "admin", "password": "nope", "csrf_token": tok})
+    assert r.status_code == 401 and b"Invalid username" in r.data
+    r = anon.post("/login", data={"username": "admin", "password": "pw"})
+    assert r.status_code == 400
+
+
+def test_login_next_redirect_must_be_local(anon):
+    tok = csrf_of(anon)
+    r = anon.post("/login", data={"username": "admin", "password": "pw", "csrf_token": tok, "next": "//evil.example"})
+    assert r.headers["Location"] in ("/", "http://localhost/")
+
+
+def test_csrf_required_on_state_changes(client):
+    r = client.post("/people/new", data={"given_names": "X"})
+    assert r.status_code == 400
+    r = client.post("/people/new", data={"given_names": "X", "csrf_token": "wrong"})
+    assert r.status_code == 400
+
+
+def test_logout(client):
+    r = post(client, "/logout")
+    assert r.status_code == 302
+    assert client.get("/").status_code == 302
+
+
+def test_session_cookie_flags(app, anon):
+    r = anon.get("/login")
+    cookie = r.headers.get("Set-Cookie", "")
+    assert "HttpOnly" in cookie and "SameSite=Lax" in cookie
+    assert "Secure" not in cookie  # HTTP dev default
+    app.config["SESSION_COOKIE_SECURE"] = True
+    cookie = app.test_client().get("/login").headers.get("Set-Cookie", "")
+    assert "Secure" in cookie
+
+
+# ---------- pages render with empty and seeded data ----------
+
+@pytest.mark.parametrize("url", ["/", "/tree", "/people", "/people/new", "/sources", "/gedcom/import",
+                                 "/gedcom/export", "/backup", "/settings"])
+def test_pages_render_on_empty_tree(client, url):
+    r = client.get(url)
+    assert r.status_code == 200, r.get_data(as_text=True)[:500]
+
+
+def test_pages_render_with_partial_data(app, client):
+    tree, gp, p, c = seeded(app)
+    blank = model.new_person(surname="Nameless")  # no events, no sex
+    tree["people"][blank["id"]] = blank
+    storage_of(app).save(tree)
+    for url in ["/", "/people", f"/people/{gp['id']}", f"/people/{blank['id']}", f"/people/{c['id']}/edit",
+                f"/tree?focus={c['id']}&depth=5", f"/tree?focus={gp['id']}&mode=descendants&depth=3",
+                f"/tree?focus={blank['id']}", "/tree?depth=junk", "/people?q=chi", "/settings"]:
+        r = client.get(url)
+        assert r.status_code == 200, url
+    assert client.get("/people/does-not-exist").status_code == 404
+    data = client.get(f"/api/tree.json?focus={c['id']}&depth=3").get_json()
+    assert data["parents"][0]["parents"][0]["name"] == "Grand Parent"
+    html = client.get(f"/tree?focus={c['id']}").get_data(as_text=True)
+    assert "Grand Parent" in html and "tree-outline" in html  # non-graph fallback present
+
+
+def test_start_page_shows_descendants_of_oldest_ancestor(app, client):
+    tree, gp, p, c = seeded(app)
+    html = client.get("/").get_data(as_text=True)
+    assert 'id="tree-svg"' in html
+    assert f'<option value="{gp["id"]}" selected>' in html
+    assert f'name="depth" min="0" max="8" value="8"' in html  # whole tree sent; the client folds it
+    assert "Register overview" in client.get("/overview").get_data(as_text=True)
+
+
+def test_tree_always_shows_ancestors_and_descendants(app, client):
+    tree, gp, p, c = seeded(app)
+    html = client.get(f"/tree?focus={p['id']}&mode=pedigree").get_data(as_text=True)
+    assert 'name="mode"' not in html
+    assert "Grand Parent" in html and "Chi" in html  # both directions in the outline
+
+
+def test_tree_layout_switch_is_rendered_and_assets_are_versioned(app, client):
+    tree, gp, p, c = seeded(app)
+    html = client.get(f"/tree?focus={p['id']}").get_data(as_text=True)
+    assert 'id="tree-orient">⇅ Vertical layout</button>' in html
+    assert "/static/tree.js?v=" in html and "/static/app.css?v=" in html
+    data = client.get(f"/api/tree.json?focus={p['id']}&mode=both").get_json()
+    assert [x["id"] for x in data["parents"]] == [gp["id"]]
+    assert [ch["id"] for u in data["unions"] for ch in u["children"]] == [c["id"]]
+
+
+# ---------- CRUD ----------
+
+def test_person_can_be_marked_deceased_without_a_date(app, client):
+    st = storage_of(app)
+    r = post(client, "/people/new", given_names="Old", surname="Timer", living="on", deceased="on")
+    pid = r.headers["Location"].rsplit("/", 1)[-1]
+    person = st.load()["people"][pid]
+    assert person["living"] is False and model.event_of(person, "DEAT")["date"] == ""
+    assert client.get(f"/api/tree.json?focus={pid}").get_json()["deceased"] is True
+    html = client.get(f"/people/{pid}/edit").get_data(as_text=True)
+    assert 'name="deceased" checked' in html
+    # unchecking drops the undated death again; a dated death is kept regardless of the box
+    post(client, f"/people/{pid}/edit", given_names="Old", surname="Timer", **{"ev-0-type": "DEAT"})
+    assert model.event_of(st.load()["people"][pid], "DEAT") is None
+    post(client, f"/people/{pid}/edit", given_names="Old", surname="Timer", **{"ev-0-type": "DEAT", "ev-0-date": "1900"})
+    assert model.event_of(st.load()["people"][pid], "DEAT")["date"] == "1900"
+
+
+def test_person_and_family_lifecycle(app, client):
+    st = storage_of(app)
+    r = post(client, "/people/new", given_names="Ada", surname="Lovelace", sex="F", living="on",
+             **{"ev-0-type": "BIRT", "ev-0-date": "10 DEC 1815", "ev-0-place": "London",
+                "ev-1-type": "DEAT", "ev-1-date": "27 NOV 1852"})
+    assert r.status_code == 302
+    ada_id = r.headers["Location"].rsplit("/", 1)[-1]
+    tree = st.load()
+    ada = tree["people"][ada_id]
+    assert ada["sex"] == "F" and model.event_of(ada, "BIRT")["date"] == "10 DEC 1815"
+
+    # add a parent by quick-create, a partner, and a child
+    r = post(client, f"/people/{ada_id}/relate", role="parent", new_given="Byron", new_sex="M", relation="birth")
+    assert r.status_code == 302
+    r = post(client, f"/people/{ada_id}/relate", role="partner", new_given="William", new_surname="King", new_sex="M")
+    assert r.status_code == 302
+    tree = st.load()
+    fam = tree_ops.families_as_partner(tree, ada_id)[0]
+    r = post(client, f"/people/{ada_id}/relate", role="child", family_id=fam["id"], new_given="Anne", relation="adopted")
+    assert r.status_code == 302
+    tree = st.load()
+    assert [rel for _, rel, _ in tree_ops.children_of(tree, ada_id)] == ["adopted"]
+    assert len(tree_ops.parents_of(tree, ada_id)) == 1
+    byron_id = tree_ops.parents_of(tree, ada_id)[0][0]
+
+    # cycle: making Anne a parent of Byron must be refused
+    anne_id = tree_ops.children_of(tree, ada_id)[0][0]
+    r = post(client, f"/people/{byron_id}/relate", role="parent", existing_id=anne_id)
+    assert r.status_code == 400
+    r = post(client, f"/people/{ada_id}/relate", role="partner", existing_id=ada_id)
+    assert r.status_code == 400
+
+    # edit family events + child relation
+    r = post(client, f"/families/{fam['id']}/edit", notes="Married 1835", **{
+        "ev-0-type": "MARR", "ev-0-date": "8 JUL 1835", f"rel-{anne_id}": "birth"})
+    assert r.status_code == 302
+    tree = st.load()
+    assert model.event_of(tree["families"][fam["id"]], "MARR")["date"] == "8 JUL 1835"
+    assert tree["families"][fam["id"]]["children"][0]["relation"] == "birth"
+
+    # edit person: remove death event via remove checkbox, bad sex rejected
+    r = post(client, f"/people/{ada_id}/edit", given_names="Ada", surname="Lovelace", sex="F",
+             **{"ev-0-type": "BIRT", "ev-0-date": "10 DEC 1815", "ev-1-type": "DEAT", "ev-1-date": "1852", "ev-1-remove": "on"})
+    assert r.status_code == 302
+    assert model.event_of(st.load()["people"][ada_id], "DEAT") is None
+    assert post(client, f"/people/{ada_id}/edit", given_names="Ada", sex="Z").status_code == 400
+    assert post(client, f"/people/{ada_id}/edit", given_names="", surname="").status_code == 400
+
+    # unlink partner, delete person: references stay consistent
+    william_id = tree_ops.partners_of(tree, ada_id)[0][0]
+    assert post(client, f"/families/{fam['id']}/unlink", person_id=william_id, **{"as": "partner"}).status_code == 302
+    assert client.get(f"/people/{ada_id}/delete").status_code == 200  # confirmation page
+    assert post(client, f"/people/{ada_id}/delete").status_code == 302
+    tree = st.load()
+    from mygentree.validation import errors, validate_tree
+    assert ada_id not in tree["people"] and not errors(validate_tree(tree))
+    assert all(ada_id not in f["partners"] for f in tree["families"].values())
+    assert post(client, f"/families/{fam['id']}/delete").status_code == 302
+    assert fam["id"] not in st.load()["families"]
+
+
+def test_sources_crud(app, client):
+    st = storage_of(app)
+    assert post(client, "/sources", title="").status_code == 400
+    assert post(client, "/sources", title="Register", citation="p. 1", url="https://example.invalid").status_code == 302
+    sid = next(iter(st.load()["sources"]))
+    r = post(client, "/people/new", given_names="Cited", **{"cit-0-source_id": sid, "cit-0-page": "12"})
+    pid = r.headers["Location"].rsplit("/", 1)[-1]
+    assert st.load()["people"][pid]["sources"][0]["page"] == "12"
+    assert post(client, "/people/new", given_names="Bad", **{"cit-0-source_id": "nope"}).status_code == 400
+    assert client.get(f"/sources/{sid}/edit").status_code == 200
+    assert post(client, f"/sources/{sid}/edit", title="Register 2").status_code == 302
+    assert post(client, f"/sources/{sid}/delete").status_code == 302
+    assert st.load()["people"][pid]["sources"] == []
+
+
+# ---------- media ----------
+
+def test_media_upload_rules(app, client):
+    tree, gp, p, c = seeded(app)
+    st = storage_of(app)
+
+    def upload(name, mimetype, data=b"\x89PNG....", title=""):
+        return client.post("/media/upload", data={
+            "csrf_token": client.tok, "owner_type": "person", "owner_id": p["id"], "title": title,
+            "file": (io.BytesIO(data), name, mimetype)}, content_type="multipart/form-data")
+
+    assert upload("../../evil.sh", "application/x-sh").status_code == 400
+    assert upload("photo.exe", "application/octet-stream").status_code == 400
+    assert upload("photo.png", "text/html").status_code == 400  # mime/extension mismatch
+    assert upload("big.png", "image/png", b"x" * (300 * 1024)).status_code == 413  # over limit
+    r = upload("my photo.png", "image/png", title="Portrait")
+    assert r.status_code == 302
+    tree = st.load()
+    mid = tree["people"][p["id"]]["media"][0]
+    media = tree["media"][mid]
+    assert re.fullmatch(r"[0-9a-f-]{36}\.png", media["path"]) and media["mime_type"] == "image/png"
+    assert (st.media_dir / media["path"]).exists()
+    r = client.get(f"/media/{mid}/file")
+    assert r.status_code == 200 and r.mimetype == "image/png"
+    r.close()
+    assert client.get(f"/people/{p['id']}").status_code == 200
+    assert post(client, f"/media/{mid}/delete").status_code == 302
+    assert not (st.media_dir / media["path"]).exists() and st.load()["people"][p["id"]]["media"] == []
+
+
+def test_portrait_lifecycle(app, client):
+    tree, gp, p, c = seeded(app)
+    st = storage_of(app)
+
+    def upload(pid, name, mimetype, data=b"\x89PNG...."):
+        return client.post(f"/people/{pid}/portrait", data={"csrf_token": client.tok, "file": (io.BytesIO(data), name, mimetype)},
+                           content_type="multipart/form-data")
+
+    assert client.get(f"/people/{c['id']}/portrait").status_code == 404
+    assert upload(c["id"], "scan.pdf", "application/pdf").status_code == 400
+    assert upload(c["id"], "me.png", "image/png").status_code == 302
+    assert st.load()["people"][c["id"]]["portrait"] == "Chi_Ld_1980-03-12.png"
+    assert (st.portrait_dir / "Chi_Ld_1980-03-12.png").read_bytes() == b"\x89PNG...."
+    r = client.get(f"/people/{c['id']}/portrait")
+    assert r.status_code == 200 and r.mimetype == "image/png"
+    r.close()
+    html = client.get(f"/people/{c['id']}").get_data(as_text=True)
+    assert f"/people/{c['id']}/portrait" in html and "Replace portrait" in html
+    assert f"/people/{c['id']}/portrait" in client.get("/people").get_data(as_text=True)
+    data = client.get(f"/api/tree.json?focus={c['id']}").get_json()
+    assert data["portrait"] is True and data["deceased"] is False
+
+    # replacing drops the old file; a second person with the same name and birthday gets a suffix
+    assert upload(c["id"], "new.jpg", "image/jpeg", b"JPG").status_code == 302
+    assert sorted(f.name for f in st.portrait_dir.iterdir()) == ["Chi_Ld_1980-03-12.jpg"]
+    twin = model.new_person(given_names="Chi", surname="Ld", events=[model.new_event("BIRT", "12 MAR 1980")])
+    tree = st.load(); tree["people"][twin["id"]] = twin; st.save(tree)
+    assert upload(twin["id"], "t.jpg", "image/jpeg").status_code == 302
+    assert st.load()["people"][twin["id"]]["portrait"] == "Chi_Ld_1980-03-12-2.jpg"
+
+    # renaming the person renames the file
+    r = post(client, f"/people/{c['id']}/edit", given_names="Chia", surname="Ld", sex="F",
+             **{"ev-0-type": "BIRT", "ev-0-date": "1981"})
+    assert r.status_code == 302, r.data
+    assert st.load()["people"][c["id"]]["portrait"] == "Chia_Ld_1981.jpg"
+    assert (st.portrait_dir / "Chia_Ld_1981.jpg").exists() and not (st.portrait_dir / "Chi_Ld_1980-03-12.jpg").exists()
+
+    # an attached image can be adopted as the portrait; attachments whose file is missing are flagged
+    r = client.post("/media/upload", data={"csrf_token": client.tok, "owner_type": "person", "owner_id": twin["id"],
+                                           "file": (io.BytesIO(b"GIF89a"), "old.gif", "image/gif")}, content_type="multipart/form-data")
+    assert r.status_code == 302
+    mid = st.load()["people"][twin["id"]]["media"][0]
+    html = client.get(f"/people/{twin['id']}").get_data(as_text=True)
+    assert f"/people/{twin['id']}/portrait/from-media/{mid}" in html and "file missing" not in html
+    assert post(client, f"/people/{twin['id']}/portrait/from-media/{mid}").status_code == 302
+    assert st.load()["people"][twin["id"]]["portrait"] == "Chi_Ld_1980-03-12.gif"
+    assert (st.portrait_dir / "Chi_Ld_1980-03-12.gif").read_bytes() == b"GIF89a"
+    (st.media_dir / st.load()["media"][mid]["path"]).unlink()
+    html = client.get(f"/people/{twin['id']}").get_data(as_text=True)
+    assert "file missing" in html and f"from-media/{mid}" not in html
+    assert post(client, f"/people/{twin['id']}/portrait/from-media/{mid}").status_code == 400
+
+    assert post(client, f"/people/{twin['id']}/portrait/delete").status_code == 302
+    assert not (st.portrait_dir / "Chi_Ld_1980-03-12.gif").exists()
+    assert post(client, f"/people/{c['id']}/delete").status_code == 302
+    assert list(st.portrait_dir.iterdir()) == []
+
+
+def test_media_path_traversal_in_data_is_refused(app, client):
+    st = storage_of(app)
+    tree = model.empty_tree()
+    tree["media"]["m"] = model.new_media(id="m", path="../tree.json", mime_type="application/json")
+    st.save(tree)
+    assert client.get("/media/m/file").status_code == 404
+
+
+# ---------- GEDCOM via web ----------
+
+def gedcom_upload(client, text, name="x.ged"):
+    return client.post("/gedcom/import", data={"csrf_token": client.tok, "file": (io.BytesIO(text.encode()), name)},
+                       content_type="multipart/form-data")
+
+
+def test_gedcom_import_preview_apply_and_export(app, client):
+    st = storage_of(app)
+    tree, gp, p, c = seeded(app)
+    r = gedcom_upload(client, (FIXTURES / "sample551.ged").read_text())
+    assert r.status_code == 200
+    html = r.get_data(as_text=True)
+    assert "Possible duplicates" in html and "Vantablack" in html
+    token = re.search(r"/gedcom/import/([0-9a-f]{32})/apply", html).group(1)
+    assert st.load() == tree  # preview did not write
+
+    assert post(client, f"/gedcom/import/{token}/apply", mode="bogus").status_code == 400
+    r = post(client, f"/gedcom/import/{token}/apply", mode="add")
+    assert r.status_code == 200
+    merged = st.load()
+    assert len(merged["people"]) == 3 + 5 and gp["id"] in merged["people"]
+    assert not st.list_backups()  # add mode is not destructive
+    assert not (st.tmp_dir / f"import-{token}.ged").exists()
+
+    r = gedcom_upload(client, (FIXTURES / "sample551.ged").read_text())
+    token = re.search(r"/gedcom/import/([0-9a-f]{32})/apply", r.get_data(as_text=True)).group(1)
+    assert post(client, f"/gedcom/import/{token}/apply", mode="replace").status_code == 200
+    assert len(st.load()["people"]) == 5
+    assert len(st.list_backups()) == 1 and "pre-import" in st.list_backups()[0].name
+
+    r = post(client, "/gedcom/export", scope="all")
+    assert r.status_code == 200 and r.headers["Content-Disposition"].endswith('.ged"')
+    text = r.get_data(as_text=True)
+    assert gedcom.validate_syntax(text) == []
+    focus = next(iter(st.load()["people"]))
+    assert post(client, "/gedcom/export", scope="ancestors", focus=focus).status_code == 200
+    assert post(client, "/gedcom/export", scope="ancestors", focus="nope").status_code == 404
+
+
+def test_invalid_gedcom_does_not_modify_data(app, client):
+    st = storage_of(app)
+    tree, *_ = seeded(app)
+    before = st.tree_path.read_bytes()
+    r = gedcom_upload(client, (FIXTURES / "bad_levels.ged").read_text())
+    assert r.status_code == 400 and b"Nothing was changed" in r.data
+    assert st.tree_path.read_bytes() == before
+    r = gedcom_upload(client, "hello world")
+    assert r.status_code == 400
+    assert st.tree_path.read_bytes() == before
+    assert post(client, "/gedcom/import/" + "0" * 32 + "/apply", mode="replace").status_code == 400
+    assert st.tree_path.read_bytes() == before
+
+
+# ---------- backup / restore ----------
+
+def test_json_download_and_restore(app, client):
+    st = storage_of(app)
+    tree, gp, p, c = seeded(app)
+    r = client.get("/backup/tree.json")
+    assert r.status_code == 200 and json.loads(r.data) == tree
+    exported = r.data
+
+    st.save(model.empty_tree())
+    r = client.post("/backup/restore-json", data={"csrf_token": client.tok, "file": (io.BytesIO(exported), "tree.json")},
+                    content_type="multipart/form-data")
+    assert r.status_code == 302
+    assert st.load() == tree
+    assert any("pre-restore" in b.name for b in st.list_backups())
+
+    # invalid or inconsistent JSON is rejected and leaves data untouched
+    before = st.tree_path.read_bytes()
+    bad = dict(tree)
+    bad_fam = json.loads(exported)
+    bad_fam["families"][next(iter(tree["families"]))]["partners"] = ["ghost"]
+    for payload in (b"{not json", b'{"schema_version": 7}', dumps(bad_fam).encode()):
+        r = client.post("/backup/restore-json", data={"csrf_token": client.tok, "file": (io.BytesIO(payload), "t.json")},
+                        content_type="multipart/form-data")
+        assert r.status_code == 400
+        assert st.tree_path.read_bytes() == before
+    assert bad  # unused guard
+
+
+def test_zip_backup_and_restore(app, client):
+    st = storage_of(app)
+    tree, gp, p, c = seeded(app)
+    (st.media_dir / "pic.png").write_bytes(b"PNGDATA")
+    (st.portrait_dir / "Par_Ent_1950.jpg").write_bytes(b"JPG")
+    r = client.get("/backup/archive.zip")
+    assert r.status_code == 200
+    zf = zipfile.ZipFile(io.BytesIO(r.data))
+    assert set(zf.namelist()) == {"tree.json", "media/pic.png", "portraits/Par_Ent_1950.jpg"}
+    r.close()
+
+    st.save(model.empty_tree())
+    (st.media_dir / "pic.png").unlink()
+    (st.portrait_dir / "Par_Ent_1950.jpg").unlink()
+    r = client.post("/backup/restore-zip", data={"csrf_token": client.tok, "file": (io.BytesIO(r.data if False else zip_bytes(zf)), "b.zip")},
+                    content_type="multipart/form-data")
+    assert r.status_code == 302
+    assert st.load() == tree and (st.media_dir / "pic.png").read_bytes() == b"PNGDATA"
+    assert (st.portrait_dir / "Par_Ent_1950.jpg").read_bytes() == b"JPG"
+
+
+def zip_bytes(zf):
+    buf = io.BytesIO()
+    with zipfile.ZipFile(buf, "w") as out:
+        for name in zf.namelist():
+            out.writestr(name, zf.read(name))
+    return buf.getvalue()
+
+
+def make_zip(entries):
+    buf = io.BytesIO()
+    with zipfile.ZipFile(buf, "w") as out:
+        for name, data in entries.items():
+            out.writestr(name, data)
+    return buf.getvalue()
+
+
+def test_zip_restore_rejects_unsafe_and_oversized(app, client):
+    st = storage_of(app)
+    tree, *_ = seeded(app)
+    before = st.tree_path.read_bytes()
+    good_tree = dumps(tree)
+    cases = [
+        {"tree.json": good_tree, "media/../evil.txt": b"x"},
+        {"tree.json": good_tree, "/etc/passwd": b"x"},
+        {"tree.json": good_tree, "media/sub/x.png": b"x"},
+        {"media/x.png": b"x"},  # no tree.json
+        {"tree.json": good_tree, "media/big.png": b"0" * (350 * 1024)},  # uncompressed limit (compresses small)
+    ]
+    for entries in cases:
+        buf = io.BytesIO()
+        with zipfile.ZipFile(buf, "w", zipfile.ZIP_DEFLATED) as out:
+            for name, data in entries.items():
+                out.writestr(name, data)
+        r = client.post("/backup/restore-zip", data={"csrf_token": client.tok, "file": (io.BytesIO(buf.getvalue()), "b.zip")},
+                        content_type="multipart/form-data")
+        assert r.status_code == 400, entries.keys()
+        assert st.tree_path.read_bytes() == before
+        assert not (st.data_dir / "evil.txt").exists()
+    r = client.post("/backup/restore-zip", data={"csrf_token": client.tok, "file": (io.BytesIO(b"notazip"), "b.zip")},
+                    content_type="multipart/form-data")
+    assert r.status_code == 400
+
+
+# ---------- sample ----------
+
+def test_sample_tree_loads_and_browses(app, client):
+    st = storage_of(app)
+    r = post(client, "/settings/load-sample")
+    assert r.status_code == 302
+    tree = st.load()
+    assert len(tree["people"]) >= 8
+    from mygentree.validation import errors, validate_tree
+    assert not errors(validate_tree(tree))
+    for pid in list(tree["people"])[:3]:
+        assert client.get(f"/people/{pid}").status_code == 200
+        assert client.get(f"/tree?focus={pid}&mode=descendants").status_code == 200
+    text = gedcom.export_gedcom(tree)
+    assert gedcom.validate_syntax(text) == []
+
+
+def test_defaults_are_russian_and_dark(app):
+    c = app.test_client()
+    html = c.get("/login").get_data(as_text=True)
+    assert 'lang="ru"' in html and 'data-theme="dark"' in html and "Пароль" in html
+
+
+def test_prefs_cookies_switch_language_and_theme(client):
+    html = client.get("/").get_data(as_text=True)
+    assert 'lang="en"' in html and "Register overview" in html
+    r = post(client, "/prefs", lang="ru", theme="light", back="/people")
+    assert r.status_code == 302 and r.headers["Location"].endswith("/people")
+    html = client.get("/").get_data(as_text=True)
+    assert 'lang="ru"' in html and 'data-theme="light"' in html and "Обзор реестра" in html
+    # bogus values are ignored, open redirects refused
+    r = post(client, "/prefs", lang="xx", theme="neon", back="//evil.example")
+    assert r.headers["Location"].endswith("/")
+    assert 'lang="ru"' in client.get("/").get_data(as_text=True)
+
+
+def test_native_name_shown_first_in_russian_ui(client):
+    r = post(client, "/people/new", given_names="Peter", surname="Ent", native_given_names="Пётр", native_surname="Энт")
+    pid = r.headers["Location"].rsplit("/", 1)[-1]
+    html = client.get("/people").get_data(as_text=True)
+    assert "Peter Ent" in html
+    post(client, "/prefs", lang="ru")
+    html = client.get(f"/people/{pid}").get_data(as_text=True)
+    assert "<h1>Пётр Энт</h1>" in html and "Peter Ent" in html
+    assert "Пётр" in client.get("/people?q=пётр").get_data(as_text=True)
+    api = client.get(f"/api/tree.json?focus={pid}&mode=descendants").get_json()
+    assert api["name"] == "Пётр Энт"
+    # without a native spelling the Latin name is shown once, not repeated as a "secondary" spelling
+    r = post(client, "/people/new", given_names="Solo", surname="Latin")
+    html = client.get(r.headers["Location"]).get_data(as_text=True)
+    assert html.count("Solo Latin") == 2  # <title> and <h1>

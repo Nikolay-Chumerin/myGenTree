@@ -1,0 +1,58 @@
+# Copilot Instructions
+
+Read [CODING.md](../CODING.md) before making changes. Its behavioral rules
+apply to all work in this repository:
+
+- State assumptions and ask for clarification when requirements have multiple
+  reasonable interpretations.
+- Prefer the smallest solution that satisfies the request; do not add
+  speculative features or abstractions.
+- Keep changes surgical. Do not refactor or clean up unrelated code.
+- Define a verifiable success criterion for multi-step work and validate the
+  requested behavior.
+
+## Project scope
+
+`myGenTree` is a private, self-hosted family-tree web application (Flask +
+Jinja2 + vanilla JS, JSON-file storage, GEDCOM 5.5.1 import/export) packaged
+as a single Docker container for a Synology NAS. `TASK.md` is the spec.
+
+## Layout
+
+- `mygentree/` – application package. `model.py`, `dates.py`, `storage.py`,
+  `tree_ops.py`, `validation.py`, `gedcom.py` are pure Python with no Flask
+  dependency; `__init__.py` (`create_app`), `auth.py`, `forms.py`,
+  `views_people.py`, `views_data.py` are the web layer.
+- `mygentree/templates/`, `mygentree/static/` – Jinja2 templates, `app.css`,
+  `tree.js` (SVG tree renderer). No external/CDN assets.
+- `tests/` – pytest suite (`test_core.py`, `test_gedcom.py`, `test_web.py`,
+  fixtures in `tests/fixtures/`). `sample/tree.json` is fictional sample data.
+- `docs/` – schema, GEDCOM mapping, backup/restore, Synology, limitations.
+
+## Commands
+
+```bash
+pip install -r requirements-dev.txt
+python3 -m pytest                          # full suite
+python3 -m pytest tests/test_gedcom.py     # one file
+python3 -m pytest -k "round_trip"          # by name
+SECRET_KEY=dev ADMIN_PASSWORD=x python3 -m mygentree   # run locally on :8080 (also reads ./.env)
+docker compose up -d --build               # container (needs .env)
+```
+
+## Conventions
+
+- Tree data is a plain dict tree (`model.py`); mutate then `storage.save()`.
+  Never write `tree.json` directly.
+- Dates are stored verbatim strings; parse with `dates.parse_date`.
+- Every POST form must include the `csrf_token` hidden field (`_macros.html`).
+- Environment variables are the only configuration (`__init__.py`
+  `config_from_env`); document new ones in `README.md` and `.env.example`.
+- UI strings: wrap in `_("English text")` (templates and flashes) and add the
+  Russian entry to `TRANSLATIONS["ru"]` in `mygentree/i18n.py`; counts use
+  `_n(singular, plural, n)`. Default language is `ru`, default theme `dark`
+  (cookies `lang`/`theme`, set via `POST /prefs`). Web tests set `lang=en`.
+  Sex-dependent words go through helpers like `i18n.living_label(sex)` rather than `_()`.
+- Per-person files live in `data/portraits/` (`person["portrait"]` holds the basename, built by
+  `model.portrait_stem`); go through `Storage.portrait_path` / `free_portrait_name`, never raw paths.
+- Add tests for new behaviour in the matching `tests/test_*.py` file.

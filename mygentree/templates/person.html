@@ -1,0 +1,149 @@
+{% extends "base.html" %}
+{% from "_macros.html" import csrf, person_link, lifespan, sex_badge, person_select, event_list, media_block %}
+{% block title %}{{ display_name(person) }}{% endblock %}
+{% block content %}
+{% set back = url_for('people.person_view', pid=person.id) %}
+<div class="page-head profile-head">
+  <figure class="portrait{% if not person.portrait %} empty{% endif %}">
+    {% if person.portrait %}
+      <a href="{{ url_for('people.portrait_file', pid=person.id) }}"><img src="{{ url_for('people.portrait_file', pid=person.id) }}" alt="{{ display_name(person) }}"></a>
+    {% else %}
+      <label class="initials" for="portrait-file" title="{{ _('Add portrait') }}"><span aria-hidden="true">{{ initials(person) }}</span><small>{{ _("add photo") }}</small></label>
+    {% endif %}
+    <figcaption>
+      <form method="post" action="{{ url_for('people.portrait_upload', pid=person.id) }}" enctype="multipart/form-data" class="portrait-form">
+        {{ csrf() }}
+        <label class="btn btn-sm btn-ghost">{{ _("Replace portrait") if person.portrait else _("Add portrait") }}
+          <input type="file" id="portrait-file" name="file" accept=".jpg,.jpeg,.png,.gif,.webp" class="visually-hidden" onchange="this.form.submit()"></label>
+      </form>
+      {% if person.portrait %}
+      <form method="post" action="{{ url_for('people.portrait_delete', pid=person.id) }}" class="inline">{{ csrf() }}
+        <button class="btn btn-sm btn-danger-ghost" type="submit">{{ _("Remove") }}</button></form>
+      {% endif %}
+    </figcaption>
+  </figure>
+  <div class="profile-title">
+    <p class="eyebrow">{{ _("Person") }} {{ sex_badge(person.sex) }}{% if person.living %} <span class="pill">{{ living_label(person.sex) }}</span>{% endif %}</p>
+    <h1>{{ display_name(person) }}</h1>
+    <p class="lede">{{ lifespan(person) }}
+      {% set other = display_name(person, other=true) %}{% if other %}<span class="muted">· {{ other }}</span>{% endif %}
+      {% if person.alternative_names %}<span class="muted">· {{ _("also") }} {{ person.alternative_names|join(', ') }}</span>{% endif %}</p>
+  </div>
+  <div class="hero-actions">
+    <a class="btn btn-primary" href="{{ url_for('people.tree_view', focus=person.id) }}">{{ _("Show in tree") }}</a>
+    <a class="btn" href="{{ url_for('people.person_edit', pid=person.id) }}">{{ _("Edit") }}</a>
+    <a class="btn btn-danger-ghost" href="{{ url_for('people.person_delete', pid=person.id) }}">{{ _("Delete") }}</a>
+  </div>
+</div>
+
+<div class="profile-grid">
+  <div class="stack">
+    <section class="card">
+      <h2>{{ _("Events") }}</h2>
+      {{ event_list(events, tree) }}
+    </section>
+    {% if person.notes %}<section class="card"><h2>{{ _("Notes") }}</h2><p class="prose">{{ person.notes }}</p></section>{% endif %}
+    {% if person.sources %}
+    <section class="card"><h2>{{ _("Sources") }}</h2>
+      <ul class="plain">{% for c in person.sources %}{% set s = tree.sources.get(c.source_id) %}{% if s %}
+        <li><a href="{{ url_for('people.source_edit', sid=s.id) }}">{{ s.title }}</a>{% if c.page %}, {{ c.page }}{% endif %}{% if c.notes %} <span class="muted">— {{ c.notes }}</span>{% endif %}</li>
+      {% endif %}{% endfor %}</ul>
+    </section>
+    {% endif %}
+    {{ media_block(media, 'person', person.id, back, missing_media) }}
+    {% if person.gedcom_extra or person.gedcom_id %}
+    <details class="card subtle"><summary>{{ _("GEDCOM details") }}</summary>
+      {% if person.gedcom_id %}<p>{{ _("Original reference:") }} <code>{{ person.gedcom_id }}</code></p>{% endif %}
+      {% if person.gedcom_extra %}<p>{{ _("Preserved unsupported tags:") }}</p><pre>{{ person.gedcom_extra|join('\n') }}</pre>{% endif %}
+    </details>
+    {% endif %}
+  </div>
+
+  <aside class="stack">
+    <section class="card">
+      <h2>{{ _("Parents") }}</h2>
+      <ul class="plain">
+        {% for p, rel in parents %}
+          <li>{{ person_link(p) }} {% if rel != 'birth' %}<span class="pill">{{ _(rel) }}</span>{% endif %} {{ lifespan(p) }}</li>
+        {% else %}<li class="muted">{{ _("None recorded.") }}</li>{% endfor %}
+      </ul>
+      {% if siblings %}<h3>{{ _("Siblings") }}</h3><ul class="plain">{% for s in siblings %}<li>{{ person_link(s) }} {{ lifespan(s) }}</li>{% endfor %}</ul>{% endif %}
+      {% for fam in child_families %}
+        <form method="post" action="{{ url_for('people.family_unlink', fid=fam.id) }}" class="inline">{{ csrf() }}
+          <input type="hidden" name="person_id" value="{{ person.id }}"><input type="hidden" name="as" value="child"><input type="hidden" name="back" value="{{ back }}">
+          <button class="btn btn-sm btn-ghost" type="submit">{{ _("Unlink from parents") }}</button></form>
+        <a class="btn btn-sm btn-ghost" href="{{ url_for('people.family_edit', fid=fam.id) }}">{{ _("Edit parents' union") }}</a>
+      {% endfor %}
+      <details class="add-rel"><summary>{{ _("Add parent") }}</summary>
+        <form method="post" action="{{ url_for('people.person_relate', pid=person.id) }}" class="stack">
+          {{ csrf() }}<input type="hidden" name="role" value="parent">
+          {% if child_families %}<input type="hidden" name="family_id" value="{{ child_families[0].id }}">{% endif %}
+          {{ person_select('existing_id', others) }}
+          <p class="or">{{ _("or create") }}</p>
+          <div class="row"><label>{{ _("Given names") }} <input name="new_given"></label><label>{{ _("Surname") }} <input name="new_surname"></label></div>
+          <div class="row"><label>{{ _("Sex") }} <select name="new_sex">{% for k, v in SEX_LABELS.items() %}<option value="{{ k }}">{{ _(v) }}</option>{% endfor %}</select></label>
+            <label>{{ _("Born") }} <input name="new_birth" class="mono" placeholder="ABT 1900"></label></div>
+          <label>{{ _("Relation") }} <select name="relation"><option value="birth">{{ _("biological") }}</option><option value="adopted">{{ _("adopted") }}</option><option value="foster">{{ _("foster") }}</option><option value="step">{{ _("step") }}</option></select></label>
+          <button class="btn btn-sm" type="submit">{{ _("Add parent") }}</button>
+        </form>
+      </details>
+    </section>
+
+    <section class="card">
+      <h2>{{ _("Partners & children") }}</h2>
+      {% for u in unions %}
+        <div class="union">
+          <h3>{% if u.partner %}{{ _("with") }} {{ person_link(u.partner) }}{% else %}<span class="muted">{{ _("partner unknown") }}</span>{% endif %}
+            {% set m = event_of(u.family, 'MARR') %}{% if m and m.date %}<small class="mono">{{ _("m.") }} {{ display_date(m.date) }}</small>{% endif %}</h3>
+          <ul class="plain">
+            {% for c, rel in u.children %}<li>{{ person_link(c) }} {% if rel != 'birth' %}<span class="pill">{{ _(rel) }}</span>{% endif %} {{ lifespan(c) }}</li>
+            {% else %}<li class="muted">{{ _("No children recorded.") }}</li>{% endfor %}
+          </ul>
+          <div class="actions">
+            <a class="btn btn-sm btn-ghost" href="{{ url_for('people.family_edit', fid=u.family.id) }}">{{ _("Edit union") }}</a>
+            {% if u.partner %}<form method="post" action="{{ url_for('people.family_unlink', fid=u.family.id) }}" class="inline">{{ csrf() }}
+              <input type="hidden" name="person_id" value="{{ u.partner.id }}"><input type="hidden" name="as" value="partner"><input type="hidden" name="back" value="{{ back }}">
+              <button class="btn btn-sm btn-ghost" type="submit">{{ _("Unlink partner") }}</button></form>{% endif %}
+          </div>
+          <details class="add-rel"><summary>{{ _("Add child to this union") }}</summary>
+            <form method="post" action="{{ url_for('people.person_relate', pid=person.id) }}" class="stack">
+              {{ csrf() }}<input type="hidden" name="role" value="child"><input type="hidden" name="family_id" value="{{ u.family.id }}">
+              {{ person_select('existing_id', others) }}
+              <p class="or">{{ _("or create") }}</p>
+              <div class="row"><label>{{ _("Given names") }} <input name="new_given"></label><label>{{ _("Surname") }} <input name="new_surname" value="{{ person.surname }}"></label></div>
+              <div class="row"><label>{{ _("Sex") }} <select name="new_sex">{% for k, v in SEX_LABELS.items() %}<option value="{{ k }}">{{ _(v) }}</option>{% endfor %}</select></label>
+                <label>{{ _("Born") }} <input name="new_birth" class="mono"></label><label class="check"><input type="checkbox" name="new_living" checked> {{ _("living") }}</label></div>
+              <label>{{ _("Relation") }} <select name="relation"><option value="birth">{{ _("biological") }}</option><option value="adopted">{{ _("adopted") }}</option><option value="foster">{{ _("foster") }}</option><option value="step">{{ _("step") }}</option></select></label>
+              <button class="btn btn-sm" type="submit">{{ _("Add child") }}</button>
+            </form>
+          </details>
+        </div>
+      {% else %}<p class="muted">{{ _("No unions recorded.") }}</p>{% endfor %}
+      <details class="add-rel"><summary>{{ _("Add partner") }}</summary>
+        <form method="post" action="{{ url_for('people.person_relate', pid=person.id) }}" class="stack">
+          {{ csrf() }}<input type="hidden" name="role" value="partner">
+          {{ person_select('existing_id', others) }}
+          <p class="or">{{ _("or create") }}</p>
+          <div class="row"><label>{{ _("Given names") }} <input name="new_given"></label><label>{{ _("Surname") }} <input name="new_surname"></label></div>
+          <div class="row"><label>{{ _("Sex") }} <select name="new_sex">{% for k, v in SEX_LABELS.items() %}<option value="{{ k }}">{{ _(v) }}</option>{% endfor %}</select></label>
+            <label>{{ _("Born") }} <input name="new_birth" class="mono"></label><label class="check"><input type="checkbox" name="new_living"> {{ _("living") }}</label></div>
+          <button class="btn btn-sm" type="submit">{{ _("Add partner") }}</button>
+        </form>
+      </details>
+      <details class="add-rel"><summary>{{ _("Add child (new union)") }}</summary>
+        <form method="post" action="{{ url_for('people.person_relate', pid=person.id) }}" class="stack">
+          {{ csrf() }}<input type="hidden" name="role" value="child">
+          {{ person_select('existing_id', others) }}
+          <p class="or">{{ _("or create") }}</p>
+          <div class="row"><label>{{ _("Given names") }} <input name="new_given"></label><label>{{ _("Surname") }} <input name="new_surname" value="{{ person.surname }}"></label></div>
+          <div class="row"><label>{{ _("Sex") }} <select name="new_sex">{% for k, v in SEX_LABELS.items() %}<option value="{{ k }}">{{ _(v) }}</option>{% endfor %}</select></label>
+            <label>{{ _("Born") }} <input name="new_birth" class="mono"></label><label class="check"><input type="checkbox" name="new_living" checked> {{ _("living") }}</label></div>
+          <label>{{ _("Relation") }} <select name="relation"><option value="birth">{{ _("biological") }}</option><option value="adopted">{{ _("adopted") }}</option><option value="foster">{{ _("foster") }}</option><option value="step">{{ _("step") }}</option></select></label>
+          <button class="btn btn-sm" type="submit">{{ _("Add child") }}</button>
+        </form>
+      </details>
+    </section>
+    <p class="muted small">ID <code>{{ person.id }}</code></p>
+  </aside>
+</div>
+{% endblock %}

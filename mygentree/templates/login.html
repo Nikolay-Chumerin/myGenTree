@@ -1,0 +1,19 @@
+{% extends "base.html" %}
+{% from "_macros.html" import csrf %}
+{% block title %}{{ _("Sign in") }}{% endblock %}
+{% block bodyclass %}login-body{% endblock %}
+{% block content %}
+<section class="login-card">
+  <p class="eyebrow">{{ _("Private family archive") }}</p>
+  <h1 class="login-title">my<em>Gen</em>Tree</h1>
+  <p class="login-sub">{{ _("Sign in to open the register.") }}</p>
+  {% if error %}<p class="form-error" role="alert">{{ error }}</p>{% endif %}
+  <form method="post" action="{{ url_for('auth.login') }}" class="stack">
+    {{ csrf() }}
+    <input type="hidden" name="next" value="{{ next }}">
+    <label>{{ _("Username") }} <input name="username" autocomplete="username" required autofocus></label>
+    <label>{{ _("Password") }} <input name="password" type="password" autocomplete="current-password" required></label>
+    <button class="btn btn-primary btn-block" type="submit">{{ _("Sign in") }}</button>
+  </form>
+</section>
+{% endblock %}

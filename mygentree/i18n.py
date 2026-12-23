@@ -1,0 +1,277 @@
+"""Tiny dictionary-based UI translation and theme preference.
+
+English source strings are the keys. Preferences live in cookies (``lang``, ``theme``) so they
+survive logout and need no server-side state.
+"""
+from __future__ import annotations
+
+from flask import g, request
+
+LANGUAGES = {"ru": "Русский", "en": "English"}
+DEFAULT_LANG = "ru"
+THEMES = ("dark", "light")
+DEFAULT_THEME = "dark"
+
+
+def current_lang() -> str:
+    if "lang" not in g:
+        lang = request.cookies.get("lang", DEFAULT_LANG)
+        g.lang = lang if lang in LANGUAGES else DEFAULT_LANG
+    return g.lang
+
+
+def prefer_native() -> bool:
+    """Show native-spelling names first when the UI is in Russian."""
+    return current_lang() == "ru"
+
+
+def date_words() -> dict | None:
+    """Month/qualifier words for dates.display() in the current language (None = English)."""
+    return DATE_WORDS.get(current_lang())
+
+
+def current_theme() -> str:
+    theme = request.cookies.get("theme", DEFAULT_THEME)
+    return theme if theme in THEMES else DEFAULT_THEME
+
+
+# English source strings that carry a disambiguating suffix and need it stripped.
+ENGLISH_FORMS = {"living (female)": "living"}
+
+
+def _(text: str, **kw) -> str:
+    """Translate ``text`` into the current language, then apply str.format with ``kw``."""
+    out = TRANSLATIONS.get(current_lang(), {}).get(text, text)
+    if out is text:
+        out = ENGLISH_FORMS.get(text, text)
+    return out.format(**kw) if kw else out
+
+
+def living_label(sex: str) -> str:
+    """'living' agreed with the person's sex where the language needs it (Russian: жив/жива)."""
+    return _("living (female)") if sex == "F" else _("living")
+
+
+def _n(singular: str, plural: str, n: int) -> str:
+    """Count-aware noun: returns e.g. '3 people' / '3 человека'."""
+    lang = current_lang()
+    if lang == "ru":
+        forms = PLURALS_RU.get(plural)
+        if forms:
+            return f"{n} {forms[_ru_form(n)]}"
+    return f"{n} {singular if n == 1 else plural}"
+
+
+def _ru_form(n: int) -> int:
+    n = abs(n) % 100
+    if 11 <= n <= 19:
+        return 2
+    n %= 10
+    if n == 1:
+        return 0
+    if 2 <= n <= 4:
+        return 1
+    return 2
+
+
+DATE_WORDS = {"ru": {
+    "January": "января", "February": "февраля", "March": "марта", "April": "апреля", "May": "мая", "June": "июня",
+    "July": "июля", "August": "августа", "September": "сентября", "October": "октября", "November": "ноября",
+    "December": "декабря", "BC": "до н. э.", "about": "ок.", "calculated": "вычисл.", "estimated": "оценочно",
+    "before": "до", "after": "после", "between": "между", "and": "и", "from": "с", "to": "по",
+}}
+
+# (one, few, many)
+PLURALS_RU = {
+    "people": ("человек", "человека", "человек"),
+    "families": ("семья", "семьи", "семей"),
+    "sources": ("источник", "источника", "источников"),
+    "media files": ("медиафайл", "медиафайла", "медиафайлов"),
+    "media records": ("медиазапись", "медиазаписи", "медиазаписей"),
+    "warnings": ("предупреждение", "предупреждения", "предупреждений"),
+    "data errors": ("ошибка данных", "ошибки данных", "ошибок данных"),
+    "lines": ("строка", "строки", "строк"),
+    "events": ("событие", "события", "событий"),
+    "citations": ("ссылка", "ссылки", "ссылок"),
+    "unknown records": ("неизвестная запись", "неизвестные записи", "неизвестных записей"),
+}
+
+TRANSLATIONS: dict[str, dict[str, str]] = {"ru": {
+    # base / navigation
+    "Tree": "Дерево", "People": "Люди", "Sources": "Источники", "Import": "Импорт", "Export": "Экспорт",
+    "Backup": "Резервные копии", "Settings": "Настройки", "Main": "Основное",
+    "Search people": "Поиск людей", "Search people…": "Поиск людей…", "Sign out": "Выйти",
+    "Private family archive · runs entirely on your own hardware": "Частный семейный архив · работает только на вашем оборудовании",
+    "Dark theme": "Тёмная тема", "Light theme": "Светлая тема", "Language": "Язык",
+    # login
+    "Sign in": "Вход", "Private family archive": "Частный семейный архив",
+    "Sign in to open the register.": "Войдите, чтобы открыть реестр.",
+    "Username": "Имя пользователя", "Password": "Пароль",
+    "Invalid username or password.": "Неверное имя пользователя или пароль.",
+    "You have been signed out.": "Вы вышли из системы.",
+    "Invalid or missing CSRF token. Reload the page and try again.": "Неверный или отсутствующий CSRF-токен. Обновите страницу и попробуйте снова.",
+    # dashboard
+    "Dashboard": "Обзор", "Register overview": "Обзор реестра",
+    "no validation issues": "ошибок проверки нет",
+    "Add a person": "Добавить человека", "Open tree": "Открыть дерево", "Import GEDCOM": "Импорт GEDCOM",
+    "The register is empty": "Реестр пуст",
+    "Start by adding a person, importing a GEDCOM file, or loading the fictional sample tree from": "Начните с добавления человека, импорта файла GEDCOM или загрузки вымышленного примера дерева в разделе",
+    "Recently listed": "Недавние записи", "All people →": "Все люди →", "Surnames": "Фамилии",
+    # people list
+    "Index": "Указатель", "of": "из", "Search": "Поиск", "Search by any name…": "Поиск по любому имени…",
+    "Clear": "Сбросить", "Name": "Имя", "Sex": "Пол", "Born": "Родился", "Died": "Умер",
+    "tree": "дерево", "edit": "изменить", "delete": "удалить", "living": "жив", "living (female)": "жива",
+    "No people match": "Никто не найден",
+    # person profile
+    "Person": "Человек", "also": "также", "Show in tree": "Показать в дереве",
+    "Edit": "Изменить", "Delete": "Удалить", "Events": "События", "Notes": "Заметки",
+    "No events recorded.": "События не записаны.", "Source:": "Источник:", "Media": "Медиа",
+    "Remove": "Убрать", "File": "Файл", "Title": "Название", "optional": "необязательно", "Attach": "Прикрепить",
+    "GEDCOM details": "Сведения GEDCOM", "Original reference:": "Исходная ссылка:",
+    "Preserved unsupported tags:": "Сохранённые неподдерживаемые теги:",
+    "Parents": "Родители", "None recorded.": "Не записаны.", "Siblings": "Братья и сёстры",
+    "Unlink from parents": "Отвязать от родителей", "Edit parents' union": "Изменить союз родителей",
+    "Add parent": "Добавить родителя", "Existing person": "Существующий человек", "— choose —": "— выберите —",
+    "or create": "или создать", "Given names": "Имя", "Surname": "Фамилия", "Relation": "Родство",
+    "biological": "родной", "adopted": "приёмный", "foster": "опекаемый", "step": "сводный",
+    "Partners & children": "Партнёры и дети", "with": "с", "partner unknown": "партнёр неизвестен",
+    "m.": "бр.", "No children recorded.": "Дети не записаны.", "Edit union": "Изменить союз",
+    "Unlink partner": "Отвязать партнёра", "Add child to this union": "Добавить ребёнка в этот союз",
+    "Add child": "Добавить ребёнка", "No unions recorded.": "Союзы не записаны.", "Add partner": "Добавить партнёра",
+    "Add child (new union)": "Добавить ребёнка (новый союз)",
+    # person edit
+    "New person": "Новый человек", "New record": "Новая запись", "Edit record": "Изменение записи",
+    "Names": "Имена", "Given names (native spelling)": "Имя (в родном написании)", "Surname (native spelling)": "Фамилия (в родном написании)", "Birth surname": "Фамилия при рождении", "if different": "если отличается",
+    "Living person (privacy flag)": "Живой человек (флаг приватности)", "Deceased (date may be unknown)": "Умер(ла) (дата может быть неизвестна)", "Alternative names": "Другие имена",
+    "one per line": "по одному в строке", "Notes & sources": "Заметки и источники",
+    "Need a new source?": "Нужен новый источник?", "Manage sources": "Управление источниками",
+    "(opens in a new tab)": "(откроется в новой вкладке)", "Create person": "Создать", "Save changes": "Сохранить",
+    "Cancel": "Отмена",
+    # event editor
+    "Type": "Тип", "Date": "Дата", "Place": "Место", "Description": "Описание", "Source": "Источник",
+    "Page": "Страница", "Page / detail": "Страница / деталь", "Event type": "Тип события", "e.g. ABT 1850": "напр. ABT 1850",
+    "Dates use GEDCOM notation and are stored exactly as typed:": "Даты записываются в нотации GEDCOM и хранятся как введены:",
+    "or a free phrase in parentheses.": "или произвольная фраза в скобках.",
+    # family edit
+    "Union / family": "Союз / семья", "Unknown partners": "Партнёры неизвестны", "Delete union": "Удалить союз",
+    "Children": "Дети", "Child": "Ребёнок",
+    "No children linked. Add children from a partner's profile.": "Дети не привязаны. Добавьте детей из профиля партнёра.",
+    "Save union": "Сохранить союз", "Back to {name}": "Назад к {name}", "Partners": "Партнёры",
+    "Unlink": "Отвязать", "No partners linked.": "Партнёры не привязаны.", "Unlink a child": "Отвязать ребёнка",
+    "Unlink {name}": "Отвязать {name}",
+    # sources
+    "Evidence": "Свидетельства", "Repository": "Хранилище", "Cited": "Цитирований", "No sources yet.": "Источников пока нет.",
+    "Delete this source and remove {n} citation(s)?": "Удалить этот источник и убрать {n} ссылок на него?",
+    "Edit source": "Изменить источник", "New source": "Новый источник", "Citation text": "Текст ссылки",
+    "URL": "URL", "Save": "Сохранить", "Add source": "Добавить источник",
+    # gedcom import
+    "Interoperability": "Совместимость", "File rejected": "Файл отклонён", "Nothing was changed.": "Ничего не изменено.",
+    "GEDCOM file (.ged, UTF-8)": "Файл GEDCOM (.ged, UTF-8)",
+    "GEDCOM 5.5.1 is fully supported; GEDCOM 7 files are read on a best-effort basis. You will see a preview with warnings and possible duplicates before anything is written.":
+        "GEDCOM 5.5.1 поддерживается полностью; файлы GEDCOM 7 читаются по мере возможности. Перед записью вы увидите предварительный просмотр с предупреждениями и возможными дубликатами.",
+    "Upload and preview": "Загрузить и просмотреть", "Preview of": "Просмотр файла", "unknown version": "версия неизвестна",
+    "preserved": "сохранено", "How should the data be applied?": "Как применить данные?",
+    "Add": "Добавить", "to the existing tree ({n} people). Imported records get new IDs; nothing is merged.":
+        "к существующему дереву ({n} чел.). Импортированные записи получают новые ID; ничего не объединяется.",
+    "Replace": "Заменить", "the whole tree. A timestamped backup of the current tree is written first.":
+        "всё дерево. Сначала будет сохранена резервная копия текущего дерева.",
+    "Apply import": "Применить импорт", "Possible duplicates": "Возможные дубликаты",
+    "Same name and birth year. Nothing is merged automatically — review these after import.":
+        "Совпадают имя и год рождения. Автоматически ничего не объединяется — проверьте после импорта.",
+    "(within file)": "(внутри файла)", "(already in tree)": "(уже в дереве)", "None detected.": "Не обнаружено.",
+    "Warnings": "Предупреждения", "Line": "Строка", "Record": "Запись", "Message": "Сообщение",
+    "Showing first 200.": "Показаны первые 200.", "No warnings.": "Предупреждений нет.",
+    "Import complete": "Импорт завершён", "Tree replaced": "Дерево заменено", "Records added": "Записи добавлены",
+    "were imported with": "импортированы с",
+    "Media files referenced by the GEDCOM are not copied automatically. Place them in": "Медиафайлы, на которые ссылается GEDCOM, не копируются автоматически. Поместите их в",
+    "using the file names shown on each profile, or attach them through the interface.": "с именами файлов, указанными в профилях, или прикрепите через интерфейс.",
+    "Browse people": "К списку людей", "Validation report": "Отчёт проверки", "Import rejected": "Импорт отклонён",
+    "This import preview has expired. Upload the file again.": "Предварительный просмотр устарел. Загрузите файл ещё раз.",
+    # gedcom export
+    "Export GEDCOM": "Экспорт GEDCOM", "Export GEDCOM 5.5.1": "Экспорт GEDCOM 5.5.1", "Scope": "Область",
+    "Entire tree": "Всё дерево", "Ancestors of the focus person (and the person)": "Предки выбранного человека (и сам человек)",
+    "Descendants of the focus person (and their partners' unions)": "Потомки выбранного человека (и союзы их партнёров)",
+    "Focus person (for ancestors / descendants)": "Человек (для предков / потомков)",
+    "Output is UTF-8 GEDCOM 5.5.1. Living-person flags and step relationships are written with custom": "Результат — GEDCOM 5.5.1 в UTF-8. Флаги живых людей и сводное родство записываются пользовательскими тегами",
+    "tags; see the compatibility notes in": "— см. примечания о совместимости в файле", "Download .ged": "Скачать .ged",
+    # backup
+    "Backup & restore": "Резервные копии и восстановление", "Portability": "Переносимость", "Download": "Скачать",
+    "The canonical data is a single JSON file plus the media folder. Both downloads are complete and can be restored here.":
+        "Основные данные — один JSON-файл и папка медиа. Обе загрузки полные и могут быть восстановлены здесь.",
+    "Full ZIP (JSON + media)": "Полный ZIP (JSON + медиа)", "Automatic snapshots": "Автоматические снимки",
+    "Written to": "Записываются в", "before destructive imports, restores and sample loading. They are never deleted automatically.":
+        "перед заменяющим импортом, восстановлением и загрузкой примера. Автоматически не удаляются.",
+    "No snapshots yet.": "Снимков пока нет.", "Restore": "Восстановить",
+    "Restoring replaces the current tree after validation. A snapshot of the current tree is written first. Upload limit: {mb} MB; ZIP contents limit: {zmb} MB uncompressed.":
+        "Восстановление заменяет текущее дерево после проверки. Сначала записывается снимок текущего дерева. Лимит загрузки: {mb} МБ; лимит содержимого ZIP: {zmb} МБ без сжатия.",
+    "Replace the current tree with this JSON file?": "Заменить текущее дерево этим JSON-файлом?",
+    "Restore from JSON": "Восстановить из JSON", "Backup ZIP": "ZIP резервной копии",
+    "Replace the current tree and add media from this ZIP?": "Заменить текущее дерево и добавить медиа из этого ZIP?",
+    "Restore from ZIP": "Восстановить из ZIP",
+    # settings
+    "Settings & about": "Настройки и о программе", "About": "О программе", "This installation": "Эта установка",
+    "Application version": "Версия приложения", "Schema version": "Версия схемы", "Data directory": "Каталог данных",
+    "Upload limit": "Лимит загрузки", "Secure cookies": "Защищённые cookie", "on": "вкл",
+    "off (HTTP development mode)": "выкл (режим HTTP для разработки)", "Records": "Записи", "Appearance": "Оформление",
+    "Sample data": "Пример данных",
+    "Replace the current tree with the fictional sample? A backup is written first.": "Заменить текущее дерево вымышленным примером? Сначала будет создана резервная копия.",
+    "Load fictional sample tree": "Загрузить пример дерева", "Level": "Уровень", "family": "семья",
+    "No issues found.": "Проблем не найдено.", "error": "ошибка", "warning": "предупреждение",
+    # tree
+    "No people yet": "Пока никого нет", "Add a person or import a GEDCOM file to draw a tree.": "Добавьте человека или импортируйте GEDCOM, чтобы построить дерево.",
+    "Focus": "Человек",
+    "Generations": "Поколений", "Redraw": "Перестроить",
+    "Interactive tree": "Интерактивное дерево", "Zoom": "Масштаб", "Zoom in": "Увеличить", "Zoom out": "Уменьшить", "Fit": "Вписать",
+    "Click a card to unfold · drag to pan · wheel to zoom · click a name to open":
+        "Клик по карточке раскрывает ветвь · перетаскивайте для сдвига · колесо — масштаб · клик по имени открывает профиль",
+    "Unfold": "Раскрыть", "Fold": "Свернуть", "Family of": "Семья",
+    "Vertical layout": "Вертикально", "Horizontal layout": "Горизонтально",
+    "Family tree diagram": "Схема семейного дерева", "Text outline": "Текстовая структура", "unknown partner": "партнёр неизвестен",
+    # confirm / errors
+    "Destructive action": "Необратимое действие",
+    "A copy of the previous state is not kept automatically for single edits. Use Backup if you want a snapshot first.":
+        "Для отдельных правок копия предыдущего состояния не сохраняется. Сделайте резервную копию, если нужен снимок.",
+    "Yes, delete": "Да, удалить", "Go back": "Назад",
+    "Upload too large": "Слишком большой файл", "The upload exceeds the configured limit of {mb} MB.": "Загрузка превышает установленный лимит {mb} МБ.",
+    "Not found": "Не найдено", "That page or record does not exist.": "Такой страницы или записи не существует.",
+    "Request rejected": "Запрос отклонён",
+    "Delete {name}?": "Удалить {name}?",
+    "This removes the person and their links in {n} families. Events, notes and media attached to the person are deleted too.":
+        "Будут удалены человек и его связи в {n} семьях. События, заметки и медиа этого человека также удаляются.",
+    "Delete this family?": "Удалить эту семью?",
+    "Removes the union and its {n} event(s); the people stay in the register.": "Удаляет союз и его события ({n}); люди остаются в реестре.",
+    # flashes / form errors
+    "Person created.": "Человек создан.", "Person saved.": "Изменения сохранены.", "Deleted {name}.": "Удалён(а) {name}.",
+    "Added {role}: {name}.": "Добавлен {role}: {name}.", "parent": "родитель", "partner": "партнёр", "child": "ребёнок",
+    "Family saved.": "Союз сохранён.", "Relationship removed.": "Связь удалена.",
+    "Family deleted; the people in it were kept.": "Союз удалён; люди сохранены.", "Source added.": "Источник добавлен.",
+    "Source saved.": "Источник сохранён.", "Source deleted and citations removed.": "Источник и ссылки на него удалены.",
+    "A source needs a title.": "У источника должно быть название.",
+    "A person needs at least a given name or a surname.": "Нужно указать хотя бы имя или фамилию.",
+    "Choose an existing person or enter a name for a new one.": "Выберите существующего человека или введите имя нового.",
+    "A person cannot be related to themselves.": "Нельзя связать человека с самим собой.",
+    "These two people are already partners.": "Эти люди уже партнёры.",
+    "That family does not belong to this person.": "Эта семья не относится к данному человеку.",
+    "Add portrait": "Добавить портрет", "Replace portrait": "Заменить портрет",
+    "Portrait saved.": "Портрет сохранён.", "Use as portrait": "Сделать портретом", "add photo": "добавить фото",
+    "file missing": "файл отсутствует",
+    "This attachment is not an image file stored on this server.": "Это вложение не является файлом изображения, хранящимся на этом сервере.", "Portrait removed.": "Портрет удалён.",
+    "File attached.": "Файл прикреплён.", "File removed.": "Файл удалён.", "No file selected.": "Файл не выбран.",
+    "File type not allowed. Allowed: {types}.": "Недопустимый тип файла. Разрешены: {types}.",
+    "File content type {mime} does not match the .{ext} extension.": "Тип содержимого {mime} не соответствует расширению .{ext}.",
+    "Not a valid myGenTree JSON file: {err}": "Некорректный JSON-файл myGenTree: {err}",
+    "The file is inconsistent: {problems}": "Файл противоречив: {problems}",
+    "The imported data is inconsistent: {problems}": "Импортируемые данные противоречивы: {problems}",
+    "The file is not UTF-8 encoded.": "Файл не в кодировке UTF-8.",
+    "Restored {people} people and {families} families from JSON.": "Восстановлено из JSON: {people} чел., {families} семей.",
+    "Not a ZIP archive.": "Это не ZIP-архив.",
+    "Archive uncompressed size exceeds the configured limit.": "Размер архива без сжатия превышает лимит.",
+    "Unsafe or unexpected entry in archive: {name}": "Небезопасная или неожиданная запись в архиве: {name}",
+    "Archive does not contain tree.json.": "Архив не содержит tree.json.",
+    "Restored {people} people, {families} families and {media} media files.": "Восстановлено: {people} чел., {families} семей, {media} медиафайлов.",
+    "Sample tree loaded. Your previous tree was backed up.": "Пример дерева загружен. Прежнее дерево сохранено в резервной копии.",
+    # labels
+    "Male": "Мужской", "Female": "Женский", "Other": "Другой", "Unknown": "Неизвестно", "Not recorded": "Не указан",
+    "Birth": "Рождение", "Death": "Смерть", "Burial": "Погребение", "Christening": "Крещение", "Residence": "Место жительства",
+    "Occupation": "Занятие", "Other event": "Другое событие", "Marriage": "Брак", "Divorce": "Развод", "Engagement": "Помолвка",
+}}

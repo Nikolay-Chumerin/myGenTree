@@ -1,0 +1,33 @@
+{% extends "base.html" %}
+{% from "_macros.html" import csrf %}
+{% block title %}{{ _("Backup & restore") }}{% endblock %}
+{% block content %}
+<div class="page-head"><div><p class="eyebrow">{{ _("Portability") }}</p><h1>{{ _("Backup & restore") }}</h1></div></div>
+<div class="grid-2">
+  <section class="card">
+    <h2>{{ _("Download") }}</h2>
+    <p>{{ _("The canonical data is a single JSON file plus the media folder. Both downloads are complete and can be restored here.") }}</p>
+    <p class="actions"><a class="btn btn-primary" href="{{ url_for('data.download_json') }}">tree.json</a>
+      <a class="btn" href="{{ url_for('data.download_zip') }}">{{ _("Full ZIP (JSON + media)") }}</a></p>
+    <h3>{{ _("Automatic snapshots") }}</h3>
+    <p class="hint">{{ _("Written to") }} <code>data/backups/</code> {{ _("before destructive imports, restores and sample loading. They are never deleted automatically.") }}</p>
+    {% if backups %}<ul class="plain mono small">{% for name, size in backups[:15] %}<li>{{ name }} <span class="muted">({{ (size / 1024)|round(1) }} KB)</span></li>{% endfor %}</ul>
+    {% else %}<p class="muted">{{ _("No snapshots yet.") }}</p>{% endif %}
+  </section>
+  <section class="card danger-card">
+    <h2>{{ _("Restore") }}</h2>
+    <p class="hint">{{ _("Restoring replaces the current tree after validation. A snapshot of the current tree is written first. Upload limit: {mb} MB; ZIP contents limit: {zmb} MB uncompressed.", mb=limit_mb, zmb=zip_limit_mb) }}</p>
+    <form method="post" action="{{ url_for('data.restore_json') }}" enctype="multipart/form-data" class="stack" onsubmit="return confirm({{ _('Replace the current tree with this JSON file?')|tojson|forceescape }})">
+      {{ csrf() }}
+      <label>tree.json <input type="file" name="file" accept=".json,application/json" required></label>
+      <button class="btn btn-danger" type="submit">{{ _("Restore from JSON") }}</button>
+    </form>
+    <hr>
+    <form method="post" action="{{ url_for('data.restore_zip') }}" enctype="multipart/form-data" class="stack" onsubmit="return confirm({{ _('Replace the current tree and add media from this ZIP?')|tojson|forceescape }})">
+      {{ csrf() }}
+      <label>{{ _("Backup ZIP") }} <input type="file" name="file" accept=".zip,application/zip" required></label>
+      <button class="btn btn-danger" type="submit">{{ _("Restore from ZIP") }}</button>
+    </form>
+  </section>
+</div>
+{% endblock %}

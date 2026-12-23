@@ -1,0 +1,39 @@
+{% extends "base.html" %}
+{% from "_macros.html" import csrf %}
+{% block title %}{{ _("Settings & about") }}{% endblock %}
+{% block content %}
+<div class="page-head"><div><p class="eyebrow">{{ _("About") }}</p><h1>{{ _("Settings") }}</h1></div></div>
+<div class="grid-2">
+  <section class="card">
+    <h2>{{ _("This installation") }}</h2>
+    <dl class="facts">
+      <dt>{{ _("Application version") }}</dt><dd class="mono">{{ app_version }}</dd>
+      <dt>{{ _("Schema version") }}</dt><dd class="mono">{{ schema_version }}</dd>
+      <dt>{{ _("Data directory") }}</dt><dd class="mono">{{ data_dir }}</dd>
+      <dt>{{ _("Upload limit") }}</dt><dd class="mono">{{ config.MAX_CONTENT_LENGTH // 1048576 }} MB</dd>
+      <dt>{{ _("Secure cookies") }}</dt><dd class="mono">{{ _('on') if config.SESSION_COOKIE_SECURE else _('off (HTTP development mode)') }}</dd>
+      <dt>{{ _("Records") }}</dt><dd>{{ _n('person', 'people', tree.people|length) }} · {{ _n('family', 'families', tree.families|length) }} · {{ _n('source', 'sources', tree.sources|length) }} · {{ _n('media file', 'media files', tree.media|length) }}</dd>
+      <dt>{{ _("Appearance") }}</dt><dd>{{ _('Dark theme') if theme == 'dark' else _('Light theme') }} · {{ LANGUAGES[lang] }}</dd>
+    </dl>
+    {% if sample_available %}
+    <h3>{{ _("Sample data") }}</h3>
+    <form method="post" action="{{ url_for('data.load_sample') }}" onsubmit="return confirm({{ _('Replace the current tree with the fictional sample? A backup is written first.')|tojson|forceescape }})">
+      {{ csrf() }}<button class="btn" type="submit">{{ _("Load fictional sample tree") }}</button>
+    </form>
+    {% endif %}
+  </section>
+  <section class="card">
+    <h2>{{ _("Validation report") }} <small class="count">{{ issues|length }}</small></h2>
+    {% if issues %}
+    <table class="ledger compact"><thead><tr><th>{{ _("Level") }}</th><th>{{ _("Record") }}</th><th>{{ _("Message") }}</th></tr></thead><tbody>
+      {% for i in issues %}
+        {% set kind, rid = i.record.split(':', 1) %}
+        <tr><td><span class="pill pill-{{ i.level }}">{{ _(i.level) }}</span></td>
+          <td class="mono small">{% if kind == 'person' and rid in tree.people %}<a href="{{ url_for('people.person_view', pid=rid) }}">{{ display_name(tree.people[rid]) }}</a>{% elif kind == 'family' and rid in tree.families %}<a href="{{ url_for('people.family_edit', fid=rid) }}">{{ _("family") }}</a>{% else %}{{ i.record }}{% endif %}</td>
+          <td>{{ i.message }}</td></tr>
+      {% endfor %}
+    </tbody></table>
+    {% else %}<p class="muted">{{ _("No issues found.") }}</p>{% endif %}
+  </section>
+</div>
+{% endblock %}

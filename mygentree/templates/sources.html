@@ -1,0 +1,35 @@
+{% extends "base.html" %}
+{% from "_macros.html" import csrf %}
+{% block title %}{{ _("Sources") }}{% endblock %}
+{% block content %}
+<div class="page-head"><div><p class="eyebrow">{{ _("Evidence") }}</p><h1>{{ _("Sources") }} <small class="count">{{ sources|length }}</small></h1></div></div>
+<div class="profile-grid">
+  <div>
+  {% if sources %}
+  <table class="ledger">
+    <thead><tr><th>{{ _("Title") }}</th><th>{{ _("Repository") }}</th><th>{{ _("Cited") }}</th><th></th></tr></thead>
+    <tbody>{% for s in sources %}
+      <tr><td><strong>{{ s.title }}</strong>{% if s.citation %}<br><small class="muted">{{ s.citation }}</small>{% endif %}</td>
+        <td>{{ s.repository }}{% if s.url %}<br><a href="{{ s.url }}" rel="noopener noreferrer" target="_blank">{{ s.url }}</a>{% endif %}</td>
+        <td>{{ refs[s.id] }}×</td>
+        <td class="row-actions"><a href="{{ url_for('people.source_edit', sid=s.id) }}">{{ _("edit") }}</a>
+          <form method="post" action="{{ url_for('people.source_delete', sid=s.id) }}" class="inline" onsubmit="return confirm({{ _('Delete this source and remove {n} citation(s)?', n=refs[s.id])|tojson|forceescape }})">{{ csrf() }}<button class="linklike" type="submit">{{ _("delete") }}</button></form></td></tr>
+    {% endfor %}</tbody>
+  </table>
+  {% else %}<p class="muted">{{ _("No sources yet.") }}</p>{% endif %}
+  </div>
+  <aside>
+    <form method="post" action="{{ url_for('people.source_edit', sid=editing.id) if editing else url_for('people.sources') }}" class="card stack">
+      {{ csrf() }}
+      <h2>{{ _('Edit source') if editing else _('New source') }}</h2>
+      <label>{{ _("Title") }} <input name="title" value="{{ editing.title if editing else '' }}" required></label>
+      <label>{{ _("Citation text") }} <textarea name="citation" rows="3">{{ editing.citation if editing else '' }}</textarea></label>
+      <label>{{ _("Repository") }} <input name="repository" value="{{ editing.repository if editing else '' }}"></label>
+      <label>{{ _("URL") }} <input name="url" type="url" value="{{ editing.url if editing else '' }}"></label>
+      <label>{{ _("Notes") }} <textarea name="notes" rows="3">{{ editing.notes if editing else '' }}</textarea></label>
+      <div class="actions"><button class="btn btn-primary" type="submit">{{ _('Save') if editing else _('Add source') }}</button>
+        {% if editing %}<a class="btn btn-ghost" href="{{ url_for('people.sources') }}">{{ _("Cancel") }}</a>{% endif %}</div>
+    </form>
+  </aside>
+</div>
+{% endblock %}

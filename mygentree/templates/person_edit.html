@@ -1,0 +1,43 @@
+{% extends "base.html" %}
+{% from "_macros.html" import csrf, event_rows, citation_rows %}
+{% block title %}{{ _('New person') if is_new else _('Edit') ~ ' ' ~ display_name(person) }}{% endblock %}
+{% block content %}
+<div class="page-head">
+  <div><p class="eyebrow">{{ _('New record') if is_new else _('Edit record') }}</p><h1>{{ _('Add a person') if is_new else display_name(person) }}</h1></div>
+</div>
+<form method="post" class="editor stack">
+  {{ csrf() }}
+  <section class="card">
+    <h2>{{ _("Names") }}</h2>
+    <div class="row">
+      <label>{{ _("Given names") }} <input name="given_names" value="{{ person.given_names }}" autofocus></label>
+      <label>{{ _("Surname") }} <input name="surname" value="{{ person.surname }}"></label>
+      <label>{{ _("Birth surname") }} <input name="birth_surname" value="{{ person.birth_surname }}" placeholder="{{ _('if different') }}"></label>
+    </div>
+    <div class="row">
+      <label>{{ _("Given names (native spelling)") }} <input name="native_given_names" value="{{ person.native_given_names }}" lang="ru"></label>
+      <label>{{ _("Surname (native spelling)") }} <input name="native_surname" value="{{ person.native_surname }}" lang="ru"></label>
+    </div>
+    <div class="row">
+      <label>{{ _("Sex") }} <select name="sex">{% for k, v in SEX_LABELS.items() %}<option value="{{ k }}" {% if person.sex == k %}selected{% endif %}>{{ _(v) }}</option>{% endfor %}</select></label>
+      <label class="check"><input type="checkbox" name="living" {% if person.living %}checked{% endif %}> {{ _("Living person (privacy flag)") }}</label>
+      <label class="check"><input type="checkbox" name="deceased" {% if event_of(person, 'DEAT') %}checked{% endif %}> {{ _("Deceased (date may be unknown)") }}</label>
+    </div>
+    <label>{{ _("Alternative names") }} <small class="muted">{{ _("one per line") }}</small><textarea name="alternative_names" rows="2">{{ person.alternative_names|join('\n') }}</textarea></label>
+  </section>
+  <section class="card">
+    <h2>{{ _("Events") }}</h2>
+    {{ event_rows(person.events, PERSON_EVENT_TYPES, tree) }}
+  </section>
+  <section class="card">
+    <h2>{{ _("Notes & sources") }}</h2>
+    <label>{{ _("Notes") }} <textarea name="notes" rows="5">{{ person.notes }}</textarea></label>
+    {{ citation_rows(person.sources, tree) }}
+    <p class="hint">{{ _("Need a new source?") }} <a href="{{ url_for('people.sources') }}" target="_blank">{{ _("Manage sources") }}</a> {{ _("(opens in a new tab)") }}</p>
+  </section>
+  <div class="actions">
+    <button class="btn btn-primary" type="submit">{{ _('Create person') if is_new else _('Save changes') }}</button>
+    <a class="btn btn-ghost" href="{{ url_for('people.person_view', pid=person.id) if not is_new else url_for('people.people_list') }}">{{ _("Cancel") }}</a>
+  </div>
+</form>
+{% endblock %}

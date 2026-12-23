@@ -1,0 +1,59 @@
+{% extends "base.html" %}
+{% from "_macros.html" import csrf %}
+{% block title %}{{ _("Import GEDCOM") }}{% endblock %}
+{% block content %}
+<div class="page-head"><div><p class="eyebrow">{{ _("Interoperability") }}</p><h1>{{ _("Import GEDCOM") }}</h1></div></div>
+{% if error %}<section class="card danger-card"><h2>{{ _("File rejected") }}</h2><p>{{ error }}</p><p class="hint">{{ _("Nothing was changed.") }}</p></section>{% endif %}
+{% if not preview %}
+<section class="card narrow">
+  <form method="post" enctype="multipart/form-data" class="stack">
+    {{ csrf() }}
+    <label>{{ _("GEDCOM file (.ged, UTF-8)") }} <input type="file" name="file" accept=".ged,text/plain" required></label>
+    <p class="hint">{{ _("GEDCOM 5.5.1 is fully supported; GEDCOM 7 files are read on a best-effort basis. You will see a preview with warnings and possible duplicates before anything is written.") }}</p>
+    <button class="btn btn-primary" type="submit">{{ _("Upload and preview") }}</button>
+  </form>
+</section>
+{% else %}
+<section class="card">
+  <h2>{{ _("Preview of") }} <code>{{ filename }}</code></h2>
+  <p class="lede">GEDCOM {{ preview.version or _('unknown version') }} · {{ _n('line', 'lines', preview.lines) }} ·
+    <strong>{{ _n('person', 'people', tree.people|length) }}</strong>, <strong>{{ _n('family', 'families', tree.families|length) }}</strong>,
+    <strong>{{ _n('source', 'sources', tree.sources|length) }}</strong>, <strong>{{ _n('media record', 'media records', tree.media|length) }}</strong>,
+    {{ _n('unknown record', 'unknown records', tree.gedcom_unknown_records|length) }} {{ _('preserved') }}.</p>
+  <form method="post" action="{{ url_for('data.gedcom_apply', token=token) }}" class="stack">
+    {{ csrf() }}
+    <fieldset class="choice">
+      <legend>{{ _("How should the data be applied?") }}</legend>
+      <label class="check"><input type="radio" name="mode" value="add" checked> <strong>{{ _("Add") }}</strong> {{ _("to the existing tree ({n} people). Imported records get new IDs; nothing is merged.", n=existing.people|length) }}</label>
+      <label class="check"><input type="radio" name="mode" value="replace"> <strong>{{ _("Replace") }}</strong> {{ _("the whole tree. A timestamped backup of the current tree is written first.") }}</label>
+    </fieldset>
+    <button class="btn btn-primary" type="submit">{{ _("Apply import") }}</button>
+    <a class="btn btn-ghost" href="{{ url_for('data.gedcom_import') }}">{{ _("Cancel") }}</a>
+  </form>
+</section>
+<div class="grid-2">
+  <section class="card">
+    <h2>{{ _("Possible duplicates") }} <small class="count">{{ preview.duplicates|length + cross_duplicates|length }}</small></h2>
+    <p class="hint">{{ _("Same name and birth year. Nothing is merged automatically — review these after import.") }}</p>
+    <ul class="plain">
+      {% for a, b, reason in preview.duplicates %}
+        <li>{{ display_name(tree.people[a]) }} <code>{{ tree.people[a].gedcom_id }}</code> ↔ {{ display_name(tree.people[b]) }} <code>{{ tree.people[b].gedcom_id }}</code> <span class="muted">{{ _("(within file)") }}</span></li>
+      {% endfor %}
+      {% for a, b, reason in cross_duplicates %}
+        <li>{{ display_name(tree.people[a]) }} <code>{{ tree.people[a].gedcom_id }}</code> ↔ <a href="{{ url_for('people.person_view', pid=b) }}">{{ display_name(existing.people[b]) }}</a> <span class="muted">{{ _("(already in tree)") }}</span></li>
+      {% endfor %}
+      {% if not preview.duplicates and not cross_duplicates %}<li class="muted">{{ _("None detected.") }}</li>{% endif %}
+    </ul>
+  </section>
+  <section class="card">
+    <h2>{{ _("Warnings") }} <small class="count">{{ preview.warnings|length }}</small></h2>
+    {% if preview.warnings %}
+    <table class="ledger compact"><thead><tr><th>{{ _("Line") }}</th><th>{{ _("Record") }}</th><th>{{ _("Message") }}</th></tr></thead><tbody>
+      {% for w in preview.warnings[:200] %}<tr><td class="mono">{{ w.lineno or '' }}</td><td class="mono">{{ w.record }}</td><td>{{ w.message }}</td></tr>{% endfor %}
+    </tbody></table>
+    {% if preview.warnings|length > 200 %}<p class="muted">{{ _("Showing first 200.") }}</p>{% endif %}
+    {% else %}<p class="muted">{{ _("No warnings.") }}</p>{% endif %}
+  </section>
+</div>
+{% endif %}
+{% endblock %}

@@ -1,0 +1,58 @@
+{% extends "base.html" %}
+{% from "_macros.html" import person_select %}
+{% block title %}{{ _("Tree") }}{% endblock %}
+{% block pageclass %}page-wide{% endblock %}
+
+{% macro outline_pedigree(node) %}
+  <li><a href="{{ url_for('people.person_view', pid=node.id) }}">{{ node.name }}</a>
+    {% if node.relation and node.relation != 'birth' %}<span class="pill">{{ _(node.relation) }}</span>{% endif %}
+    <span class="lifespan mono">{{ node.birth }}{% if node.birth or node.death %} – {% endif %}{{ node.death or (living_label(node.sex) if node.living else '') }}</span>
+    {% if node.parents %}<ul>{% for p in node.parents %}{{ outline_pedigree(p) }}{% endfor %}</ul>{% endif %}</li>
+{% endmacro %}
+
+{% macro outline_desc(node) %}
+  <li><a href="{{ url_for('people.person_view', pid=node.id) }}">{{ node.name }}</a>
+    {% if node.relation and node.relation != 'birth' %}<span class="pill">{{ _(node.relation) }}</span>{% endif %}
+    <span class="lifespan mono">{{ node.birth }}{% if node.birth or node.death %} – {% endif %}{{ node.death or (living_label(node.sex) if node.living else '') }}</span>
+    {% for u in node.unions %}
+      <ul><li class="union-line">{% if u.partner %}∞ <a href="{{ url_for('people.person_view', pid=u.partner.id) }}">{{ u.partner.name }}</a>{% else %}∞ <span class="muted">{{ _("unknown partner") }}</span>{% endif %}
+        {% if u.children %}<ul>{% for c in u.children %}{{ outline_desc(c) }}{% endfor %}</ul>{% endif %}</li></ul>
+    {% endfor %}</li>
+{% endmacro %}
+
+{% block content %}
+{% if not focus %}
+<section class="card empty-state"><h1>{{ _('No people yet') }}</h1><p>{{ _('Add a person or import a GEDCOM file to draw a tree.') }}</p></section>
+{% else %}
+<form method="get" class="tree-controls" id="tree-controls">
+  <div><p class="eyebrow">{{ _('Family of') }}</p>
+    <h1><a href="{{ url_for('people.person_view', pid=focus.id) }}">{{ display_name(focus) }}</a></h1></div>
+  <div class="controls">
+    <label>{{ _("Focus") }} <select name="focus">{% for p in tree.people.values()|sort(attribute='surname') %}<option value="{{ p.id }}" {% if p.id == focus.id %}selected{% endif %}>{{ display_name(p) }}</option>{% endfor %}</select></label>
+    <label>{{ _("Generations") }} <input type="number" name="depth" min="0" max="{{ max_depth }}" value="{{ depth }}"></label>
+    <button class="btn" type="submit">{{ _("Redraw") }}</button>
+  </div>
+</form>
+
+<section class="tree-stage" id="tree-stage" aria-label="{{ _('Interactive tree') }}" data-i18n='{{ {"living": _("living"), "living (female)": living_label("F"), "unknown partner": _("unknown partner"), "edit": _("Edit"), "birth": "", "adopted": _("adopted"), "foster": _("foster"), "step": _("step"), "unfold": _("Unfold"), "fold": _("Fold"), "show in tree": _("Show in tree"), "vertical": _("Vertical layout"), "horizontal": _("Horizontal layout")}|tojson }}'>
+  <div class="tree-toolbar" role="group" aria-label="{{ _('Zoom') }}">
+    <button type="button" class="btn btn-sm" data-zoom="in" aria-label="{{ _('Zoom in') }}">+</button>
+    <button type="button" class="btn btn-sm" data-zoom="out" aria-label="{{ _('Zoom out') }}">−</button>
+    <button type="button" class="btn btn-sm" data-zoom="reset">{{ _("Fit") }}</button>
+    <button type="button" class="btn btn-sm" id="tree-orient">⇅ {{ _("Vertical layout") }}</button>
+    <span class="hint">{{ _("Click a card to unfold · drag to pan · wheel to zoom · click a name to open") }}</span>
+  </div>
+  <svg id="tree-svg" role="img" aria-label="{{ _('Family tree diagram') }}" tabindex="0"></svg>
+</section>
+<script type="application/json" id="tree-data">{{ data|tojson }}</script>
+
+<details class="card outline">
+  <summary>{{ _("Text outline") }}</summary>
+  <ul class="tree-outline">
+    {{ outline_pedigree(data) }}
+    {{ outline_desc(data) }}
+  </ul>
+</details>
+{% endif %}
+{% endblock %}
+{% block scripts %}{% if focus %}<script src="{{ url_for('static', filename='tree.js') }}" data-person-url="{{ url_for('people.person_view', pid='PID') }}" data-edit-url="{{ url_for('people.person_edit', pid='PID') }}" data-portrait-url="{{ url_for('people.portrait_file', pid='PID') }}" data-tree-url="{{ url_for('people.tree_view', focus='PID') }}"></script>{% endif %}{% endblock %}

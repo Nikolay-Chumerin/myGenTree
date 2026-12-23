@@ -1,0 +1,288 @@
+"""Media, GEDCOM import/export, backup/restore, settings."""
+
+import io
+import json
+import logging
+import re
+import shutil
+import tempfile
+import zipfile
+from datetime import datetime, timezone
+from pathlib import Path
+
+from flask import (Blueprint, Response, abort, current_app, flash, redirect, render_template, request,
+                   send_file, send_from_directory, url_for)
+
+from . import __version__, gedcom, model, tree_ops
+from .i18n import _
+from .storage import dumps, normalize_tree
+from .validation import errors, validate_tree
+from .views_people import get_or_404, load, save, storage
+
+bp = Blueprint("data", __name__)
+log = logging.getLogger("mygentree.data")
+
+ALLOWED_UPLOADS = {
+    "jpg": "image/jpeg", "jpeg": "image/jpeg", "png": "image/png", "gif": "image/gif",
+    "webp": "image/webp", "pdf": "application/pdf",
+}
+TOKEN_RE = re.compile(r"^[0-9a-f]{32}$")
+SAMPLE_PATH = Path(__file__).resolve().parent.parent / "sample" / "tree.json"
+
+
+def _stamp():
+    return datetime.now(timezone.utc).strftime("%Y%m%d-%H%M%S")
+
+
+# ---------- media ----------
+
+@bp.post("/media/upload")
+def media_upload():
+    tree = load()
+    owner_type, owner_id = request.form.get("owner_type"), request.form.get("owner_id", "")
+    coll = {"person": "people", "family": "families"}.get(owner_type)
+    if not coll:
+        abort(400, "unknown owner type")
+    owner = get_or_404(tree, coll, owner_id)
+    file = request.files.get("file")
+    if not file or not file.filename:
+        abort(400, _("No file selected."))
+    ext = file.filename.rsplit(".", 1)[-1].lower() if "." in file.filename else ""
+    if ext not in ALLOWED_UPLOADS:
+        abort(400, _("File type not allowed. Allowed: {types}.", types=", ".join(sorted(ALLOWED_UPLOADS))))
+    expected = ALLOWED_UPLOADS[ext]
+    if file.mimetype and file.mimetype != expected:
+        abort(400, _("File content type {mime} does not match the .{ext} extension.", mime=file.mimetype, ext=ext))
+    media = model.new_media(path=f"{model.new_id()}.{ext}", mime_type=expected,
+                            title=(request.form.get("title") or file.filename).strip()[:200])
+    target = storage().media_path(media["path"])
+    file.save(target)
+    tree["media"][media["id"]] = media
+    owner["media"].append(media["id"])
+    save(tree)
+    flash(_("File attached."))
+    return redirect(request.form.get("back") if (request.form.get("back") or "").startswith("/") else url_for("people.dashboard"))
+
+
+@bp.get("/media/<mid>/file")
+def media_file(mid):
+    tree = load()
+    media = get_or_404(tree, "media", mid)
+    try:
+        storage().media_path(media["path"])
+    except ValueError:
+        abort(404)
+    return send_from_directory(storage().media_dir, media["path"], mimetype=media["mime_type"] or None)
+
+
+@bp.post("/media/<mid>/delete")
+def media_delete(mid):
+    tree = load()
+    media = get_or_404(tree, "media", mid)
+    tree_ops.delete_media(tree, mid)
+    save(tree)
+    try:
+        storage().media_path(media["path"]).unlink(missing_ok=True)
+    except ValueError:
+        pass
+    flash(_("File removed."))
+    back = request.form.get("back", "")
+    return redirect(back if back.startswith("/") and not back.startswith("//") else url_for("people.dashboard"))
+
+
+# ---------- GEDCOM ----------
+
+@bp.route("/gedcom/import", methods=["GET", "POST"])
+def gedcom_import():
+    if request.method == "GET":
+        return render_template("gedcom_import.html", preview=None)
+    file = request.files.get("file")
+    if not file or not file.filename:
+        abort(400, _("No file selected."))
+    raw = file.read()
+    try:
+        text = raw.decode("utf-8-sig")
+    except UnicodeDecodeError:
+        text = raw.decode("latin-1")
+    try:
+        result = gedcom.import_gedcom(text)
+    except gedcom.GedcomError as exc:
+        return render_template("gedcom_import.html", preview=None, error=str(exc)), 400
+    token = model.new_id().replace("-", "")
+    (storage().tmp_dir / f"import-{token}.ged").write_text(text, encoding="utf-8")
+    existing = load()
+    cross = gedcom.find_duplicates(result.tree, against=existing)
+    return render_template("gedcom_import.html", preview=result, token=token, tree=result.tree,
+                           existing=existing, cross_duplicates=cross, filename=file.filename)
+
+
+@bp.post("/gedcom/import/<token>/apply")
+def gedcom_apply(token):
+    if not TOKEN_RE.match(token):
+        abort(400, "bad token")
+    path = storage().tmp_dir / f"import-{token}.ged"
+    if not path.exists():
+        abort(400, _("This import preview has expired. Upload the file again."))
+    mode = request.form.get("mode")
+    if mode not in ("replace", "add"):
+        abort(400, "choose replace or add")
+    result = gedcom.import_gedcom(path.read_text(encoding="utf-8"))
+    if mode == "replace":
+        storage().backup("pre-import")
+        tree = result.tree
+    else:
+        tree = gedcom.merge_into(load(), result.tree)
+    problems = errors(validate_tree(tree))
+    if problems:
+        return render_template("error.html", title=_("Import rejected"),
+                               message=_("The imported data is inconsistent: {problems}", problems="; ".join(p.message for p in problems[:10]))
+                               + " " + _("Nothing was changed.")), 400
+    save(tree)
+    path.unlink(missing_ok=True)
+    log.info("GEDCOM import applied: mode=%s people=%d families=%d", mode, len(result.tree["people"]),
+             len(result.tree["families"]))
+    return render_template("gedcom_result.html", result=result, mode=mode)
+
+
+@bp.route("/gedcom/export", methods=["GET", "POST"])
+def gedcom_export():
+    tree = load()
+    people = tree_ops.search_people(tree, "")
+    if request.method == "GET":
+        return render_template("gedcom_export.html", people=people)
+    scope = request.form.get("scope", "all")
+    focus = request.form.get("focus", "")
+    if scope not in ("all", "ancestors", "descendants"):
+        abort(400, "bad scope")
+    if scope != "all":
+        get_or_404(tree, "people", focus)
+    text = gedcom.export_gedcom(tree, scope, focus or None, app_version=__version__)
+    return Response(text, mimetype="text/plain; charset=utf-8",
+                    headers={"Content-Disposition": f'attachment; filename="mygentree-{scope}-{_stamp()}.ged"'})
+
+
+# ---------- backup / restore ----------
+
+@bp.get("/backup")
+def backup_page():
+    st = storage()
+    backups = [(p.name, p.stat().st_size) for p in st.list_backups()]
+    limit_mb = current_app.config["MAX_CONTENT_LENGTH"] // (1024 * 1024)
+    return render_template("backup.html", backups=backups, limit_mb=limit_mb,
+                           zip_limit_mb=current_app.config["MAX_ZIP_UNCOMPRESSED"] // (1024 * 1024))
+
+
+@bp.get("/backup/tree.json")
+def download_json():
+    tree = load()
+    return Response(dumps(tree), mimetype="application/json",
+                    headers={"Content-Disposition": f'attachment; filename="mygentree-{_stamp()}.json"'})
+
+
+@bp.get("/backup/archive.zip")
+def download_zip():
+    st = storage()
+    tree = load()
+    tmp = tempfile.SpooledTemporaryFile(max_size=32 * 1024 * 1024)
+    with zipfile.ZipFile(tmp, "w", zipfile.ZIP_DEFLATED) as zf:
+        zf.writestr("tree.json", dumps(tree))
+        for folder in (st.media_dir, st.portrait_dir):
+            for path in sorted(folder.iterdir()):
+                if path.is_file():
+                    zf.write(path, f"{folder.name}/{path.name}")
+    tmp.seek(0)
+    return send_file(tmp, mimetype="application/zip", as_attachment=True,
+                     download_name=f"mygentree-backup-{_stamp()}.zip")
+
+
+def _validated_tree(data):
+    try:
+        tree = normalize_tree(json.loads(data))
+    except (ValueError, TypeError) as exc:
+        abort(400, _("Not a valid myGenTree JSON file: {err}", err=exc))
+    problems = errors(validate_tree(tree))
+    if problems:
+        abort(400, _("The file is inconsistent: {problems}", problems="; ".join(p.message for p in problems[:10])))
+    return tree
+
+
+@bp.post("/backup/restore-json")
+def restore_json():
+    file = request.files.get("file")
+    if not file or not file.filename:
+        abort(400, _("No file selected."))
+    try:
+        text = file.read().decode("utf-8")
+    except UnicodeDecodeError:
+        abort(400, _("The file is not UTF-8 encoded."))
+    tree = _validated_tree(text)
+    storage().backup("pre-restore")
+    save(tree)
+    flash(_("Restored {people} people and {families} families from JSON.", people=len(tree["people"]), families=len(tree["families"])))
+    return redirect(url_for("data.backup_page"))
+
+
+@bp.post("/backup/restore-zip")
+def restore_zip():
+    st = storage()
+    file = request.files.get("file")
+    if not file or not file.filename:
+        abort(400, _("No file selected."))
+    buf = io.BytesIO(file.read())
+    try:
+        zf = zipfile.ZipFile(buf)
+    except zipfile.BadZipFile:
+        abort(400, _("Not a ZIP archive."))
+    total = 0
+    media_members = []
+    tree_member = None
+    for info in zf.infolist():
+        name = info.filename
+        total += info.file_size
+        if total > current_app.config["MAX_ZIP_UNCOMPRESSED"]:
+            abort(400, _("Archive uncompressed size exceeds the configured limit."))
+        if info.is_dir():
+            continue
+        if name == "tree.json":
+            tree_member = info
+        elif name.startswith(("media/", "portraits/")) and _safe_member_name(name.split("/", 1)[1]):
+            media_members.append(info)
+        else:
+            abort(400, _("Unsafe or unexpected entry in archive: {name}", name=repr(name)))
+    if tree_member is None:
+        abort(400, _("Archive does not contain tree.json."))
+    tree = _validated_tree(zf.read(tree_member).decode("utf-8"))
+    st.backup("pre-restore")
+    for info in media_members:
+        folder, member = info.filename.split("/", 1)
+        target = st.media_path(member) if folder == "media" else st.portrait_path(member)
+        with zf.open(info) as src, open(target, "wb") as dst:
+            shutil.copyfileobj(src, dst)
+    save(tree)
+    flash(_("Restored {people} people, {families} families and {media} media files.", people=len(tree["people"]), families=len(tree["families"]), media=len(media_members)))
+    return redirect(url_for("data.backup_page"))
+
+
+def _safe_member_name(name):
+    return bool(name) and "/" not in name and "\\" not in name and name not in (".", "..") and not name.startswith(".")
+
+
+# ---------- settings ----------
+
+@bp.get("/settings")
+def settings():
+    tree = load()
+    issues = validate_tree(tree, storage().media_dir, storage().portrait_dir)
+    return render_template("settings.html", tree=tree, issues=issues, sample_available=SAMPLE_PATH.exists(),
+                           data_dir=str(storage().data_dir), config=current_app.config)
+
+
+@bp.post("/settings/load-sample")
+def load_sample():
+    if not SAMPLE_PATH.exists():
+        abort(404)
+    tree = _validated_tree(SAMPLE_PATH.read_text(encoding="utf-8"))
+    storage().backup("pre-sample")
+    save(tree)
+    flash(_("Sample tree loaded. Your previous tree was backed up."))
+    return redirect(url_for("people.dashboard"))

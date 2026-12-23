@@ -1,0 +1,118 @@
+"""File-backed storage: canonical JSON, atomic writes, backups, media paths."""
+
+import json
+import os
+import shutil
+import tempfile
+import threading
+from datetime import datetime, timezone
+from pathlib import Path
+
+from .model import SCHEMA_VERSION, empty_tree
+
+_write_lock = threading.Lock()
+
+
+class Storage:
+    def __init__(self, data_dir):
+        self.data_dir = Path(data_dir)
+        self.tree_path = self.data_dir / "tree.json"
+        self.media_dir = self.data_dir / "media"
+        self.portrait_dir = self.data_dir / "portraits"
+        self.backup_dir = self.data_dir / "backups"
+        self.tmp_dir = self.data_dir / "tmp"
+        for d in (self.data_dir, self.media_dir, self.portrait_dir, self.backup_dir, self.tmp_dir):
+            d.mkdir(parents=True, exist_ok=True)
+
+    def load(self):
+        if not self.tree_path.exists():
+            return empty_tree()
+        with open(self.tree_path, encoding="utf-8") as fh:
+            tree = json.load(fh)
+        return normalize_tree(tree)
+
+    def save(self, tree):
+        tree["schema_version"] = SCHEMA_VERSION
+        data = dumps(tree)
+        with _write_lock:
+            fd, tmp = tempfile.mkstemp(dir=self.data_dir, prefix=".tree-", suffix=".json.tmp")
+            try:
+                with os.fdopen(fd, "w", encoding="utf-8") as fh:
+                    fh.write(data)
+                    fh.flush()
+                    os.fsync(fh.fileno())
+                os.replace(tmp, self.tree_path)
+            finally:
+                if os.path.exists(tmp):
+                    os.unlink(tmp)
+
+    def backup(self, label="backup"):
+        """Copy tree.json to backups/ with a UTC timestamp. Returns the path or None."""
+        if not self.tree_path.exists():
+            return None
+        stamp = datetime.now(timezone.utc).strftime("%Y%m%dT%H%M%SZ")
+        target = self.backup_dir / f"tree-{stamp}-{label}.json"
+        n = 1
+        while target.exists():
+            n += 1
+            target = self.backup_dir / f"tree-{stamp}-{label}-{n}.json"
+        with _write_lock:
+            shutil.copy2(self.tree_path, target)
+        return target
+
+    def list_backups(self):
+        return sorted(self.backup_dir.glob("tree-*.json"), reverse=True)
+
+    def media_path(self, relative):
+        """Resolve a media path and ensure it stays inside media_dir."""
+        return _child_path(self.media_dir, relative)
+
+    def portrait_path(self, relative):
+        """Resolve a portrait file name and ensure it stays inside portrait_dir."""
+        return _child_path(self.portrait_dir, relative)
+
+    def free_portrait_name(self, stem, ext):
+        """``stem.ext`` or ``stem-2.ext``, ``stem-3.ext``… — whichever does not exist yet."""
+        candidate, n = f"{stem}.{ext}", 1
+        while (self.portrait_dir / candidate).exists():
+            n += 1
+            candidate = f"{stem}-{n}.{ext}"
+        return candidate
+
+
+def _child_path(directory, relative):
+    candidate = (directory / relative).resolve()
+    if candidate.parent != directory.resolve() or not relative or os.sep in relative or "/" in relative:
+        raise ValueError("unsafe media path")
+    return candidate
+
+
+def dumps(tree):
+    return json.dumps(tree, ensure_ascii=False, indent=2, sort_keys=True) + "\n"
+
+
+def normalize_tree(tree):
+    """Fill in missing collections/keys so old or hand-edited files load."""
+    if not isinstance(tree, dict):
+        raise ValueError("tree must be a JSON object")
+    base = empty_tree()
+    for key, default in base.items():
+        tree.setdefault(key, default)
+    version = tree.get("schema_version")
+    if version != SCHEMA_VERSION:
+        raise ValueError(f"unsupported schema_version {version!r}; expected {SCHEMA_VERSION}")
+    from . import model
+
+    factories = {"people": model.new_person, "families": model.new_family,
+                 "sources": model.new_source, "media": model.new_media}
+    for coll, factory in factories.items():
+        if not isinstance(tree[coll], dict):
+            raise ValueError(f"{coll} must be an object keyed by ID")
+        for rid, record in tree[coll].items():
+            if not isinstance(record, dict):
+                raise ValueError(f"{coll}/{rid} must be an object")
+            full = factory()
+            full.update(record)
+            full["id"] = rid
+            tree[coll][rid] = full
+    return tree

@@ -1,0 +1,22 @@
+services:
+  mygentree:
+    build:
+      context: .
+      platforms:
+        - linux/amd64
+    image: mygentree:latest
+    platform: linux/amd64
+    container_name: mygentree
+    restart: unless-stopped
+    env_file: .env
+    ports:
+      # LAN only: bind to the host port from .env (default 8080). Do not forward this port from the Internet.
+      - "${HOST_PORT:-8080}:8080"
+    volumes:
+      - ${DATA_PATH:-./data}:/app/data
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request,sys; sys.exit(0 if urllib.request.urlopen('http://127.0.0.1:8080/healthz', timeout=4).status == 200 else 1)"]
+      interval: 30s
+      timeout: 5s
+      start_period: 10s
+      retries: 3

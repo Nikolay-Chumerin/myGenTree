@@ -1,0 +1,83 @@
+<!DOCTYPE html>
+<html lang="{{ lang }}" data-theme="{{ theme }}">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="{{ 'dark light' if theme == 'dark' else 'light dark' }}">
+<title>{% block title %}myGenTree{% endblock %} · myGenTree</title>
+<link rel="stylesheet" href="{{ url_for('static', filename='app.css') }}">
+<link rel="icon" href="{{ url_for('static', filename='favicon.svg') }}" type="image/svg+xml">
+</head>
+<body class="{% block bodyclass %}{% endblock %}">
+{% set other_theme = 'light' if theme == 'dark' else 'dark' %}
+{% if current_user %}
+<header class="masthead">
+  <a class="brand" href="{{ url_for('people.home') }}">
+    <span class="brand-mark" aria-hidden="true"></span>
+    <span class="brand-name">my<em>Gen</em>Tree</span>
+  </a>
+  <nav class="mainnav" aria-label="{{ _('Main') }}">
+    {% for href, label in [
+        (url_for('people.tree_view'), _('Tree')),
+        (url_for('people.dashboard'), _('Dashboard')),
+        (url_for('people.people_list'), _('People')),
+        (url_for('people.sources'), _('Sources')),
+        (url_for('data.gedcom_import'), _('Import')),
+        (url_for('data.gedcom_export'), _('Export')),
+        (url_for('data.backup_page'), _('Backup')),
+        (url_for('data.settings'), _('Settings'))] %}
+      <a href="{{ href }}" {% if request_path.startswith(href) %}aria-current="page"{% endif %}>{{ label }}</a>
+    {% endfor %}
+  </nav>
+  <form class="quicksearch" action="{{ url_for('people.people_list') }}" method="get" role="search">
+    <label class="visually-hidden" for="q">{{ _('Search people') }}</label>
+    <input id="q" name="q" type="search" placeholder="{{ _('Search people…') }}" autocomplete="off">
+  </form>
+  <div class="prefs">
+    <form method="post" action="{{ url_for('auth.prefs') }}" class="inline">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><input type="hidden" name="back" value="{{ request_path }}">
+      <input type="hidden" name="theme" value="{{ other_theme }}">
+      <button type="submit" class="btn btn-ghost btn-sm btn-icon" title="{{ _('Light theme') if theme == 'dark' else _('Dark theme') }}" aria-label="{{ _('Light theme') if theme == 'dark' else _('Dark theme') }}">{{ '☀' if theme == 'dark' else '☾' }}</button>
+    </form>
+    <form method="post" action="{{ url_for('auth.prefs') }}" class="inline">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><input type="hidden" name="back" value="{{ request_path }}">
+      <input type="hidden" name="lang" value="{{ 'en' if lang == 'ru' else 'ru' }}">
+      <button type="submit" class="btn btn-ghost btn-sm mono" title="{{ _('Language') }}" aria-label="{{ _('Language') }}">{{ 'EN' if lang == 'ru' else 'RU' }}</button>
+    </form>
+    <form method="post" action="{{ url_for('auth.logout') }}" class="inline">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+      <button type="submit" class="btn btn-ghost btn-sm">{{ _('Sign out') }}</button>
+    </form>
+  </div>
+</header>
+{% endif %}
+<main class="page {% block pageclass %}{% endblock %}">
+  {% with messages = get_flashed_messages() %}
+    {% if messages %}
+      <div class="flash" role="status">{% for m in messages %}<p>{{ m }}</p>{% endfor %}</div>
+    {% endif %}
+  {% endwith %}
+  {% block content %}{% endblock %}
+</main>
+<footer class="colophon">
+  <span>myGenTree {{ app_version }} · schema {{ schema_version }}</span>
+  {% if not current_user %}
+  <span class="prefs">
+    <form method="post" action="{{ url_for('auth.prefs') }}" class="inline">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><input type="hidden" name="back" value="{{ request_path }}">
+      <input type="hidden" name="theme" value="{{ other_theme }}">
+      <button type="submit" class="linklike">{{ _('Light theme') if theme == 'dark' else _('Dark theme') }}</button>
+    </form>
+    ·
+    <form method="post" action="{{ url_for('auth.prefs') }}" class="inline">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><input type="hidden" name="back" value="{{ request_path }}">
+      <input type="hidden" name="lang" value="{{ 'en' if lang == 'ru' else 'ru' }}">
+      <button type="submit" class="linklike">{{ 'English' if lang == 'ru' else 'Русский' }}</button>
+    </form>
+  </span>
+  {% endif %}
+  <span>{{ _('Private family archive · runs entirely on your own hardware') }}</span>
+</footer>
+{% block scripts %}{% endblock %}
+</body>
+</html>

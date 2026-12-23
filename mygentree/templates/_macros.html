@@ -1,0 +1,130 @@
+{% macro csrf() %}<input type="hidden" name="csrf_token" value="{{ csrf_token() }}">{% endmacro %}
+
+{% macro person_link(p, cls="") %}<a class="person-link {{ cls }}" href="{{ url_for('people.person_view', pid=p.id) }}">{{ display_name(p) }}</a>{% endmacro %}
+
+{% macro lifespan(p) -%}
+  {%- set b = event_of(p, 'BIRT') -%}{%- set d = event_of(p, 'DEAT') -%}
+  {%- if b or d -%}<span class="lifespan">{{ display_date(b.date) if b else '?' }} – {{ (display_date(d.date) or '†') if d else (living_label(p.sex) if p.living else '') }}</span>{%- endif -%}
+{%- endmacro %}
+
+{% macro sex_badge(sex) -%}
+  {%- if sex -%}<abbr class="sex sex-{{ sex }}" title="{{ _(SEX_LABELS[sex]) }}">{{ sex }}</abbr>{%- endif -%}
+{%- endmacro %}
+
+{% macro person_select(name, people, label=None, required=false, exclude=None) %}
+  <label>{{ label or _('Existing person') }}
+    <select name="{{ name }}" {% if required %}required{% endif %}>
+      <option value="">{{ _("— choose —") }}</option>
+      {% for p in people %}{% if p.id != exclude %}
+        <option value="{{ p.id }}">{{ display_name(p) }}{% set b = event_of(p, 'BIRT') %}{% if b and b.date %} · {{ display_date(b.date) }}{% endif %}</option>
+      {% endif %}{% endfor %}
+    </select>
+  </label>
+{% endmacro %}
+
+{% macro source_options(tree, selected="") %}
+  <option value="">—</option>
+  {% for s in tree.sources.values()|sort(attribute='title') %}
+    <option value="{{ s.id }}" {% if s.id == selected %}selected{% endif %}>{{ s.title }}</option>
+  {% endfor %}
+{% endmacro %}
+
+{% macro event_rows(events, types, tree, blank=2) %}
+<div class="event-editor">
+  <table class="editor-table">
+    <thead><tr><th>{{ _("Type") }}</th><th>{{ _("Date") }}</th><th>{{ _("Place") }}</th><th>{{ _("Description") }}</th><th>{{ _("Notes") }}</th><th>{{ _("Source") }}</th><th>{{ _("Page") }}</th><th><span class="visually-hidden">{{ _("Remove") }}</span></th></tr></thead>
+    <tbody>
+    {% set rows = events|list + ([none] * blank) %}
+    {% for ev in rows %}{% set i = loop.index0 %}
+      <tr>
+        <td><select name="ev-{{ i }}-type" aria-label="{{ _('Event type') }}">
+          <option value="">—</option>
+          {% for code, label in types.items() %}<option value="{{ code }}" {% if ev and ev.type == code %}selected{% endif %}>{{ _(label) }}</option>{% endfor %}
+        </select></td>
+        <td><input name="ev-{{ i }}-date" value="{{ ev.date if ev else '' }}" placeholder="{{ _('e.g. ABT 1850') }}" aria-label="{{ _('Date') }}" class="mono"></td>
+        <td><input name="ev-{{ i }}-place" value="{{ ev.place if ev else '' }}" aria-label="{{ _('Place') }}"></td>
+        <td><input name="ev-{{ i }}-description" value="{{ ev.description if ev else '' }}" aria-label="{{ _('Description') }}"></td>
+        <td><input name="ev-{{ i }}-notes" value="{{ ev.notes if ev else '' }}" aria-label="{{ _('Notes') }}"></td>
+        <td><select name="ev-{{ i }}-source_id" aria-label="{{ _('Source') }}">{{ source_options(tree, ev.sources[0].source_id if ev and ev.sources else '') }}</select></td>
+        <td><input name="ev-{{ i }}-page" value="{{ ev.sources[0].page if ev and ev.sources else '' }}" aria-label="{{ _('Page') }}" size="8"></td>
+        <td>{% if ev %}<label class="check-inline"><input type="checkbox" name="ev-{{ i }}-remove"> <span class="visually-hidden">{{ _("Remove") }}</span>✕</label>{% endif %}</td>
+      </tr>
+    {% endfor %}
+    </tbody>
+  </table>
+  <p class="hint">{{ _("Dates use GEDCOM notation and are stored exactly as typed:") }} <code>12 MAR 1901</code>, <code>ABT 1850</code>, <code>BEF 1900</code>, <code>BET 1850 AND 1852</code>, <code>FROM 1900 TO 1910</code>, {{ _("or a free phrase in parentheses.") }}</p>
+</div>
+{% endmacro %}
+
+{% macro citation_rows(citations, tree, blank=1) %}
+<table class="editor-table">
+  <thead><tr><th>{{ _("Source") }}</th><th>{{ _("Page / detail") }}</th><th>{{ _("Notes") }}</th><th><span class="visually-hidden">{{ _("Remove") }}</span></th></tr></thead>
+  <tbody>
+  {% for c in citations|list + ([none] * blank) %}{% set i = loop.index0 %}
+    <tr>
+      <td><select name="cit-{{ i }}-source_id" aria-label="{{ _('Source') }}">{{ source_options(tree, c.source_id if c else '') }}</select></td>
+      <td><input name="cit-{{ i }}-page" value="{{ c.page if c else '' }}" aria-label="{{ _('Page') }}"></td>
+      <td><input name="cit-{{ i }}-notes" value="{{ c.notes if c else '' }}" aria-label="{{ _('Notes') }}"></td>
+      <td>{% if c %}<label class="check-inline"><input type="checkbox" name="cit-{{ i }}-remove"> <span class="visually-hidden">{{ _("Remove") }}</span>✕</label>{% endif %}</td>
+    </tr>
+  {% endfor %}
+  </tbody>
+</table>
+{% endmacro %}
+
+{% macro event_list(events, tree) %}
+<dl class="events">
+  {% for ev in events %}
+    <div class="event">
+      <dt>{{ _(EVENT_LABELS.get(ev.type, ev.type)) }}{% if ev.description %} <span class="muted">· {{ ev.description }}</span>{% endif %}</dt>
+      <dd>
+        {% if ev.date %}<span class="mono">{{ display_date(ev.date) }}</span>{% endif %}
+        {% if ev.place %}<span class="place">{{ ev.place }}</span>{% endif %}
+        {% if ev.notes %}<p class="note">{{ ev.notes }}</p>{% endif %}
+        {% for c in ev.sources %}{% set s = tree.sources.get(c.source_id) %}{% if s %}
+          <p class="cite">{{ _("Source:") }} <a href="{{ url_for('people.source_edit', sid=s.id) }}">{{ s.title }}</a>{% if c.page %}, {{ c.page }}{% endif %}</p>
+        {% endif %}{% endfor %}
+      </dd>
+    </div>
+  {% else %}
+    <p class="muted">{{ _("No events recorded.") }}</p>
+  {% endfor %}
+</dl>
+{% endmacro %}
+
+{% macro media_block(media, owner_type, owner_id, back, missing=[]) %}
+<section class="card">
+  <h2>{{ _("Media") }}</h2>
+  {% if media %}
+  <ul class="media-grid">
+    {% for m in media %}
+      <li>
+        {% if m.id in missing %}
+          <span class="doc missing" title="{{ m.path }}">{{ _("file missing") }}</span>
+        {% elif m.mime_type.startswith('image/') %}
+          <a href="{{ url_for('data.media_file', mid=m.id) }}"><img src="{{ url_for('data.media_file', mid=m.id) }}" alt="{{ m.title }}"></a>
+        {% else %}
+          <a class="doc" href="{{ url_for('data.media_file', mid=m.id) }}">{{ m.mime_type or 'file' }}</a>
+        {% endif %}
+        <span class="media-title">{{ m.title }}</span>
+        <div class="actions">
+          {% if owner_type == 'person' and m.mime_type.startswith('image/') and m.id not in missing %}
+          <form method="post" action="{{ url_for('people.portrait_from_media', pid=owner_id, mid=m.id) }}">{{ csrf() }}
+            <button class="btn btn-sm" type="submit">{{ _("Use as portrait") }}</button></form>
+          {% endif %}
+          <form method="post" action="{{ url_for('data.media_delete', mid=m.id) }}">{{ csrf() }}<input type="hidden" name="back" value="{{ back }}">
+            <button class="btn btn-sm btn-danger-ghost" type="submit">{{ _("Remove") }}</button></form>
+        </div>
+      </li>
+    {% endfor %}
+  </ul>
+  {% endif %}
+  <form method="post" action="{{ url_for('data.media_upload') }}" enctype="multipart/form-data" class="inline-form">
+    {{ csrf() }}
+    <input type="hidden" name="owner_type" value="{{ owner_type }}"><input type="hidden" name="owner_id" value="{{ owner_id }}"><input type="hidden" name="back" value="{{ back }}">
+    <label>{{ _("File") }} <input type="file" name="file" accept=".jpg,.jpeg,.png,.gif,.webp,.pdf" required></label>
+    <label>{{ _("Title") }} <input name="title" placeholder="{{ _('optional') }}"></label>
+    <button class="btn btn-sm" type="submit">{{ _("Attach") }}</button>
+  </form>
+</section>
+{% endmacro %}

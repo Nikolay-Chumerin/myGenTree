@@ -1,0 +1,254 @@
+"""Relationship queries and mutations over the tree dict."""
+
+from . import model
+from .dates import parse_date
+
+
+# ---------- queries ----------
+
+def families_as_partner(tree, person_id):
+    return [f for f in tree["families"].values() if person_id in f["partners"]]
+
+
+def families_as_child(tree, person_id):
+    return [f for f in tree["families"].values()
+            if any(c["person_id"] == person_id for c in f["children"])]
+
+
+def parents_of(tree, person_id):
+    """Return list of (parent_id, relation) pairs."""
+    out = []
+    for fam in families_as_child(tree, person_id):
+        relation = next(c["relation"] for c in fam["children"] if c["person_id"] == person_id)
+        for pid in fam["partners"]:
+            out.append((pid, relation))
+    return out
+
+
+def children_of(tree, person_id):
+    out = []
+    for fam in families_as_partner(tree, person_id):
+        for child in fam["children"]:
+            out.append((child["person_id"], child["relation"], fam["id"]))
+    return out
+
+
+def partners_of(tree, person_id):
+    out = []
+    for fam in families_as_partner(tree, person_id):
+        for pid in fam["partners"]:
+            if pid != person_id:
+                out.append((pid, fam["id"]))
+    return out
+
+
+def ancestors_of(tree, person_id, include_self=False, max_depth=None):
+    seen = set()
+    frontier = [(person_id, 0)]
+    while frontier:
+        pid, depth = frontier.pop()
+        if pid in seen:
+            continue
+        seen.add(pid)
+        if max_depth is not None and depth >= max_depth:
+            continue
+        for parent_id, _ in parents_of(tree, pid):
+            frontier.append((parent_id, depth + 1))
+    if not include_self:
+        seen.discard(person_id)
+    return seen
+
+
+def descendants_of(tree, person_id, include_self=False, max_depth=None):
+    seen = set()
+    frontier = [(person_id, 0)]
+    while frontier:
+        pid, depth = frontier.pop()
+        if pid in seen:
+            continue
+        seen.add(pid)
+        if max_depth is not None and depth >= max_depth:
+            continue
+        for child_id, _, _ in children_of(tree, pid):
+            frontier.append((child_id, depth + 1))
+    if not include_self:
+        seen.discard(person_id)
+    return seen
+
+
+def would_create_cycle(tree, parent_id, child_id):
+    """True if making parent_id a parent of child_id creates an ancestry cycle."""
+    return parent_id == child_id or parent_id in descendants_of(tree, child_id)
+
+
+def media_references(tree, media_id):
+    refs = []
+    for p in tree["people"].values():
+        if media_id in p["media"]:
+            refs.append(("person", p["id"]))
+    for f in tree["families"].values():
+        if media_id in f["media"]:
+            refs.append(("family", f["id"]))
+    return refs
+
+
+def source_references(tree, source_id):
+    def cites(record):
+        if any(c["source_id"] == source_id for c in record.get("sources", [])):
+            return True
+        return any(c["source_id"] == source_id for e in record.get("events", []) for c in e["sources"])
+
+    refs = [("person", p["id"]) for p in tree["people"].values() if cites(p)]
+    refs += [("family", f["id"]) for f in tree["families"].values() if cites(f)]
+    return refs
+
+
+def person_summary(tree, person_id, native=False, words=None):
+    """Small dict used by templates and the tree JSON."""
+    p = tree["people"][person_id]
+    birth = model.event_of(p, "BIRT")
+    death = model.event_of(p, "DEAT")
+    return {
+        "id": p["id"],
+        "name": model.display_name(p, native),
+        "sex": p["sex"],
+        "birth": parse_date(birth["date"]).display(words) if birth else "",
+        "death": parse_date(death["date"]).display(words) if death else "",
+        "living": p["living"],
+        "deceased": death is not None,
+        "portrait": bool(p["portrait"]),
+    }
+
+
+def sort_key_name(person):
+    return (person["surname"].lower(), person["given_names"].lower())
+
+
+def search_people(tree, query):
+    q = query.strip().lower()
+    people = list(tree["people"].values())
+    if q:
+        def matches(p):
+            hay = " ".join([p["given_names"], p["surname"], p["native_given_names"], p["native_surname"],
+                            p["birth_surname"], *p["alternative_names"]]).lower()
+            return all(part in hay for part in q.split())
+        people = [p for p in people if matches(p)]
+    return sorted(people, key=sort_key_name)
+
+
+# ---------- tree layout data ----------
+
+def pedigree(tree, person_id, depth, native=False, words=None):
+    """Nested dict: {person, parents: [pedigree...]} up to `depth` generations."""
+    node = person_summary(tree, person_id, native, words)
+    node["parents"] = []
+    if depth > 0:
+        seen = set()
+        for parent_id, relation in parents_of(tree, person_id):
+            if parent_id in seen or parent_id not in tree["people"]:
+                continue
+            seen.add(parent_id)
+            sub = pedigree(tree, parent_id, depth - 1, native, words)
+            sub["relation"] = relation
+            node["parents"].append(sub)
+    return node
+
+
+def descendants(tree, person_id, depth, native=False, words=None):
+    """Nested dict: {person, unions: [{partner, family_id, children: [...]}]}."""
+    node = person_summary(tree, person_id, native, words)
+    node["unions"] = []
+    if depth > 0:
+        for fam in families_as_partner(tree, person_id):
+            partner_ids = [pid for pid in fam["partners"] if pid != person_id and pid in tree["people"]]
+            union = {
+                "family_id": fam["id"],
+                "partner": person_summary(tree, partner_ids[0], native, words) if partner_ids else None,
+                "children": [],
+            }
+            for child in fam["children"]:
+                if child["person_id"] in tree["people"]:
+                    sub = descendants(tree, child["person_id"], depth - 1, native, words)
+                    sub["relation"] = child["relation"]
+                    union["children"].append(sub)
+            node["unions"].append(union)
+    return node
+
+
+# ---------- mutations ----------
+
+def find_or_create_family(tree, partner_ids):
+    """Family with exactly this partner set (order-insensitive), created if absent."""
+    wanted = sorted(partner_ids)
+    for fam in tree["families"].values():
+        if sorted(fam["partners"]) == wanted:
+            return fam
+    fam = model.new_family(partners=list(partner_ids))
+    tree["families"][fam["id"]] = fam
+    return fam
+
+
+def add_child(tree, family_id, child_id, relation="birth"):
+    fam = tree["families"][family_id]
+    for partner in fam["partners"]:
+        if would_create_cycle(tree, partner, child_id):
+            raise ValueError("this would make a person their own ancestor")
+    if child_id in fam["partners"]:
+        raise ValueError("a person cannot be a child of their own union")
+    for child in fam["children"]:
+        if child["person_id"] == child_id:
+            child["relation"] = relation
+            return
+    fam["children"].append({"person_id": child_id, "relation": relation})
+
+
+def remove_child(tree, family_id, child_id):
+    fam = tree["families"][family_id]
+    fam["children"] = [c for c in fam["children"] if c["person_id"] != child_id]
+
+
+def add_partner(tree, family_id, person_id):
+    fam = tree["families"][family_id]
+    if person_id in fam["partners"]:
+        return
+    if len(fam["partners"]) >= 2:
+        raise ValueError("a family already has two partners")
+    for child in fam["children"]:
+        if would_create_cycle(tree, person_id, child["person_id"]):
+            raise ValueError("this would make a person their own ancestor")
+    fam["partners"].append(person_id)
+
+
+def remove_partner(tree, family_id, person_id):
+    fam = tree["families"][family_id]
+    fam["partners"] = [p for p in fam["partners"] if p != person_id]
+
+
+def delete_person(tree, person_id):
+    """Remove a person and every reference to them; drop families left empty."""
+    tree["people"].pop(person_id)
+    for fam in list(tree["families"].values()):
+        remove_partner(tree, fam["id"], person_id)
+        remove_child(tree, fam["id"], person_id)
+        if not fam["partners"] and not fam["children"]:
+            del tree["families"][fam["id"]]
+
+
+def delete_family(tree, family_id):
+    tree["families"].pop(family_id)
+
+
+def delete_source(tree, source_id):
+    tree["sources"].pop(source_id)
+    for coll in ("people", "families"):
+        for rec in tree[coll].values():
+            rec["sources"] = [c for c in rec["sources"] if c["source_id"] != source_id]
+            for ev in rec["events"]:
+                ev["sources"] = [c for c in ev["sources"] if c["source_id"] != source_id]
+
+
+def delete_media(tree, media_id):
+    tree["media"].pop(media_id)
+    for coll in ("people", "families"):
+        for rec in tree[coll].values():
+            rec["media"] = [m for m in rec["media"] if m != media_id]

@@ -1,0 +1,282 @@
+import json
+import threading
+
+import pytest
+
+from mygentree import model, tree_ops
+from mygentree.dates import parse_date
+from mygentree.storage import Storage, dumps
+from mygentree.validation import errors, validate_tree
+from tests.conftest import make_tree
+
+
+# ---------- storage ----------
+
+def test_load_empty_dir_gives_empty_tree(storage):
+    tree = storage.load()
+    assert tree["people"] == {} and tree["schema_version"] == model.SCHEMA_VERSION
+    assert storage.media_dir.is_dir() and storage.backup_dir.is_dir()
+
+
+def test_save_is_deterministic_and_roundtrips(storage):
+    tree, gp, p, c = make_tree()
+    storage.save(tree)
+    first = storage.tree_path.read_text(encoding="utf-8")
+    storage.save(storage.load())
+    assert storage.tree_path.read_text(encoding="utf-8") == first
+    assert first == dumps(tree)
+    assert '"people"' in first and first.endswith("\n")
+    assert not list(storage.data_dir.glob(".tree-*"))  # no temp files left
+
+
+def test_save_replaces_atomically_under_concurrency(storage):
+    tree = model.empty_tree()
+
+    def writer(n):
+        t = model.empty_tree()
+        t["people"] = {f"p{n}": model.new_person(id=f"p{n}")}
+        storage.save(t)
+
+    threads = [threading.Thread(target=writer, args=(i,)) for i in range(8)]
+    for t in threads:
+        t.start()
+    for t in threads:
+        t.join()
+    loaded = json.loads(storage.tree_path.read_text(encoding="utf-8"))
+    assert len(loaded["people"]) == 1  # always a complete file from one writer
+
+
+def test_backup_created_with_timestamp(storage):
+    tree = model.empty_tree()
+    assert storage.backup() is None
+    storage.save(tree)
+    path = storage.backup("import")
+    assert path.exists() and path.name.startswith("tree-") and path.name.endswith("-import.json")
+    assert storage.list_backups() == [path]
+
+
+def test_load_rejects_wrong_schema(storage):
+    storage.tree_path.write_text('{"schema_version": 99}', encoding="utf-8")
+    with pytest.raises(ValueError):
+        storage.load()
+
+
+def test_media_path_rejects_traversal(storage):
+    with pytest.raises(ValueError):
+        storage.media_path("../tree.json")
+    with pytest.raises(ValueError):
+        storage.media_path("sub/x.jpg")
+    assert storage.media_path("a.jpg").parent == storage.media_dir.resolve()
+
+
+# ---------- dates ----------
+
+@pytest.mark.parametrize("text,kind,display", [
+    ("12 MAR 1901", "exact", "12 March 1901"),
+    ("MAR 1901", "exact", "March 1901"),
+    ("1901", "exact", "1901"),
+    ("ABT 1850", "about", "about 1850"),
+    ("BEF 1900", "before", "before 1900"),
+    ("AFT 1 JAN 1900", "after", "after 1 January 1900"),
+    ("BET 1850 AND 1852", "between", "between 1850 and 1852"),
+    ("FROM 1900 TO 1910", "from_to", "from 1900 to 1910"),
+    ("(sometime in spring)", "phrase", "(sometime in spring)"),
+    ("", "empty", ""),
+    ("not a date", "invalid", "not a date"),
+    ("32 JAN 1900", "invalid", "32 JAN 1900"),
+])
+def test_parse_date(text, kind, display):
+    d = parse_date(text)
+    assert d.kind == kind
+    assert d.display() == display
+    assert d.original == text
+
+
+def test_date_sort_keys():
+    assert parse_date("ABT 1850").sort_key() < parse_date("1851").sort_key()
+    assert parse_date("100 B.C.").sort_key() < parse_date("50").sort_key()
+
+
+# ---------- tree ops ----------
+
+def test_relationship_queries():
+    tree, gp, p, c = make_tree()
+    assert [x for x, _ in tree_ops.parents_of(tree, c["id"])] == [p["id"]]
+    assert tree_ops.parents_of(tree, c["id"])[0][1] == "adopted"
+    assert tree_ops.ancestors_of(tree, c["id"]) == {p["id"], gp["id"]}
+    assert tree_ops.descendants_of(tree, gp["id"]) == {p["id"], c["id"]}
+    assert tree_ops.ancestors_of(tree, c["id"], max_depth=1) == {p["id"]}
+    assert [x for x, _, _ in tree_ops.children_of(tree, gp["id"])] == [p["id"]]
+
+
+def test_cycle_prevented():
+    tree, gp, p, c = make_tree()
+    fam = tree_ops.find_or_create_family(tree, [c["id"]])
+    with pytest.raises(ValueError):
+        tree_ops.add_child(tree, fam["id"], gp["id"])
+    with pytest.raises(ValueError):
+        tree_ops.add_child(tree, fam["id"], c["id"])
+
+
+def test_add_partner_limits():
+    tree, gp, p, c = make_tree()
+    fam = tree_ops.families_as_partner(tree, p)[0] if False else tree_ops.families_as_partner(tree, p["id"])[0]
+    other = model.new_person(given_names="Other")
+    tree["people"][other["id"]] = other
+    tree_ops.add_partner(tree, fam["id"], other["id"])
+    third = model.new_person()
+    tree["people"][third["id"]] = third
+    with pytest.raises(ValueError):
+        tree_ops.add_partner(tree, fam["id"], third["id"])
+    with pytest.raises(ValueError):  # child cannot become partner of its own parents' family
+        tree_ops.add_partner(tree, tree_ops.families_as_child(tree, p["id"])[0]["id"], c["id"])
+
+
+def test_delete_person_removes_references_and_empty_families():
+    tree, gp, p, c = make_tree()
+    tree_ops.delete_person(tree, p["id"])
+    assert p["id"] not in tree["people"]
+    assert not errors(validate_tree(tree))
+    # gp's family keeps its partner; c's family survives with zero partners
+    assert len(tree["families"]) == 2
+    assert tree_ops.parents_of(tree, c["id"]) == []
+    tree_ops.delete_person(tree, c["id"])
+    assert len(tree["families"]) == 1  # now-empty family dropped
+
+
+def test_delete_source_and_media_clean_references():
+    tree, gp, p, c = make_tree()
+    src = model.new_source(title="Register")
+    tree["sources"][src["id"]] = src
+    med = model.new_media(path="x.jpg", mime_type="image/jpeg")
+    tree["media"][med["id"]] = med
+    p["sources"].append(model.new_citation(src["id"], "p. 3"))
+    p["events"][0]["sources"].append(model.new_citation(src["id"]))
+    p["media"].append(med["id"])
+    assert tree_ops.source_references(tree, src["id"]) == [("person", p["id"])]
+    assert tree_ops.media_references(tree, med["id"]) == [("person", p["id"])]
+    tree_ops.delete_source(tree, src["id"])
+    tree_ops.delete_media(tree, med["id"])
+    assert not errors(validate_tree(tree))
+    assert p["sources"] == [] and p["events"][0]["sources"] == [] and p["media"] == []
+
+
+def test_search_people():
+    tree, gp, p, c = make_tree()
+    assert [x["id"] for x in tree_ops.search_people(tree, "chi ld")] == [c["id"]]
+    assert len(tree_ops.search_people(tree, "")) == 3
+
+
+def test_pedigree_and_descendants_handle_missing_data():
+    tree, gp, p, c = make_tree()
+    ped = tree_ops.pedigree(tree, c["id"], 5)
+    assert ped["parents"][0]["id"] == p["id"] and ped["parents"][0]["parents"][0]["id"] == gp["id"]
+    assert ped["parents"][0]["relation"] == "adopted"
+    assert ped["birth"] == "12 March 1980"
+    desc = tree_ops.descendants(tree, gp["id"], 3)
+    assert desc["unions"][0]["partner"] is None
+    assert desc["unions"][0]["children"][0]["unions"][0]["children"][0]["id"] == c["id"]
+    assert tree_ops.pedigree(tree, gp["id"], 0)["parents"] == []
+
+
+# ---------- validation ----------
+
+def test_validation_detects_problems():
+    tree, gp, p, c = make_tree()
+    fam = tree_ops.families_as_partner(tree, p["id"])[0]
+    fam["children"].append({"person_id": "missing", "relation": "birth"})
+    fam["children"].append({"person_id": c["id"], "relation": "birth"})  # duplicate edge
+    p["sex"] = "Q"
+    p["events"].append(model.new_event("DEAT", "junk date"))
+    p["events"][0]["sources"].append(model.new_citation("nosrc"))
+    tree["media"]["m1"] = model.new_media(id="m1", path="../etc/passwd")
+    # forge a cycle directly
+    gfam = tree_ops.families_as_partner(tree, gp["id"])[0]
+    cfam = tree_ops.find_or_create_family(tree, [c["id"]])
+    cfam["children"].append({"person_id": gp["id"], "relation": "birth"})
+    msgs = [i.message for i in validate_tree(tree)]
+    assert any("missing person" in m for m in msgs)
+    assert any("same child listed twice" in m for m in msgs)
+    assert any("invalid sex" in m for m in msgs)
+    assert any("unparseable date" in m for m in msgs)
+    assert any("missing source" in m for m in msgs)
+    assert any("unsafe media path" in m for m in msgs)
+    assert any("ancestry cycle" in m for m in msgs)
+    assert gfam  # silence unused
+
+
+def test_validation_warns_not_errors_for_odd_ages():
+    tree, gp, p, c = make_tree()
+    p["events"].append(model.new_event("DEAT", "2100"))
+    issues = validate_tree(tree)
+    assert not errors(issues)
+    assert any("unusually long" in i.message for i in issues)
+
+
+def test_clean_tree_validates():
+    tree, *_ = make_tree()
+    assert validate_tree(tree) == []
+
+
+def test_display_name_native_fallbacks():
+    p = model.new_person(given_names="Peter", surname="Ent", native_given_names="Пётр", native_surname="Энт")
+    assert model.display_name(p) == "Peter Ent"
+    assert model.display_name(p, native=True) == "Пётр Энт"
+    p["native_given_names"] = p["native_surname"] = ""
+    assert model.display_name(p, native=True) == "Peter Ent"
+    assert model.display_name(model.new_person(), native=True) == "(unnamed)"
+
+
+def test_date_display_accepts_word_table():
+    words = {"November": "ноября", "about": "ок.", "between": "между", "and": "и"}
+    assert parse_date("12 NOV 1911").display(words) == "12 ноября 1911"
+    assert parse_date("ABT 1848").display(words) == "ок. 1848"
+    assert parse_date("BET 1850 AND 1852").display(words) == "между 1850 и 1852"
+    assert parse_date("(some phrase)").display(words) == "(some phrase)"
+    assert parse_date("12 NOV 1911").display() == "12 November 1911"
+
+
+def test_load_dotenv_quotes_and_precedence(tmp_path, monkeypatch):
+    from mygentree.__main__ import load_dotenv
+    env = tmp_path / ".env"
+    env.write_text("# comment\nA_TEST_HASH='scrypt:1$salt$hash'\nB_TEST=\"x y\"\nC_TEST=plain\nD_TEST=keep\n\n")
+    monkeypatch.delenv("A_TEST_HASH", raising=False)
+    monkeypatch.delenv("B_TEST", raising=False)
+    monkeypatch.delenv("C_TEST", raising=False)
+    monkeypatch.setenv("D_TEST", "already")
+    load_dotenv(str(env))
+    import os
+    assert os.environ["A_TEST_HASH"] == "scrypt:1$salt$hash"
+    assert os.environ["B_TEST"] == "x y" and os.environ["C_TEST"] == "plain"
+    assert os.environ["D_TEST"] == "already"
+    load_dotenv(str(tmp_path / "missing"))  # silently ignored
+
+
+def test_portrait_stem_is_name_and_birthdate():
+    p = model.new_person(given_names="Анна Мария", surname="О'Нил/Петрова", events=[model.new_event("BIRT", "ABT MAR 1950")])
+    assert model.portrait_stem(p) == "Анна_Мария_О_Нил_Петрова_1950-03"
+    assert model.portrait_stem(model.new_person(native_given_names="Иван")) == "Иван_unknown"
+    assert model.portrait_stem(model.new_person()) == "unnamed_unknown"
+
+
+def test_display_name_brackets_a_differing_maiden_surname():
+    p = model.new_person(given_names="Мария", surname="Иванова", birth_surname="Петрова")
+    assert model.display_name(p) == "Мария Иванова (Петрова)"
+    p["birth_surname"] = "Иванова"
+    assert model.display_name(p) == "Мария Иванова"
+
+
+def test_person_summary_flags_deceased_when_death_event_exists():
+    tree, gp, p, c = make_tree()
+    assert tree_ops.person_summary(tree, p["id"])["deceased"] is False
+    p["events"].append(model.new_event("DEAT", ""))
+    assert tree_ops.person_summary(tree, p["id"])["deceased"] is True
+
+
+def test_living_label_agrees_with_sex(tmp_path):
+    from mygentree import create_app, i18n
+    app = create_app({"DATA_DIR": str(tmp_path / "d"), "SECRET_KEY": "t", "ADMIN_PASSWORD": "x", "TESTING": True})
+    with app.test_request_context(headers={"Cookie": "lang=ru"}):
+        assert (i18n.living_label("M"), i18n.living_label("F"), i18n.living_label("")) == ("жив", "жива", "жив")
+    with app.test_request_context(headers={"Cookie": "lang=en"}):
+        assert i18n.living_label("F") == "living" == i18n.living_label("M")

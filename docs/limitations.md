@@ -1,0 +1,20 @@
+# Known limitations
+
+- **Single user.** One administrator account, no roles, no per-person privacy beyond the "living"
+  flag. Multiple simultaneous editors are serialised by a lock but there is no conflict merging.
+- **JSON file storage.** Intended for hundreds to low thousands of people. The whole tree is
+  loaded and written on each change; very large trees will slow down.
+- **GEDCOM.** Export is 5.5.1 only. GEDCOM 7 is parsed best-effort (a warning is shown), ANSEL is
+  approximated. Media referenced by GEDCOM `OBJE` (e.g. Geni photo URLs) is not copied — such
+  attachments show as "file missing"; upload the picture by hand, then use *Use as portrait*. Portraits
+  are not exported to GEDCOM (they travel with the ZIP backup instead).
+  Duplicate detection is name + birth year only and never merges automatically.
+- **Tree view.** Ancestors and descendants together around one person (no fan chart); layout is a simple
+  generational tree without collision-free routing for very wide generations. Printing uses the
+  browser's print dialog; no PDF export.
+- **Dates.** Stored verbatim; only GEDCOM-style forms are understood for sorting/validation.
+  Non-Gregorian calendars are kept as text.
+- **Search** is substring matching on names; no fuzzy/soundex search.
+- **Translation** covers the interface; GEDCOM import warnings and validation messages stay in English.
+- **No HTTPS in the container.** Terminate TLS at the Synology reverse proxy.
+- **No automated backup rotation**; `data/backups/` grows until pruned.
