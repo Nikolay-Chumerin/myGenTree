@@ -119,7 +119,7 @@ def create_app(config=None):
 
     # macros imported from _macros.html need these as globals, not context variables
     app.jinja_env.globals.update(
-        _=i18n._, _n=i18n._n, living_label=i18n.living_label,
+        _=i18n._, _n=i18n._n, living_label=i18n.living_label, status_label=i18n.status_label,
         csrf_token=auth.csrf_token, display_name=display_name, initials=initials,
         display_date=lambda value: display_date(value, i18n.date_words()),
         event_of=model.event_of, EVENT_LABELS=model.EVENT_LABELS, SEX_LABELS=model.SEX_LABELS,

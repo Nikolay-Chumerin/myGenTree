@@ -184,7 +184,7 @@ def test_person_can_be_marked_deceased_without_a_date(app, client):
     assert person["living"] is False and model.event_of(person, "DEAT")["date"] == ""
     assert client.get(f"/api/tree.json?focus={pid}").get_json()["deceased"] is True
     html = client.get(f"/people/{pid}/edit").get_data(as_text=True)
-    assert '<option value="deceased" selected>' in html and 'name="living"' not in html
+    assert 'data-u="Deceased" selected>Deceased</option>' in html and 'name="living"' not in html
     # another status drops the undated death again; a dated death is kept regardless of the status
     post(client, f"/people/{pid}/edit", given_names="Old", surname="Timer", **{"ev-0-type": "DEAT"})
     assert model.event_of(st.load()["people"][pid], "DEAT") is None
@@ -576,7 +576,7 @@ def test_person_status_select_sets_living_flag(app, client):
     st = storage_of(app)
     pid = post(client, "/people/new", given_names="Liv", surname="Ing", status="living").headers["Location"].rsplit("/", 1)[-1]
     assert st.load()["people"][pid]["living"] is True
-    assert '<option value="living" selected>' in client.get(f"/people/{pid}/edit").get_data(as_text=True)
+    assert 'data-u="Living" selected>Living</option>' in client.get(f"/people/{pid}/edit").get_data(as_text=True)
     post(client, f"/people/{pid}/edit", given_names="Liv", surname="Ing", status="unknown")
     person = st.load()["people"][pid]
     assert person["living"] is False and model.event_of(person, "DEAT") is None

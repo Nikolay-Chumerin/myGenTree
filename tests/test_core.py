@@ -280,3 +280,14 @@ def test_living_label_agrees_with_sex(tmp_path):
         assert (i18n.living_label("M"), i18n.living_label("F"), i18n.living_label("")) == ("жив", "жива", "жив")
     with app.test_request_context(headers={"Cookie": "lang=en"}):
         assert i18n.living_label("F") == "living" == i18n.living_label("M")
+
+
+def test_status_label_agrees_with_sex(tmp_path):
+    from mygentree import create_app, i18n
+    app = create_app({"DATA_DIR": str(tmp_path / "d"), "SECRET_KEY": "t", "ADMIN_PASSWORD": "x", "TESTING": True})
+    with app.test_request_context(headers={"Cookie": "lang=ru"}):
+        assert [i18n.status_label("living", s) for s in ("M", "F", "U")] == ["Жив", "Жива", "Жив(а)"]
+        assert [i18n.status_label("deceased", s) for s in ("M", "F", "")] == ["Умер", "Умерла", "Умер(ла)"]
+        assert i18n.status_label("unknown", "F") == "Неизвестно"
+    with app.test_request_context(headers={"Cookie": "lang=en"}):
+        assert i18n.status_label("deceased", "F") == "Deceased" and i18n.status_label("living", "M") == "Living"

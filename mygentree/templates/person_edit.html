@@ -26,8 +26,8 @@
       <label>{{ _("Sex") }} <select name="sex">{% for k, v in SEX_LABELS.items() %}<option value="{{ k }}" {% if person.sex == k %}selected{% endif %}>{{ _(v) }}</option>{% endfor %}</select></label>
       {% set status = 'deceased' if event_of(person, 'DEAT') else ('living' if person.living else 'unknown') %}
       <label>{{ _("Status") }} <select name="status">
-        {% for value, label in [('living', _('Living')), ('deceased', _('Deceased (date may be unknown)')), ('unknown', _('Unknown'))] %}<option value="{{ value }}" {% if status == value %}selected{% endif %}>{{ label }}</option>{% endfor %}
-      </select></label>
+        {% for value in ['living', 'deceased', 'unknown'] %}<option value="{{ value }}" data-m="{{ status_label(value, 'M') }}" data-f="{{ status_label(value, 'F') }}" data-u="{{ status_label(value, '') }}" {% if status == value %}selected{% endif %}>{{ status_label(value, person.sex) }}</option>{% endfor %}
+      </select> <small class="muted">{{ _("a death date is optional") }}</small></label>
     </div>
     <label>{{ _("Alternative names") }} <small class="muted">{{ _("one per line") }}</small><textarea name="alternative_names" rows="2">{{ person.alternative_names|join('\n') }}</textarea></label>
   </section>
@@ -47,3 +47,14 @@
   </div>
 </form>
 {% endblock %}
+{% block scripts %}<script>
+  /* status wording follows the sex chosen in the form (Russian: жив/жива, умер/умерла) */
+  (function () {
+    var sex = document.querySelector('select[name="sex"]'), status = document.querySelector('select[name="status"]');
+    if (!sex || !status) return;
+    sex.addEventListener("change", function () {
+      var key = sex.value === "M" ? "m" : sex.value === "F" ? "f" : "u";
+      Array.prototype.forEach.call(status.options, function (o) { o.textContent = o.dataset[key]; });
+    });
+  })();
+</script>{% endblock %}

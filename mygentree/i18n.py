@@ -36,7 +36,12 @@ def current_theme() -> str:
 
 
 # English source strings that carry a disambiguating suffix and need it stripped.
-ENGLISH_FORMS = {"living (female)": "living"}
+ENGLISH_FORMS = {"living (female)": "living", "Living (male)": "Living", "Living (female)": "Living",
+                 "Deceased (male)": "Deceased", "Deceased (female)": "Deceased"}
+# person status -> (neutral, male, female) source strings
+STATUS_FORMS = {"living": ("Living", "Living (male)", "Living (female)"),
+                "deceased": ("Deceased", "Deceased (male)", "Deceased (female)"),
+                "unknown": ("Unknown", "Unknown", "Unknown")}
 
 
 def _(text: str, **kw) -> str:
@@ -50,6 +55,12 @@ def _(text: str, **kw) -> str:
 def living_label(sex: str) -> str:
     """'living' agreed with the person's sex where the language needs it (Russian: жив/жива)."""
     return _("living (female)") if sex == "F" else _("living")
+
+
+def status_label(status: str, sex: str) -> str:
+    """Person status agreed with sex where the language needs it (Russian: жив/жива, умер/умерла)."""
+    neutral, male, female = STATUS_FORMS[status]
+    return _(male) if sex == "M" else _(female) if sex == "F" else _(neutral)
 
 
 def _n(singular: str, plural: str, n: int) -> str:
@@ -142,7 +153,9 @@ TRANSLATIONS: dict[str, dict[str, str]] = {"ru": {
     # person edit
     "New person": "Новый человек", "New record": "Новая запись", "Edit record": "Изменение записи",
     "Names": "Имена", "Given names (native spelling)": "Имя (в родном написании)", "Surname (native spelling)": "Фамилия (в родном написании)", "Birth surname": "Фамилия при рождении", "if different": "если отличается",
-    "Status": "Статус", "Living": "Жив(а)", "Deceased (date may be unknown)": "Умер(ла) (дата может быть неизвестна)", "Alternative names": "Другие имена",
+    "Status": "Статус", "Living": "Жив(а)", "Living (male)": "Жив", "Living (female)": "Жива",
+    "Deceased": "Умер(ла)", "Deceased (male)": "Умер", "Deceased (female)": "Умерла",
+    "a death date is optional": "дата смерти необязательна", "Alternative names": "Другие имена",
     "one per line": "по одному в строке", "Notes & sources": "Заметки и источники",
     "Need a new source?": "Нужен новый источник?", "Manage sources": "Управление источниками",
     "(opens in a new tab)": "(откроется в новой вкладке)", "Create person": "Создать", "Save changes": "Сохранить",
