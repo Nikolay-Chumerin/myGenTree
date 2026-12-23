@@ -175,6 +175,36 @@ def descendants(tree, person_id, depth, native=False, words=None):
     return node
 
 
+def family_graph(tree, person_id, depth, native=False, words=None):
+    """Everyone connected to person_id within `depth` generations up or down, plus the families
+    linking them: {people: {id: summary}, families: [{id, partners, children: [{id, relation}]}]}."""
+    as_partner, as_child = {}, {}
+    for fam in tree["families"].values():
+        for pid in fam["partners"]:
+            as_partner.setdefault(pid, []).append(fam)
+        for child in fam["children"]:
+            as_child.setdefault(child["person_id"], []).append(fam)
+    gen, queue = {person_id: 0}, [person_id]
+    while queue:
+        pid = queue.pop(0)
+        steps = [(f["partners"], -1) for f in as_child.get(pid, [])]
+        steps += [([c["person_id"] for c in f["children"]], 1) for f in as_partner.get(pid, [])]
+        steps += [(f["partners"], 0) for f in as_partner.get(pid, [])]
+        for ids, delta in steps:
+            g = gen[pid] + delta
+            for other in ids:
+                if other not in gen and other in tree["people"] and abs(g) <= depth:
+                    gen[other] = g
+                    queue.append(other)
+    families = []
+    for fam in tree["families"].values():
+        partners = [p for p in fam["partners"] if p in gen]
+        children = [{"id": c["person_id"], "relation": c["relation"]} for c in fam["children"] if c["person_id"] in gen]
+        if partners or children:
+            families.append({"id": fam["id"], "partners": partners, "children": children})
+    return {"people": {pid: person_summary(tree, pid, native, words) for pid in gen}, "families": families}
+
+
 # ---------- mutations ----------
 
 def find_or_create_family(tree, partner_ids):

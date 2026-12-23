@@ -33,40 +33,84 @@
   }
   function ease(t) { return t < 0.5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2; }
 
-  /* ---- model: one view-node per card (a person may appear more than once).
-     side: -1 ancestors, +1 descendants, 0 the focus person (who may have both) ---- */
-  function unionChildren(d) {
+  /* ---- model: one view-node per card, each person at most once.
+     dir is the generation step from the node's parent card (-1 older, +1 younger, 0 the focus).
+     Every card can open both ways: its far side continues away from the focus (parents of an
+     ancestor, children of a descendant), its near side reaches back for collateral relatives
+     (an ancestor's other children, a descendant's other parent) ---- */
+  var graph = data.graph, people = graph.people, asPartner = {}, asChild = {};
+  graph.families.forEach(function (f) {
+    f.partners.forEach(function (p) { (asPartner[p] = asPartner[p] || []).push(f); });
+    f.children.forEach(function (c) { (asChild[c.id] = asChild[c.id] || []).push({ fam: f, relation: c.relation }); });
+  });
+  function unionsOf(id) {
+    return (asPartner[id] || []).map(function (f) {
+      var other = f.partners.filter(function (p) { return p !== id; })[0];
+      return { partner: other ? people[other] : null };
+    });
+  }
+  /* relatives one generation away in direction dir, as [{id, relation}] */
+  function relatives(id, dir) {
     var out = [];
-    (d.unions || []).forEach(function (u) { u.children.forEach(function (c) { out.push(c); }); });
+    if (dir < 0) {
+      (asChild[id] || []).forEach(function (l) {
+        l.fam.partners.forEach(function (p) { out.push({ id: p, relation: l.relation }); });
+      });
+    } else {
+      (asPartner[id] || []).forEach(function (f) {
+        f.children.forEach(function (c) { out.push({ id: c.id, relation: c.relation }); });
+      });
+    }
     return out;
   }
   function extraHeight(d) { return (d.unions || []).length * UNION_H; }
 
-  var uid = 0, all = [], maxExtra = 0;
-  function build(d, parent, depth, side) {
-    var n = { uid: uid++, d: d, parent: parent, depth: depth, side: side, collapsed: false, g: null, path: null,
-      h: CARD_H + extraHeight(d), x: 0, y: 0, op: 0, from: null, to: null, badges: {} };
+  var uid = 0, all = [], maxExtra = 0, placed = {};
+  function makeNode(id, parent, dir, relation) {
+    var d = {}, p = people[id];
+    for (var key in p) d[key] = p[key];
+    d.relation = relation;
+    d.unions = dir >= 0 ? unionsOf(id) : [];  /* partners are listed under cards that show children */
+    var n = { uid: uid++, d: d, parent: parent, dir: dir, gen: parent ? parent.gen + dir : 0, kids: [],
+      fold: { "-1": true, "1": true }, g: null, path: null, h: CARD_H + extraHeight(d),
+      x: 0, y: 0, op: 0, from: null, to: null, badges: {} };
+    placed[id] = true;
     all.push(n);
     maxExtra = Math.max(maxExtra, extraHeight(d));
-    var up = side <= 0 ? (d.parents || []).map(function (c) { return build(c, n, depth + 1, -1); }) : [];
-    var down = side >= 0 ? unionChildren(d).map(function (c) { return build(c, n, depth + 1, 1); }) : [];
-    n.kids = up.concat(down);
-    n.size = n.kids.reduce(function (s, k) { return s + k.size; }, 1);
+    if (parent) parent.kids.push(n);
     return n;
   }
-  var rootNode = build(data, null, 0, 0);
+  function grow(n, dir) {
+    var out = [];
+    relatives(n.d.id, dir).forEach(function (r) {
+      if (people[r.id] && !placed[r.id]) out.push(makeNode(r.id, n, dir, r.relation));
+    });
+    return out;
+  }
+  var rootNode = makeNode(data.id, null, 0, data.relation);
   rootNode.fold = { "-1": false, "1": false };
   var SIDES = [-1, 1];
+  /* direct lines first, so they win over any collateral path to the same person */
+  var direct = [rootNode], queue = grow(rootNode, -1).concat(grow(rootNode, 1));
+  while (queue.length) {
+    var q = queue.shift();
+    direct.push(q);
+    queue = queue.concat(grow(q, q.dir));
+  }
+  direct.forEach(function (n) { if (n !== rootNode) queue = queue.concat(grow(n, -n.dir)); });
+  while (queue.length) {
+    var c = queue.shift();
+    queue = queue.concat(grow(c, c.dir), grow(c, -c.dir));
+  }
 
   function walk(n, fn) { fn(n); n.kids.forEach(function (k) { walk(k, fn); }); }
-  function kidsOn(n, side) { return n.kids.filter(function (k) { return k.side === side; }); }
-  function isFolded(n, side) { return n.side === 0 ? n.fold[side] : n.collapsed; }
-  function setFold(n, side, v) { if (n.side === 0) n.fold[side] = v; else n.collapsed = v; }
-  function shown(n, side) { return isFolded(n, side) ? [] : kidsOn(n, side); }
-  function visibleRows(n, side) {
-    var k = shown(n, side);
-    return k.length ? k.reduce(function (s, c) { return s + visibleRows(c, side); }, 0) : 1;
+  function kidsOn(n, side) { return n.kids.filter(function (k) { return k.dir === side; }); }
+  function shown(n, side) { return n.fold[side] ? [] : kidsOn(n, side); }
+  function visibleRows(n) {
+    var k = shown(n, -1).concat(shown(n, 1));
+    return k.length ? k.reduce(function (s, c) { return s + visibleRows(c); }, 0) : 1;
   }
+  function foldAll(n) { walk(n, function (m) { m.fold = { "-1": true, "1": true }; }); }
 
   /* ---- folding: how many cards fit side by side within one generation ---- */
   function rowBudget() {
@@ -75,66 +119,140 @@
     var viewH = MIN_VIEW_W * Math.max(box.height, 1) / Math.max(box.width, 1);
     return Math.max(6, Math.round(1.6 * viewH / (CARD_H + ROW_GAP + UNION_H)));
   }
-  /* breadth-first: open shallow generations first, stop before the visible rows exceed the budget */
+  /* breadth-first along the far direction: open shallow generations first, stop before the
+     visible rows exceed the budget; collateral (near) sides stay folded */
   function unfold(start, side, budget) {
     var kids = kidsOn(start, side);
-    kids.forEach(function (k) { walk(k, function (n) { n.collapsed = true; }); });
-    setFold(start, side, false);
+    kids.forEach(foldAll);
+    start.fold[side] = false;
     var rows = Math.max(kids.length, 1), queue = kids.slice();
     while (queue.length) {
-      var n = queue.shift();
-      if (!n.kids.length) continue;
-      var add = n.kids.length - 1;
+      var n = queue.shift(), far = kidsOn(n, n.dir);
+      if (!far.length) continue;
+      var add = far.length - 1;
       if (rows + add > budget) continue;
-      n.collapsed = false;
+      n.fold[n.dir] = false;
       rows += add;
-      queue.push.apply(queue, n.kids);
+      queue.push.apply(queue, far);
     }
   }
-  function unfoldRoot() { SIDES.forEach(function (s) { unfold(rootNode, s, rowBudget()); }); }
+  /* the layout grows from the anchor: normally the focus, or a card whose focus-facing end was
+     folded (then only that card's own branch stays on screen) */
+  var anchorNode = rootNode;
+  function unfoldRoot() { anchorNode = rootNode; SIDES.forEach(function (s) { unfold(rootNode, s, rowBudget()); }); }
+  function openPath(n) { for (var a = n; a.parent; a = a.parent) a.parent.fold[a.dir] = false; }
   var selected = null;
-  function select(n) {
+  /* show the path from the focus to n, fold everything else, then open n towards side */
+  function select(n, side) {
     selected = n;
     if (n === rootNode) { unfoldRoot(); update(true); return; }
-    var side = n.side;
-    kidsOn(rootNode, side).forEach(function (k) { walk(k, function (m) { m.collapsed = true; }); });
-    rootNode.fold[side] = false;
-    for (var a = n.parent; a !== rootNode; a = a.parent) a.collapsed = false;
-    unfold(n, side, rowBudget() - visibleRows(rootNode, side) + 1);
-    /* the other side keeps just its first generation */
-    unfold(rootNode, -side, kidsOn(rootNode, -side).length);
+    if (side === undefined) side = n.dir;
+    anchorNode = rootNode;
+    foldAll(rootNode);
+    openPath(n);
+    var top = n;
+    while (top.parent !== rootNode) top = top.parent;
+    /* the other side of the focus keeps just its first generation */
+    rootNode.fold[-top.dir] = false;
+    unfold(n, side, rowBudget() - visibleRows(rootNode) + 1);
     update(true);
   }
+  /* each end of a link has a badge for the card at that end, acting on everything across it */
+  function parentSide(n) { return n.parent ? -n.dir : 0; }
+  /* everyone in a person's line on one side: ancestors (-1) or descendants (+1), each counted once */
+  var lineMemo = { "-1": {}, "1": {} };
+  function lineage(id, side) {
+    if (lineMemo[side][id]) return lineMemo[side][id];
+    var seen = {}, stack = [id], out = [];
+    while (stack.length) {
+      relatives(stack.pop(), side).forEach(function (r) {
+        if (people[r.id] && !seen[r.id] && r.id !== id) { seen[r.id] = true; out.push(r.id); stack.push(r.id); }
+      });
+    }
+    return (lineMemo[side][id] = out);
+  }
+  var visibleIds = {};
+  /* "+N" counts the person's own ancestors or descendants that are off screen */
+  function hiddenLine(n, side) { return lineage(n.d.id, side).filter(function (id) { return !visibleIds[id]; }).length; }
+  function badgeState(n, side) {
+    var kids = kidsOn(n, side);
+    if (side === parentSide(n)) {
+      /* the focus-facing end: hides the rest of the tree, or holds collateral relatives */
+      if (n === anchorNode) return { open: false, hidden: hiddenLine(n, side) };
+      return { open: !kids.length || !n.fold[side], hidden: hiddenLine(n, side) };
+    }
+    if (!kids.length) return null;
+    return { open: !n.fold[side], hidden: hiddenLine(n, side) };
+  }
   function toggle(n, side) {
-    if (!isFolded(n, side)) { setFold(n, side, true); update(true); }
+    if (side === parentSide(n)) {
+      if (n === anchorNode) { n.fold[side] = false; anchorNode = rootNode; openPath(n); update(true); }
+      else if (!kidsOn(n, side).length) { n.fold[side] = true; anchorNode = n; update(true); }
+      else if (n.fold[side]) select(n, side);
+      else { n.fold[side] = true; update(true); }
+    }
+    else if (!n.fold[side]) { n.fold[side] = true; update(true); }
     else if (n === rootNode) { unfold(rootNode, side, rowBudget()); update(true); }
-    else select(n);
+    else select(n, side);
   }
 
-  /* ---- layout: generation along one axis, sibling order along the other ---- */
+  /* ---- layout: generation along one axis, sibling order along the other.
+     Each subtree is summarised by a contour (generation -> [lo, hi] along the sibling axis);
+     subtrees are packed so contours never overlap in any generation, which also keeps
+     collateral branches that grow back towards the focus clear of other cards ---- */
   function breadth(n) { return vertical ? CARD_W : n.h; }
   function levelSize() { return vertical ? CARD_H + maxExtra + V_LEVEL_GAP : CARD_W + COL_GAP; }
   var bounds = { x: 0, y: 0, w: MIN_VIEW_W, h: 600 };
-  function layout() {
-    var visible = [rootNode], gap = vertical ? V_ROW_GAP : ROW_GAP;
-    rootNode.c = 0;
-    SIDES.forEach(function (side) {
-      var next = 0, members = [];
-      function place(n) {
-        var kids = shown(n, side);
-        kids.forEach(place);
-        var c = kids.length ? (kids[0].c + kids[kids.length - 1].c) / 2 : next + breadth(n) / 2;
-        if (!kids.length) next += breadth(n) + gap;
-        if (n === rootNode) return c;
-        n.c = c; members.push(n);
-      }
-      var rc = place(rootNode);
-      /* line this side up with the focus card */
-      members.forEach(function (n) { n.c -= rc; visible.push(n); });
+  function shifted(c, o) { var r = {}; for (var g in c) r[g] = [c[g][0] + o, c[g][1] + o]; return r; }
+  function merge(a, b) {
+    for (var g in b) a[g] = a[g] ? [Math.min(a[g][0], b[g][0]), Math.max(a[g][1], b[g][1])] : b[g];
+    return a;
+  }
+  /* how far `c` must move to clear `obstacle` in every shared generation:
+     forward only (dirs = 1), or whichever way is shorter (dirs = 0) */
+  function clearance(obstacle, c, gap, dirs) {
+    var fwd = 0, back = 0, hit = false;
+    for (var g in c) {
+      if (!obstacle[g]) continue;
+      if (c[g][0] < obstacle[g][1] + gap && c[g][1] > obstacle[g][0] - gap) hit = true;
+      fwd = Math.max(fwd, obstacle[g][1] + gap - c[g][0]);
+      back = Math.min(back, obstacle[g][0] - gap - c[g][1]);
+    }
+    if (!hit) return 0;
+    return dirs === 1 || fwd <= -back ? fwd : back;
+  }
+  function contour(n, gap) {
+    var own = {};
+    own[n.gen] = [-breadth(n) / 2, breadth(n) / 2];
+    /* the far side is centred on the card first; the near (collateral) side then makes room */
+    var sides = n === rootNode ? SIDES : [n.dir, -n.dir];
+    sides.forEach(function (side) {
+      var kids = shown(n, side);
+      if (!kids.length) return;
+      var group = {};
+      kids.forEach(function (k, i) {
+        var c = contour(k, gap);
+        k.o = i ? clearance(group, c, gap, 1) : 0;
+        merge(group, shifted(c, k.o));
+      });
+      var mid = (kids[0].o + kids[kids.length - 1].o) / 2;
+      var shift = -mid + clearance(own, shifted(group, -mid), gap, 0);
+      kids.forEach(function (k) { k.o += shift; });
+      merge(own, shifted(group, shift));
     });
+    return own;
+  }
+  function layout() {
+    var visible = [], gap = vertical ? V_ROW_GAP : ROW_GAP;
+    contour(anchorNode, gap);
+    (function place(n, c) {
+      n.c = c;
+      visible.push(n);
+      SIDES.forEach(function (s) { shown(n, s).forEach(function (k) { place(k, c + k.o); }); });
+    })(anchorNode, 0);
     var x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity;
     visible.forEach(function (n) {
-      var level = n.side * n.depth * levelSize();
+      var level = n.gen * levelSize();
       n.to = vertical ? { x: n.c - CARD_W / 2, y: level, op: 1 } : { x: level, y: n.c - n.h / 2, op: 1 };
       x0 = Math.min(x0, n.to.x); y0 = Math.min(y0, n.to.y);
       x1 = Math.max(x1, n.to.x + CARD_W); y1 = Math.max(y1, n.to.y + n.h);
@@ -201,12 +319,10 @@
         link.appendChild(t);
       }
     });
-    /* fold badge on each outgoing edge: "+N" hidden relatives, or "−" to fold */
+    /* fold badge where links meet the card, one per side: "+N" hidden relatives, or "−" to fold */
     SIDES.forEach(function (side) {
-      var kids = kidsOn(node, side);
-      if (!kids.length) return;
-      var label = "+" + kids.reduce(function (s, k) { return s + k.size; }, 0);
-      var b = { label: label, w: Math.max(22, 10 + 7 * label.length) };
+      if (!badgeState(node, side)) return;
+      var b = {};
       b.g = el("g", { "class": "fold", tabindex: 0, role: "button" }, g);
       b.title = el("title", {}, b.g);
       b.bg = el("rect", { height: 18, rx: 9, "class": "fold-bg" }, b.g);
@@ -227,8 +343,9 @@
     SIDES.forEach(function (side) {
       var b = n.badges[side];
       if (!b) return;
-      var open = !isFolded(n, side), w = open ? 18 : b.w;
-      b.text.textContent = open ? "−" : b.label;
+      var st = badgeState(n, side), label = "+" + st.hidden;
+      var open = st.open, w = open ? 18 : Math.max(22, 10 + 7 * label.length);
+      b.text.textContent = open ? "−" : label;
       b.bg.setAttribute("width", w);
       b.text.setAttribute("x", w / 2);
       b.title.textContent = tr(open ? "fold" : "unfold");
@@ -239,8 +356,9 @@
   }
 
   /* link from a card's outgoing edge (towards side) to the relative's facing edge */
-  function linkPath(p, k) {
-    var s = k.side, x1, y1, x2, y2;
+  function linkPath(p, k, s) {
+    var x1, y1, x2, y2;
+    if (s === undefined) s = k.dir;
     if (vertical) {
       x1 = p.x + CARD_W / 2; y1 = s > 0 ? p.y + p.h : p.y;
       x2 = k.x + CARD_W / 2; y2 = s > 0 ? k.y : k.y + k.h;
@@ -255,15 +373,50 @@
   function paint(n) {
     n.g.setAttribute("transform", "translate(" + n.x + "," + n.y + ")");
     n.g.style.opacity = n.op;
-    if (n.path) { n.path.setAttribute("d", linkPath(n.parent, n)); n.path.style.opacity = n.op; }
+    if (n.path) {
+      n.path.setAttribute("d", linkPath(n.parent, n));
+      n.path.style.opacity = n.parent.g ? Math.min(n.op, n.parent.op) : 0;
+    }
+  }
+  /* a card sits under one parent, but every parent on screen gets a link to each of their children */
+  var extraLinks = {};
+  function syncExtraLinks(visible) {
+    var byId = {}, want = {};
+    visible.forEach(function (n) { byId[n.d.id] = n; });
+    graph.families.forEach(function (f) {
+      f.partners.forEach(function (pid) {
+        f.children.forEach(function (c) {
+          var a = byId[pid], b = byId[c.id];
+          if (!a || !b || b.parent === a || a.parent === b) return;
+          var key = pid + ">" + c.id;
+          want[key] = true;
+          if (!extraLinks[key]) {
+            var path = el("path", { "class": "link" + (c.relation !== "birth" ? " link-" + c.relation : "") }, linkLayer);
+            if (c.relation !== "birth") path.setAttribute("stroke-dasharray", "6 4");
+            extraLinks[key] = { path: path, a: a, b: b };
+          }
+        });
+      });
+    });
+    return want;
+  }
+  function paintExtraLinks() {
+    for (var key in extraLinks) {
+      var l = extraLinks[key];
+      if (!l.a.g || !l.b.g) { l.path.style.opacity = 0; continue; }
+      l.path.setAttribute("d", linkPath(l.a, l.b, l.b.gen >= l.a.gen ? 1 : -1));
+      l.path.style.opacity = Math.min(l.a.op, l.b.op);
+    }
   }
 
   /* ---- node transitions: tween every card from where it is to its new slot ---- */
   var nodeAnim = null;
   function update(animate) {
     var visible = layout(), isVisible = {};
-    visible.forEach(function (n) { isVisible[n.uid] = true; });
-    function anchor(n) { var a = n.parent; while (a && !isVisible[a.uid]) a = a.parent; return a || rootNode; }
+    visibleIds = {};
+    visible.forEach(function (n) { isVisible[n.uid] = true; visibleIds[n.d.id] = true; });
+    var wantLinks = syncExtraLinks(visible);
+    function anchor(n) { var a = n.parent; while (a && !isVisible[a.uid]) a = a.parent; return a || anchorNode; }
     /* pre-order so a parent's start position is known before its entering children use it */
     walk(rootNode, function (n) {
       if (isVisible[n.uid]) {
@@ -275,7 +428,8 @@
             n.path = el("path", { "class": "link" + (b && b !== "birth" ? " link-" + b : "") }, linkLayer);
             if (b && b !== "birth") n.path.setAttribute("stroke-dasharray", "6 4");
           }
-          var p = n.parent && n.parent.g ? n.parent : null;
+          /* grow out of a neighbour that is already on screen */
+          var p = n.parent && n.parent.g ? n.parent : n.kids.filter(function (k) { return k.g; })[0];
           n.x = p ? p.x : n.to.x; n.y = p ? p.y : n.to.y; n.op = 0;
         }
         n.g.classList.toggle("selected", n === selected);
@@ -297,6 +451,7 @@
         n.op = n.from.op + (n.to.op - n.from.op) * k;
       });
       all.forEach(function (n) { if (n.g) paint(n); });
+      paintExtraLinks();
       if (t < 1) { nodeAnim = requestAnimationFrame(frame); return; }
       nodeAnim = null;
       all.forEach(function (n) {
@@ -305,6 +460,7 @@
           if (n.path) { n.path.remove(); n.path = null; }
         }
       });
+      for (var key in extraLinks) if (!wantLinks[key]) { extraLinks[key].path.remove(); delete extraLinks[key]; }
     })(t0);
     fit(animate);
   }

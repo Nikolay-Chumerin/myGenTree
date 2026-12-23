@@ -124,6 +124,7 @@ def tree_view():
         focus_id = default_focus(tree)
     depth = depth_arg(MAX_DEPTH)  # the whole family is sent; the browser folds large branches
     data = tree_data(tree, focus_id, "both", depth)
+    data["graph"] = tree_ops.family_graph(tree, focus_id, depth, i18n.prefer_native(), i18n.date_words())
     return render_template("tree.html", tree=tree, focus=tree["people"][focus_id], data=data, depth=depth,
                            max_depth=MAX_DEPTH)
 
