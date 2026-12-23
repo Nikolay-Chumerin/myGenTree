@@ -178,14 +178,14 @@ def test_tree_layout_switch_is_rendered_and_assets_are_versioned(app, client):
 
 def test_person_can_be_marked_deceased_without_a_date(app, client):
     st = storage_of(app)
-    r = post(client, "/people/new", given_names="Old", surname="Timer", living="on", deceased="on")
+    r = post(client, "/people/new", given_names="Old", surname="Timer", status="deceased")
     pid = r.headers["Location"].rsplit("/", 1)[-1]
     person = st.load()["people"][pid]
     assert person["living"] is False and model.event_of(person, "DEAT")["date"] == ""
     assert client.get(f"/api/tree.json?focus={pid}").get_json()["deceased"] is True
     html = client.get(f"/people/{pid}/edit").get_data(as_text=True)
-    assert 'name="deceased" checked' in html
-    # unchecking drops the undated death again; a dated death is kept regardless of the box
+    assert '<option value="deceased" selected>' in html and 'name="living"' not in html
+    # another status drops the undated death again; a dated death is kept regardless of the status
     post(client, f"/people/{pid}/edit", given_names="Old", surname="Timer", **{"ev-0-type": "DEAT"})
     assert model.event_of(st.load()["people"][pid], "DEAT") is None
     post(client, f"/people/{pid}/edit", given_names="Old", surname="Timer", **{"ev-0-type": "DEAT", "ev-0-date": "1900"})
@@ -194,7 +194,7 @@ def test_person_can_be_marked_deceased_without_a_date(app, client):
 
 def test_person_and_family_lifecycle(app, client):
     st = storage_of(app)
-    r = post(client, "/people/new", given_names="Ada", surname="Lovelace", sex="F", living="on",
+    r = post(client, "/people/new", given_names="Ada", surname="Lovelace", sex="F", status="living",
              **{"ev-0-type": "BIRT", "ev-0-date": "10 DEC 1815", "ev-0-place": "London",
                 "ev-1-type": "DEAT", "ev-1-date": "27 NOV 1852"})
     assert r.status_code == 302
@@ -570,3 +570,18 @@ def test_person_editor_has_save_button_at_top_and_bottom(app, client):
     assert html.count(">Save changes</button>") == 2
     assert 'id="person-form"' in html and 'type="submit" form="person-form"' in html
     assert 'class="actions sticky-actions"' in html
+
+
+def test_person_status_select_sets_living_flag(app, client):
+    st = storage_of(app)
+    pid = post(client, "/people/new", given_names="Liv", surname="Ing", status="living").headers["Location"].rsplit("/", 1)[-1]
+    assert st.load()["people"][pid]["living"] is True
+    assert '<option value="living" selected>' in client.get(f"/people/{pid}/edit").get_data(as_text=True)
+    post(client, f"/people/{pid}/edit", given_names="Liv", surname="Ing", status="unknown")
+    person = st.load()["people"][pid]
+    assert person["living"] is False and model.event_of(person, "DEAT") is None
+    # a recorded death wins over a contradictory "living" status
+    post(client, f"/people/{pid}/edit", given_names="Liv", surname="Ing", status="living",
+         **{"ev-0-type": "DEAT", "ev-0-date": "1990"})
+    assert st.load()["people"][pid]["living"] is False
+    assert post(client, f"/people/{pid}/edit", given_names="Liv", status="bogus").status_code == 400

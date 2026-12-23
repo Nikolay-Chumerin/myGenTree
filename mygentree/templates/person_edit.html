@@ -24,8 +24,10 @@
     </div>
     <div class="row">
       <label>{{ _("Sex") }} <select name="sex">{% for k, v in SEX_LABELS.items() %}<option value="{{ k }}" {% if person.sex == k %}selected{% endif %}>{{ _(v) }}</option>{% endfor %}</select></label>
-      <label class="check"><input type="checkbox" name="living" {% if person.living %}checked{% endif %}> {{ _("Living person (privacy flag)") }}</label>
-      <label class="check"><input type="checkbox" name="deceased" {% if event_of(person, 'DEAT') %}checked{% endif %}> {{ _("Deceased (date may be unknown)") }}</label>
+      {% set status = 'deceased' if event_of(person, 'DEAT') else ('living' if person.living else 'unknown') %}
+      <label>{{ _("Status") }} <select name="status">
+        {% for value, label in [('living', _('Living')), ('deceased', _('Deceased (date may be unknown)')), ('unknown', _('Unknown'))] %}<option value="{{ value }}" {% if status == value %}selected{% endif %}>{{ label }}</option>{% endfor %}
+      </select></label>
     </div>
     <label>{{ _("Alternative names") }} <small class="muted">{{ _("one per line") }}</small><textarea name="alternative_names" rows="2">{{ person.alternative_names|join('\n') }}</textarea></label>
   </section>

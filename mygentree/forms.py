@@ -61,12 +61,15 @@ def apply_person_form(person, form, tree):
     if sex not in model.SEX_VALUES:
         abort(400, "invalid sex value")
     person["sex"] = sex
-    deceased = bool(form.get("deceased"))
-    person["living"] = bool(form.get("living")) and not deceased
+    status = form.get("status") or "unknown"
+    if status not in ("living", "deceased", "unknown"):
+        abort(400, "invalid status value")
     person["notes"] = clean(form.get("notes"), 20000)
     person["events"] = parse_events(form, model.PERSON_EVENT_TYPES, tree)
-    if deceased and not any(ev["type"] == "DEAT" for ev in person["events"]):
+    has_death = any(ev["type"] == "DEAT" for ev in person["events"])
+    if status == "deceased" and not has_death:
         person["events"].append(model.new_event("DEAT"))  # died, date unknown
+    person["living"] = status == "living" and not has_death
     person["sources"] = parse_citations(form, tree)
     if not person["given_names"] and not person["surname"]:
         abort(400, i18n._("A person needs at least a given name or a surname."))

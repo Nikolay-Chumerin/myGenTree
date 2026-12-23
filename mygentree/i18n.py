@@ -142,7 +142,7 @@ TRANSLATIONS: dict[str, dict[str, str]] = {"ru": {
     # person edit
     "New person": "Новый человек", "New record": "Новая запись", "Edit record": "Изменение записи",
     "Names": "Имена", "Given names (native spelling)": "Имя (в родном написании)", "Surname (native spelling)": "Фамилия (в родном написании)", "Birth surname": "Фамилия при рождении", "if different": "если отличается",
-    "Living person (privacy flag)": "Живой человек (флаг приватности)", "Deceased (date may be unknown)": "Умер(ла) (дата может быть неизвестна)", "Alternative names": "Другие имена",
+    "Status": "Статус", "Living": "Жив(а)", "Deceased (date may be unknown)": "Умер(ла) (дата может быть неизвестна)", "Alternative names": "Другие имена",
     "one per line": "по одному в строке", "Notes & sources": "Заметки и источники",
     "Need a new source?": "Нужен новый источник?", "Manage sources": "Управление источниками",
     "(opens in a new tab)": "(откроется в новой вкладке)", "Create person": "Создать", "Save changes": "Сохранить",

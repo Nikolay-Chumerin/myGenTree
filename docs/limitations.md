@@ -1,7 +1,7 @@
 # Known limitations
 
-- **Single user.** One administrator account, no roles, no per-person privacy beyond the "living"
-  flag. Multiple simultaneous editors are serialised by a lock but there is no conflict merging.
+- **Single user.** One administrator account, no roles, no per-person privacy controls (the
+  "living" status only drives the label and the GEDCOM `_LIVING` tag). Multiple simultaneous editors are serialised by a lock but there is no conflict merging.
 - **JSON file storage.** Intended for hundreds to low thousands of people. The whole tree is
   loaded and written on each change; very large trees will slow down.
 - **GEDCOM.** Export is 5.5.1 only. GEDCOM 7 is parsed best-effort (a warning is shown), ANSEL is
