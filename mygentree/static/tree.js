@@ -17,13 +17,15 @@
   var T = JSON.parse(stage.dataset.i18n || "{}");
   function tr(key) { return T[key] !== undefined ? T[key] : key; }
 
-  var CARD_W = 200, CARD_H = 56, COL_GAP = 90, ROW_GAP = 18, UNION_H = 16, MIN_VIEW_W = 1100, TOP = 56; /* TOP clears the toolbar */
+  var CARD_W = 200, BASE_H = 56, CARD_H = BASE_H, NAME_LINE_H = 17, COL_GAP = 90, ROW_GAP = 18, UNION_H = 16, MIN_VIEW_W = 1100, TOP = 56; /* TOP clears the toolbar */
   var V_ROW_GAP = 24, V_LEVEL_GAP = 64;
   var reduceMotion = window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
   var NODE_MS = reduceMotion ? 0 : 450, CAMERA_MS = reduceMotion ? 0 : 500;
   var NS = "http://www.w3.org/2000/svg";
   var ORIENT_KEY = "mygentree.treeOrientation", vertical = false;
   try { vertical = localStorage.getItem(ORIENT_KEY) === "vertical"; } catch (e) { /* storage unavailable */ }
+  var NAMES_KEY = "mygentree.treeFullNames", fullNames = false;
+  try { fullNames = localStorage.getItem(NAMES_KEY) === "full"; } catch (e) { /* storage unavailable */ }
 
   function el(name, attrs, parent) {
     var e = document.createElementNS(NS, name);
@@ -64,6 +66,29 @@
     return out;
   }
   function extraHeight(d) { return (d.unions || []).length * UNION_H; }
+  function nameWidth(d) { return d.portrait ? 17 : 22; }  /* characters that fit beside / without a photo */
+  /* word-wrap a name into lines of at most `width` characters; over-long words are split */
+  function wrapName(name, width) {
+    var lines = [], line = "";
+    name.split(/\s+/).forEach(function (w) {
+      while (w.length > width) {
+        if (line) { lines.push(line); line = ""; }
+        lines.push(w.slice(0, width)); w = w.slice(width);
+      }
+      if (!w) return;
+      if (line && line.length + 1 + w.length > width) { lines.push(line); line = w; }
+      else line = line ? line + " " + w : w;
+    });
+    if (line || !lines.length) lines.push(line);
+    return lines;
+  }
+  /* every card shares one height, tall enough for the longest wrapped name when full names are on */
+  function setCardHeight() {
+    var lines = 1;
+    if (fullNames) for (var id in people) lines = Math.max(lines, wrapName(people[id].name || "", nameWidth(people[id])).length);
+    CARD_H = BASE_H + (lines - 1) * NAME_LINE_H;
+    all.forEach(function (n) { n.h = CARD_H + extraHeight(n.d); });
+  }
 
   var uid = 0, all = [], maxExtra = 0, placed = {};
   function makeNode(id, parent, dir, relation) {
@@ -273,6 +298,10 @@
     el("rect", { width: CARD_W, height: CARD_H, rx: 6, ry: 6, "class": "card-bg" }, g);
     /* accent bar sits inside the outline: inset by the stroke, clipped to the card's rounded corner */
     var clipId = "clip-" + node.uid;
+    ["clip-", "photo-"].forEach(function (pre) {  /* a redrawn card replaces its old clip paths */
+      var old = document.getElementById(pre + node.uid);
+      if (old) old.remove();
+    });
     var clip = el("clipPath", { id: clipId }, defs);
     el("rect", { x: 0.5, y: 0.5, width: CARD_W - 1, height: CARD_H - 1, rx: 5.5, ry: 5.5 }, clip);
     el("rect", { x: 0.5, y: 0.5, width: 5, height: CARD_H - 1, "class": "card-accent", "clip-path": "url(#" + clipId + ")" }, g);
@@ -281,7 +310,7 @@
       el("path", { d: "M-3 13 L13 -3 M-3 21 L21 -3", "class": "mourning", "clip-path": "url(#" + clipId + ")" }, g);
     }
     /* portrait: a round photo on the left pushes the text over */
-    var tx = 14, maxName = 22, maxDates = 28;
+    var tx = 14, maxName = nameWidth(n), maxDates = 28;
     if (n.portrait) {
       var r = (CARD_H - 16) / 2, cx = 12 + r, cy = CARD_H / 2;
       var pc = el("clipPath", { id: "photo-" + node.uid }, defs);
@@ -289,13 +318,16 @@
       el("circle", { cx: cx, cy: cy, r: r + 1, "class": "photo-ring" }, g);
       el("image", { href: portraitUrl.replace("PID", n.id), x: cx - r, y: cy - r, width: 2 * r, height: 2 * r,
         preserveAspectRatio: "xMidYMid slice", "clip-path": "url(#photo-" + node.uid + ")" }, g);
-      tx = cx + r + 9; maxName = 17; maxDates = 22;
+      tx = cx + r + 9; maxDates = 22;
     }
     var a = el("a", { href: personUrl.replace("PID", n.id) }, g);
     el("title", {}, a).textContent = n.name;
-    var name = el("text", { x: tx, y: 23, "class": "name" }, a);
-    name.textContent = n.name.length > maxName ? n.name.slice(0, maxName - 1) + "…" : n.name;
-    var dates = el("text", { x: tx, y: 43, "class": "dates" }, g);
+    var lines = fullNames ? wrapName(n.name, maxName)
+      : [n.name.length > maxName ? n.name.slice(0, maxName - 1) + "…" : n.name];
+    lines.forEach(function (line, i) {
+      el("text", { x: tx, y: 23 + i * NAME_LINE_H, "class": "name" }, a).textContent = line;
+    });
+    var dates = el("text", { x: tx, y: CARD_H - 13, "class": "dates" }, g);
     var death = n.death || (n.deceased ? "†" : "");
     var span = (n.birth || "") + ((n.birth || death) ? " – " : "") + (death || (n.living ? tr(n.sex === "F" ? "living (female)" : "living") : ""));
     dates.textContent = span.length > maxDates ? span.slice(0, maxDates - 1) + "…" : span;
@@ -584,6 +616,29 @@
   });
   syncOrientBtn();
 
+  var namesBtn = document.getElementById("tree-names");
+  function syncNamesBtn() {
+    if (!namesBtn) return;
+    namesBtn.textContent = tr(fullNames ? "short names" : "full names");
+    namesBtn.setAttribute("aria-pressed", fullNames ? "true" : "false");
+  }
+  if (namesBtn) namesBtn.addEventListener("click", function () {
+    fullNames = !fullNames;
+    try { localStorage.setItem(NAMES_KEY, fullNames ? "full" : "short"); } catch (e) { /* storage unavailable */ }
+    syncNamesBtn();
+    setCardHeight();
+    /* redraw cards in place, then let them glide to the re-spaced layout */
+    all.forEach(function (n) {
+      if (!n.g) return;
+      n.badges = {};
+      var g = drawNode(n);
+      n.g.replaceWith(g); n.g = g;
+    });
+    if (selected) select(selected); else update(true);
+  });
+  syncNamesBtn();
+
+  setCardHeight();
   unfoldRoot();
   update(false);
 })();

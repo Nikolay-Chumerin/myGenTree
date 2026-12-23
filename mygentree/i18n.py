@@ -226,6 +226,7 @@ TRANSLATIONS: dict[str, dict[str, str]] = {"ru": {
         "Клик по карточке раскрывает ветвь · перетаскивайте для сдвига · колесо — масштаб · клик по имени открывает профиль",
     "Unfold": "Раскрыть", "Fold": "Свернуть", "Family of": "Семья",
     "Vertical layout": "Вертикально", "Horizontal layout": "Горизонтально",
+    "Full names": "Полные имена", "Short names": "Краткие имена",
     "Family tree diagram": "Схема семейного дерева", "Text outline": "Текстовая структура", "unknown partner": "партнёр неизвестен",
     # confirm / errors
     "Destructive action": "Необратимое действие",

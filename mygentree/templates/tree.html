@@ -34,12 +34,13 @@
   </div>
 </form>
 
-<section class="tree-stage" id="tree-stage" aria-label="{{ _('Interactive tree') }}" data-i18n='{{ {"living": _("living"), "living (female)": living_label("F"), "unknown partner": _("unknown partner"), "edit": _("Edit"), "birth": "", "adopted": _("adopted"), "foster": _("foster"), "step": _("step"), "unfold": _("Unfold"), "fold": _("Fold"), "show in tree": _("Show in tree"), "vertical": _("Vertical layout"), "horizontal": _("Horizontal layout")}|tojson }}'>
+<section class="tree-stage" id="tree-stage" aria-label="{{ _('Interactive tree') }}" data-i18n='{{ {"living": _("living"), "living (female)": living_label("F"), "unknown partner": _("unknown partner"), "edit": _("Edit"), "birth": "", "adopted": _("adopted"), "foster": _("foster"), "step": _("step"), "unfold": _("Unfold"), "fold": _("Fold"), "show in tree": _("Show in tree"), "vertical": _("Vertical layout"), "horizontal": _("Horizontal layout"), "full names": _("Full names"), "short names": _("Short names")}|tojson }}'>
   <div class="tree-toolbar" role="group" aria-label="{{ _('Zoom') }}">
     <button type="button" class="btn btn-sm" data-zoom="in" aria-label="{{ _('Zoom in') }}">+</button>
     <button type="button" class="btn btn-sm" data-zoom="out" aria-label="{{ _('Zoom out') }}">−</button>
     <button type="button" class="btn btn-sm" data-zoom="reset">{{ _("Fit") }}</button>
     <button type="button" class="btn btn-sm" id="tree-orient">⇅ {{ _("Vertical layout") }}</button>
+    <button type="button" class="btn btn-sm" id="tree-names" aria-pressed="false">{{ _("Full names") }}</button>
     <span class="hint">{{ _("Click a card to unfold · drag to pan · wheel to zoom · click a name to open") }}</span>
   </div>
   <svg id="tree-svg" role="img" aria-label="{{ _('Family tree diagram') }}" tabindex="0"></svg>

@@ -167,6 +167,7 @@ def test_tree_layout_switch_is_rendered_and_assets_are_versioned(app, client):
     tree, gp, p, c = seeded(app)
     html = client.get(f"/tree?focus={p['id']}").get_data(as_text=True)
     assert 'id="tree-orient">⇅ Vertical layout</button>' in html
+    assert 'id="tree-names" aria-pressed="false">Full names</button>' in html
     assert "/static/tree.js?v=" in html and "/static/app.css?v=" in html
     data = client.get(f"/api/tree.json?focus={p['id']}&mode=both").get_json()
     assert [x["id"] for x in data["parents"]] == [gp["id"]]
