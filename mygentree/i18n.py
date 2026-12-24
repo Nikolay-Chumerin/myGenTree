@@ -5,7 +5,9 @@ survive logout and need no server-side state.
 """
 from __future__ import annotations
 
-from flask import g, request
+from flask import current_app, g, request
+
+from .dates import FORMAT_KEY
 
 LANGUAGES = {"ru": "Русский", "en": "English"}
 DEFAULT_LANG = "ru"
@@ -25,9 +27,19 @@ def prefer_native() -> bool:
     return current_lang() == "ru"
 
 
+def display_settings() -> dict:
+    """The tree's display settings (settings.json), read once per request."""
+    if "settings" not in g:
+        g.settings = current_app.extensions["storage"].load_settings()
+    return g.settings
+
+
 def date_words() -> dict | None:
-    """Month/qualifier words for dates.display() in the current language (None = English)."""
-    return DATE_WORDS.get(current_lang())
+    """Month/qualifier words and the date format for dates.display() (None = English words, text format)."""
+    words = DATE_WORDS.get(current_lang())
+    if display_settings()["date_format"] == "iso":
+        words = {**(words or {}), FORMAT_KEY: "iso"}
+    return words
 
 
 def current_theme() -> str:
@@ -173,7 +185,7 @@ TRANSLATIONS: dict[str, dict[str, str]] = {"ru": {
     "Cancel": "Отмена",
     # event editor
     "Type": "Тип", "Date": "Дата", "Place": "Место", "Description": "Описание", "Source": "Источник",
-    "Page": "Страница", "Page / detail": "Страница / деталь", "Event type": "Тип события", "e.g. ABT 1850": "напр. ABT 1850",
+    "Page": "Страница", "Page / detail": "Страница / деталь", "Event type": "Тип события", "e.g. 1850-03-12 or ABT 1850": "напр. 1850-03-12 или ABT 1850",
     "Dates use GEDCOM notation and are stored exactly as typed:": "Даты записываются в нотации GEDCOM и хранятся как введены:",
     "or": "или", "or a free phrase in parentheses.": "или произвольная фраза в скобках.",
     # family edit
@@ -335,6 +347,8 @@ TRANSLATIONS: dict[str, dict[str, str]] = {"ru": {
     "Show “living” or “deceased”": "Показывать «жив(а)» или «умер(ла)»",
     "Life status on profiles, lists and tree cards": "Статус жизни в профилях, списках и карточках дерева",
     "Settings saved.": "Настройки сохранены.",
+    "Date format": "Формат дат", "2024-03-12 (YYYY-MM-DD)": "2024-03-12 (ГГГГ-ММ-ДД)", "12 March 2024": "12 марта 2024",
+    "Only changes how dates are shown; they are stored as entered.": "Меняет только отображение дат; хранятся они в том виде, как введены.",
     # desktop app data folder
     "Data folder": "Папка данных", "Folder of the tree (full path)": "Папка дерева (полный путь)",
     "The tree in this folder opens now and at every later start. A folder without tree.json starts an empty tree; nothing is copied or moved.":

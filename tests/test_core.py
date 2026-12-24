@@ -546,11 +546,22 @@ def test_report_kinship_field_is_optional():
 
 
 def test_settings_file_defaults_and_validation(storage):
-    assert storage.load_settings() == {"life_status": "deceased"}
-    storage.settings_path.write_text('{"life_status": "sometimes", "other": 1}')
-    assert storage.load_settings() == {"life_status": "deceased"}
-    storage.save_settings({"life_status": "both"})
-    assert storage.load_settings() == {"life_status": "both"}
+    assert storage.load_settings() == {"life_status": "deceased", "date_format": "iso"}
+    storage.settings_path.write_text('{"life_status": "sometimes", "date_format": "roman", "other": 1}')
+    assert storage.load_settings() == {"life_status": "deceased", "date_format": "iso"}
+    storage.save_settings({"life_status": "both", "date_format": "text"})
+    assert storage.load_settings() == {"life_status": "both", "date_format": "text"}
+
+
+@pytest.mark.parametrize("value,text,iso", [
+    ("12 MAR 1980", "12 March 1980", "1980-03-12"), ("MAR 1980", "March 1980", "1980-03"),
+    ("1980-3-5", "5 March 1980", "1980-03-05"), ("ABT 950", "about 950", "about 0950"),
+    ("BET 1850 AND 1855", "between 1850 and 1855", "between 1850 and 1855"),
+    ("44 B.C.", "44 BC", "0044 BC"), ("(about Easter)", "(about Easter)", "(about Easter)")])
+def test_display_date_formats(value, text, iso):
+    from mygentree.dates import FORMAT_KEY, display_date
+    assert display_date(value) == text
+    assert display_date(value, {FORMAT_KEY: "iso"}) == iso
 
 
 def test_dangling_start_person_is_dropped_on_load(storage):

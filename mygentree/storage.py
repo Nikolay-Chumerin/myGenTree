@@ -16,6 +16,8 @@ _write_lock = threading.Lock()
 SETTINGS = {
     # which life status to show on profiles, lists and tree cards
     "life_status": (("none", "deceased", "both"), "deceased"),
+    # how dates are shown: "iso" = 1980-03-12, "text" = 12 March 1980 (stored values are never changed)
+    "date_format": (("iso", "text"), "iso"),
 }
 
 

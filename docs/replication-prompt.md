@@ -85,7 +85,8 @@ load if dangling and cleared when that person is deleted).
   - `[[day] MON] year`, ISO `YYYY-MM[-DD]`, `ABT/CAL/EST`, `BEF/AFT`, `BET x AND y`, `FROM x TO y`,
     `B.C.`, dual years `1700/01`, `(free text)`.
   - Unparseable values are kept and reported as warnings.
-  - Display uses localized month and qualifier words.
+  - Display follows the date-format setting: `iso` (default) shows `1980-03-12`, `1980-03`, `1980`;
+    `text` shows `12 March 1980` with localized month words. Qualifiers are localized words in both.
 - **Patronymic**:
   - Migrate on load: a last given name with a patronymic suffix (-вич, -вна, -ична, -ич, -ovich,
     -evna…) moves to `patronymic`.
@@ -219,6 +220,8 @@ load if dangling and cleared when that person is deleted).
   - The life status controls the "living"/"deceased" pill (sex-agreed: жив/жива, умер/умерла) on
     profiles and the People list, the "– living" lifespan text, and on tree cards the "living"
     text and the mourning ribbon. Deceased means there is a death event.
+  - Date format: `iso` (YYYY-MM-DD, default) | `text`, also in `settings.json`; applies to every
+    displayed date (pages, tree, reports, important-dates export), never to stored values or GEDCOM.
 
 ## UI, i18n, theme
 

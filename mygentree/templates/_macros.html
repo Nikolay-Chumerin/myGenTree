@@ -41,7 +41,7 @@
           <option value="">—</option>
           {% for code, label in types.items() %}<option value="{{ code }}" {% if ev and ev.type == code %}selected{% endif %}>{{ _(label) }}</option>{% endfor %}
         </select></td>
-        <td><input name="ev-{{ i }}-date" value="{{ ev.date if ev else '' }}" placeholder="{{ _('e.g. ABT 1850') }}" aria-label="{{ _('Date') }}" class="mono"></td>
+        <td><input name="ev-{{ i }}-date" value="{{ ev.date if ev else '' }}" placeholder="{{ _('e.g. 1850-03-12 or ABT 1850') }}" aria-label="{{ _('Date') }}" class="mono"></td>
         <td><input name="ev-{{ i }}-place" value="{{ ev.place if ev else '' }}" aria-label="{{ _('Place') }}"></td>
         <td><input name="ev-{{ i }}-description" value="{{ ev.description if ev else '' }}" aria-label="{{ _('Description') }}"></td>
         <td><input name="ev-{{ i }}-notes" value="{{ ev.notes if ev else '' }}" aria-label="{{ _('Notes') }}"></td>

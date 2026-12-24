@@ -855,7 +855,7 @@ def test_start_person_sets_home_tree_and_is_cleared_on_delete(app, client):
     tree, gp, p, c = seeded(app)
     assert 'id="tree-stage"' in client.get("/").get_data(as_text=True)
     assert f'<option value="{gp["id"]}" selected' in client.get("/tree").get_data(as_text=True)  # root ancestor
-    assert post(client, "/settings", start_person=c["id"], life_status="deceased").status_code == 302
+    assert post(client, "/settings", start_person=c["id"], life_status="deceased", date_format="iso").status_code == 302
     assert storage_of(app).load()["start_person"] == c["id"]
     assert f'<option value="{c["id"]}" selected' in client.get("/").get_data(as_text=True)
     post(client, f"/people/{c['id']}/delete")
@@ -863,8 +863,9 @@ def test_start_person_sets_home_tree_and_is_cleared_on_delete(app, client):
     assert f'<option value="{gp["id"]}" selected' in client.get("/tree").get_data(as_text=True)
 
 
-@pytest.mark.parametrize("data,status", [({"start_person": "nope", "life_status": "both"}, 404),
-                                         ({"start_person": "", "life_status": "sometimes"}, 400)])
+@pytest.mark.parametrize("data,status", [({"start_person": "nope", "life_status": "both", "date_format": "iso"}, 404),
+                                         ({"start_person": "", "life_status": "sometimes", "date_format": "iso"}, 400),
+                                         ({"start_person": "", "life_status": "both", "date_format": "roman"}, 400)])
 def test_settings_reject_bad_values(app, client, data, status):
     seeded(app)
     assert post(client, "/settings", **data).status_code == status
@@ -878,7 +879,7 @@ def test_life_status_setting(app, client, mode, living_shown, deceased_shown, ri
     c["living"] = True
     storage_of(app).save(tree)
     if mode:
-        post(client, "/settings", start_person="", life_status=mode)
+        post(client, "/settings", start_person="", life_status=mode, date_format="iso")
     assert ('<span class="pill">deceased</span>' in client.get(f"/people/{gp['id']}").get_data(as_text=True)) == deceased_shown
     child = client.get(f"/people/{c['id']}").get_data(as_text=True)
     assert ('<span class="pill">living</span>' in child) == living_shown
@@ -910,7 +911,17 @@ def test_dates_export_download(app, client, fmt, mime):
     assert r.status_code == 200 and mime in r.mimetype
     assert "mygentree-dates-descendants-" in r.headers["Content-Disposition"]
     body = r.get_data(as_text=True)
-    assert "12 March 1980" in body and "Chi Ld" in body and "Grand Parent" not in body
+    assert "1980-03-12" in body and "Chi Ld" in body and "Grand Parent" not in body
+
+
+def test_date_format_setting(app, client):
+    tree, gp, p, c = seeded(app)
+    page = client.get(f"/people/{c['id']}").get_data(as_text=True)
+    assert "1980-03-12" in page and "12 March 1980" not in page  # default
+    assert post(client, "/settings", start_person="", life_status="deceased", date_format="text").status_code == 302
+    page = client.get(f"/people/{c['id']}").get_data(as_text=True)
+    assert "12 March 1980" in page and "1980-03-12" not in page
+    assert storage_of(app).load()["people"][c["id"]]["events"][0]["date"] == "12 MAR 1980"  # stored value untouched
 
 
 @pytest.mark.parametrize("change", [{"scope": "cousins"}, {"format": "pdf"}, {"order": "random"}, {"types": "OCCU"},

@@ -16,6 +16,13 @@
         <label class="check"><input type="radio" name="life_status" value="{{ m }}" {% if m == settings().life_status %}checked{% endif %}> {{ life_labels[m] }}</label>
         {% endfor %}
       </fieldset>
+      {% set format_labels = {"iso": _("2024-03-12 (YYYY-MM-DD)"), "text": _("12 March 2024")} %}
+      <fieldset class="choice"><legend>{{ _("Date format") }}</legend>
+        {% for f in date_formats %}
+        <label class="check"><input type="radio" name="date_format" value="{{ f }}" {% if f == settings().date_format %}checked{% endif %}> {{ format_labels[f] }}</label>
+        {% endfor %}
+      </fieldset>
+      <p class="hint">{{ _("Only changes how dates are shown; they are stored as entered.") }}</p>
       <button class="btn btn-primary" type="submit">{{ _("Save") }}</button>
     </form>
   </section>

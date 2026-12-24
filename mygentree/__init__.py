@@ -4,7 +4,7 @@ import logging
 import os
 import secrets
 
-from flask import Flask, g, jsonify, render_template, request, session
+from flask import Flask, jsonify, render_template, request, session
 from werkzeug.security import generate_password_hash
 
 from . import i18n, model
@@ -126,11 +126,7 @@ def create_app(config=None):
         words = [w for w in display_name(person).replace("(", "").split() if w[:1].isalpha()]
         return "".join(w[0].upper() for w in words[:2]) or "·"
 
-    def settings():
-        """Display settings, read once per request."""
-        if "settings" not in g:
-            g.settings = app.extensions["storage"].load_settings()
-        return g.settings
+    settings = i18n.display_settings
 
     def life_label(living, deceased, sex):
         """'living' / 'deceased' (sex-agreed) as allowed by the life_status setting, else ''."""

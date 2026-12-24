@@ -421,23 +421,27 @@ def settings():
     return render_template("settings.html", tree=tree, issues=issues, sample_available=SAMPLE_PATH.exists(),
                            data_dir=str(storage().data_dir), config=current_app.config,
                            data_dir_env=bool(os.environ.get("DATA_DIR")),
-                           people=tree_ops.search_people(tree, ""), life_status_modes=SETTINGS["life_status"][0])
+                           people=tree_ops.search_people(tree, ""), life_status_modes=SETTINGS["life_status"][0],
+                           date_formats=SETTINGS["date_format"][0])
 
 
 @bp.post("/settings")
 def save_settings():
     """Tree-wide options: the start person (stored in the tree) and display settings (settings.json)."""
     life_status = request.form.get("life_status", "")
+    date_format = request.form.get("date_format", "")
     start = request.form.get("start_person", "")
     if life_status not in SETTINGS["life_status"][0]:
         abort(400, "bad life_status")
+    if date_format not in SETTINGS["date_format"][0]:
+        abort(400, "bad date_format")
     tree = load()
     if start:
         get_or_404(tree, "people", start)
     if tree["start_person"] != start:
         tree["start_person"] = start
         save(tree)
-    storage().save_settings({**storage().load_settings(), "life_status": life_status})
+    storage().save_settings({**storage().load_settings(), "life_status": life_status, "date_format": date_format})
     flash(_("Settings saved."))
     return redirect(url_for("data.settings"))
 

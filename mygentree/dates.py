@@ -21,6 +21,9 @@ MONTH_NAMES = [
     "July", "August", "September", "October", "November", "December",
 ]
 
+# key in the ``words`` table selecting the numeric YYYY-MM-DD form instead of "12 March 1980"
+FORMAT_KEY = "date_format"
+
 QUALIFIERS = {"ABT": "about", "CAL": "calculated", "EST": "estimated", "BEF": "before", "AFT": "after"}
 
 _DATE_RE = re.compile(
@@ -44,6 +47,9 @@ class SimpleDate:
     def display(self, words=None):
         """Human-readable form; ``words`` optionally maps English month/qualifier words to another language."""
         w = words or {}
+        if w.get(FORMAT_KEY) == "iso":
+            text = f"{self.year:04d}" + (f"-{self.month:02d}" if self.month else "") + (f"-{self.day:02d}" if self.day else "")
+            return f"{text} {w.get('BC', 'BC')}" if self.bc else text
         parts = []
         if self.day:
             parts.append(str(self.day))
