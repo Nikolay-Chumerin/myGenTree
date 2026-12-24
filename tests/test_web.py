@@ -647,3 +647,17 @@ def test_patronymic_suggested_from_father(app, client):
     page = client.get(f"/people/{anna['id']}/edit").get_data(as_text=True)
     assert 'id="patronymic-hint" data-m="Юрьевич" data-f="Юрьевна"' in page
     assert "From father’s name: Юрьевна" in page
+
+
+def test_files_are_served_with_a_relative_data_dir(tmp_path, monkeypatch):
+    monkeypatch.chdir(tmp_path)  # the default DATA_DIR is "data", relative to the working directory
+    app = create_app({"DATA_DIR": "data", "SECRET_KEY": "test", "TESTING": True,
+                      "ADMIN_USERNAME": "admin", "ADMIN_PASSWORD_HASH": generate_password_hash("pw")})
+    st = storage_of(app)
+    person = model.new_person(given_names="Ann", portrait="ann.png")
+    st.save({"schema_version": 1, "people": {person["id"]: person}})
+    (tmp_path / "data" / "portraits" / "ann.png").write_bytes(b"\x89PNG")
+    c = app.test_client()
+    c.post("/login", data={"username": "admin", "password": "pw", "csrf_token": csrf_of(c)})
+    r = c.get(f"/people/{person['id']}/portrait")
+    assert r.status_code == 200 and r.data == b"\x89PNG"

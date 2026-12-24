@@ -15,7 +15,8 @@ _write_lock = threading.Lock()
 
 class Storage:
     def __init__(self, data_dir):
-        self.data_dir = Path(data_dir)
+        # absolute: Flask's send_from_directory resolves relative paths against the package, not the cwd
+        self.data_dir = Path(data_dir).resolve()
         self.tree_path = self.data_dir / "tree.json"
         self.media_dir = self.data_dir / "media"
         self.portrait_dir = self.data_dir / "portraits"
