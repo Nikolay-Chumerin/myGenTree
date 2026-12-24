@@ -14,11 +14,12 @@ from flask import (Blueprint, Response, abort, current_app, flash, redirect, ren
                    send_file, send_from_directory, url_for)
 
 from . import __version__, gedcom, merge, model, tree_ops
+from .auth import local_url
 from .forms import clean
 from .i18n import _
 from .storage import dumps, normalize_tree
 from .validation import errors, validate_tree
-from .views_people import get_or_404, load, save, storage
+from .views_people import get_or_404, load, remove_media_file, save, storage
 
 bp = Blueprint("data", __name__)
 log = logging.getLogger("mygentree.data")
@@ -62,7 +63,7 @@ def media_upload():
     owner["media"].append(media["id"])
     save(tree)
     flash(_("File attached."))
-    return redirect(request.form.get("back") if (request.form.get("back") or "").startswith("/") else url_for("people.dashboard"))
+    return redirect(local_url(request.form.get("back"), url_for("people.dashboard")))
 
 
 @bp.get("/media/<mid>/file")
@@ -82,13 +83,9 @@ def media_delete(mid):
     media = get_or_404(tree, "media", mid)
     tree_ops.delete_media(tree, mid)
     save(tree)
-    try:
-        storage().media_path(media["path"]).unlink(missing_ok=True)
-    except ValueError:
-        pass
+    remove_media_file(media)
     flash(_("File removed."))
-    back = request.form.get("back", "")
-    return redirect(back if back.startswith("/") and not back.startswith("//") else url_for("people.dashboard"))
+    return redirect(local_url(request.form.get("back"), url_for("people.dashboard")))
 
 
 # ---------- GEDCOM ----------
@@ -343,7 +340,10 @@ def restore_zip():
             abort(400, _("Unsafe or unexpected entry in archive: {name}", name=repr(name)))
     if tree_member is None:
         abort(400, _("Archive does not contain tree.json."))
-    tree = _validated_tree(zf.read(tree_member).decode("utf-8"))
+    try:
+        tree = _validated_tree(zf.read(tree_member).decode("utf-8"))
+    except UnicodeDecodeError:
+        abort(400, _("The file is not UTF-8 encoded."))
     st.backup("pre-restore")
     for info in media_members:
         folder, member = info.filename.split("/", 1)

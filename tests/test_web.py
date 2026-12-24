@@ -110,6 +110,18 @@ def test_login_next_redirect_must_be_local(anon):
     assert r.headers["Location"] in ("/", "http://localhost/")
 
 
+@pytest.mark.parametrize("back", ["//evil.example", "/\\evil.example", "/\t/evil.example", "https://evil.example", "x"])
+def test_form_back_redirects_stay_local(app, client, back):
+    tree, gp, p, c = seeded(app)
+    fid = next(iter(tree["families"]))
+    r = client.post("/media/upload", data={"csrf_token": client.tok, "owner_type": "person", "owner_id": p["id"], "back": back,
+                                           "file": (io.BytesIO(b"x"), "a.png", "image/png")}, content_type="multipart/form-data")
+    assert "evil" not in r.headers["Location"]
+    for url in ("/prefs", f"/families/{fid}/edit"):
+        assert "evil" not in post(client, url, back=back).headers["Location"]
+    assert post(client, f"/families/{fid}/edit", back="/people").headers["Location"].endswith("/people")
+
+
 def test_csrf_required_on_state_changes(client):
     r = client.post("/people/new", data={"given_names": "X"})
     assert r.status_code == 400
@@ -269,6 +281,14 @@ def test_person_and_family_lifecycle(app, client):
     assert fam["id"] not in st.load()["families"]
 
 
+def test_source_url_is_linked_only_when_http(client):
+    post(client, "/sources", title="Evil", url="javascript:alert(1)")
+    post(client, "/sources", title="Good", url="https://example.invalid/reg")
+    html = client.get("/sources").get_data(as_text=True)
+    assert 'href="javascript' not in html and "javascript:alert(1)" in html
+    assert 'href="https://example.invalid/reg"' in html
+
+
 def test_sources_crud(app, client):
     st = storage_of(app)
     assert post(client, "/sources", title="").status_code == 400
@@ -312,6 +332,22 @@ def test_media_upload_rules(app, client):
     assert client.get(f"/people/{p['id']}").status_code == 200
     assert post(client, f"/media/{mid}/delete").status_code == 302
     assert not (st.media_dir / media["path"]).exists() and st.load()["people"][p["id"]]["media"] == []
+
+
+def test_deleting_a_person_removes_their_own_media(app, client):
+    tree, gp, p, c = seeded(app)
+    st = storage_of(app)
+    for owner in (p, p, gp):
+        client.post("/media/upload", data={"csrf_token": client.tok, "owner_type": "person", "owner_id": owner["id"],
+                                           "file": (io.BytesIO(b"x"), "a.png", "image/png")}, content_type="multipart/form-data")
+    tree = st.load()
+    own, shared = tree["people"][p["id"]]["media"]
+    tree["people"][gp["id"]]["media"].append(shared)
+    st.save(tree)
+    assert post(client, f"/people/{p['id']}/delete").status_code == 302
+    tree = st.load()
+    assert own not in tree["media"] and shared in tree["media"] and len(tree["media"]) == 2
+    assert sorted(f.name for f in st.media_dir.iterdir()) == sorted(m["path"] for m in tree["media"].values())
 
 
 def test_portrait_lifecycle(app, client):
@@ -539,6 +575,7 @@ def test_zip_restore_rejects_unsafe_and_oversized(app, client):
         {"tree.json": good_tree, "/etc/passwd": b"x"},
         {"tree.json": good_tree, "media/sub/x.png": b"x"},
         {"media/x.png": b"x"},  # no tree.json
+        {"tree.json": "й".encode("cp1251")},  # not UTF-8
         {"tree.json": good_tree, "media/big.png": b"0" * (350 * 1024)},  # uncompressed limit (compresses small)
     ]
     for entries in cases:

@@ -10,7 +10,7 @@
     <thead><tr><th>{{ _("Title") }}</th><th>{{ _("Repository") }}</th><th>{{ _("Cited") }}</th><th></th></tr></thead>
     <tbody>{% for s in sources %}
       <tr><td><strong>{{ s.title }}</strong>{% if s.citation %}<br><small class="muted">{{ s.citation }}</small>{% endif %}</td>
-        <td>{{ s.repository }}{% if s.url %}<br><a href="{{ s.url }}" rel="noopener noreferrer" target="_blank">{{ s.url }}</a>{% endif %}</td>
+        <td>{{ s.repository }}{% if web_url(s.url) %}<br><a href="{{ s.url }}" rel="noopener noreferrer" target="_blank">{{ s.url }}</a>{% elif s.url %}<br>{{ s.url }}{% endif %}</td>
         <td>{{ refs[s.id] }}×</td>
         <td class="row-actions"><a href="{{ url_for('people.source_edit', sid=s.id) }}">{{ _("edit") }}</a>
           <form method="post" action="{{ url_for('people.source_delete', sid=s.id) }}" class="inline" onsubmit="return confirm({{ _('Delete this source and remove {n} citation(s)?', n=refs[s.id])|tojson|forceescape }})">{{ csrf() }}<button class="linklike" type="submit">{{ _("delete") }}</button></form></td></tr>

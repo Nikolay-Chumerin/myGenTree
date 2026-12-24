@@ -264,13 +264,19 @@ def remove_partner(tree, family_id, person_id):
 
 
 def delete_person(tree, person_id):
-    """Remove a person and every reference to them; drop families left empty."""
-    tree["people"].pop(person_id)
+    """Remove a person and every reference to them; drop families left empty and media nobody else uses.
+
+    Returns the removed media records; deleting their files is up to the caller."""
+    person = tree["people"].pop(person_id)
     for fam in list(tree["families"].values()):
         remove_partner(tree, fam["id"], person_id)
         remove_child(tree, fam["id"], person_id)
         if not fam["partners"] and not fam["children"]:
             del tree["families"][fam["id"]]
+    orphaned = [tree["media"][m] for m in person["media"] if m in tree["media"] and not media_references(tree, m)]
+    for media in orphaned:
+        delete_media(tree, media["id"])
+    return orphaned
 
 
 def delete_family(tree, family_id):

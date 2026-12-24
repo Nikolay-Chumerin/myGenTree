@@ -2,6 +2,7 @@
 
 import logging
 import secrets
+from urllib.parse import urlsplit
 
 from flask import Blueprint, abort, current_app, flash, redirect, render_template, request, session, url_for
 from werkzeug.security import check_password_hash
@@ -12,6 +13,20 @@ bp = Blueprint("auth", __name__)
 log = logging.getLogger("mygentree.auth")
 
 PUBLIC_ENDPOINTS = {"auth.login", "auth.prefs", "healthz", "static"}
+
+
+def local_url(target, default):
+    """``target`` if it is a path on this site, else ``default`` — guards every redirect taken from a form."""
+    # browsers treat "\" like "/" and drop tabs/newlines, so "/\evil.com" or "/\t/evil.com" leave the site
+    parts = urlsplit((target or "").replace("\\", "/"))
+    if parts.scheme or parts.netloc or not parts.path.startswith("/"):
+        return default
+    return target
+
+
+def web_url(url):
+    """``url`` if it is an http(s) link that is safe to render as ``href``, else ''."""
+    return url if urlsplit((url or "").strip()).scheme.lower() in ("http", "https") else ""
 
 
 def csrf_token():
@@ -49,10 +64,7 @@ def login():
             session["user"] = username
             csrf_token()
             log.info("login succeeded from %s", request.remote_addr)
-            target = request.form.get("next") or ""
-            if not target.startswith("/") or target.startswith("//"):
-                target = url_for("people.home")
-            return redirect(target)
+            return redirect(local_url(request.form.get("next"), url_for("people.home")))
         log.warning("login failed from %s", request.remote_addr)
         error = i18n._("Invalid username or password.")
     return render_template("login.html", error=error, next=request.args.get("next", "")), (401 if error else 200)
@@ -68,10 +80,7 @@ def logout():
 @bp.post("/prefs")
 def prefs():
     """Store UI language / theme in long-lived cookies and return to the previous page."""
-    back = request.form.get("back") or url_for("people.home")
-    if not back.startswith("/") or back.startswith("//"):
-        back = url_for("people.home")
-    resp = redirect(back)
+    resp = redirect(local_url(request.form.get("back"), url_for("people.home")))
     year = 365 * 24 * 3600
     lang = request.form.get("lang")
     if lang in i18n.LANGUAGES:

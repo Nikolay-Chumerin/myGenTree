@@ -7,6 +7,7 @@ from flask import (Blueprint, abort, current_app, flash, jsonify, redirect, rend
                    send_from_directory, url_for)
 
 from . import forms, i18n, model, tree_ops
+from .auth import local_url
 from .i18n import _
 from .dates import parse_date
 from .validation import errors, validate_tree
@@ -48,6 +49,13 @@ def remove_portrait_file(person):
             pass
     person["portrait"] = ""
     person["portrait_crop"] = {}
+
+
+def remove_media_file(media):
+    try:
+        storage().media_path(media["path"]).unlink(missing_ok=True)
+    except ValueError:
+        pass
 
 
 def sync_portrait_name(person):
@@ -221,9 +229,11 @@ def person_delete(pid):
     tree = load()
     person = get_or_404(tree, "people", pid)
     if request.method == "POST":
-        tree_ops.delete_person(tree, pid)
+        orphaned_media = tree_ops.delete_person(tree, pid)
         save(tree)
         remove_portrait_file(person)
+        for media in orphaned_media:
+            remove_media_file(media)
         flash(_("Deleted {name}.", name=name(person)))
         return redirect(url_for("people.people_list"))
     affected = len(tree_ops.families_as_partner(tree, pid)) + len(tree_ops.families_as_child(tree, pid))
@@ -411,8 +421,7 @@ def family_edit(fid):
         forms.apply_family_form(family, request.form, tree)
         save(tree)
         flash(_("Family saved."))
-        back = request.form.get("back") or url_for("people.family_edit", fid=fid)
-        return redirect(back if back.startswith("/") and not back.startswith("//") else url_for("people.family_edit", fid=fid))
+        return redirect(local_url(request.form.get("back"), url_for("people.family_edit", fid=fid)))
     partners = [tree["people"][p] for p in family["partners"] if p in tree["people"]]
     children = [(tree["people"][c["person_id"]], c["relation"]) for c in family["children"] if c["person_id"] in tree["people"]]
     media = [tree["media"][m] for m in family["media"] if m in tree["media"]]
@@ -436,8 +445,7 @@ def family_unlink(fid):
         tree_ops.delete_family(tree, fid)
     save(tree)
     flash(_("Relationship removed."))
-    back = request.form.get("back", "")
-    return redirect(back if back.startswith("/") and not back.startswith("//") else url_for("people.person_view", pid=person_id))
+    return redirect(local_url(request.form.get("back"), url_for("people.person_view", pid=person_id)))
 
 
 @bp.post("/families/<fid>/merge")
