@@ -31,7 +31,8 @@ application for one household, in this repository. Deliver a working, tested pro
 ```
 mygentree/
   __init__.py      create_app(), config_from_env(), Jinja globals, /healthz, __version__
-  __main__.py      CLI: serve | init [--force] | hash-password; .env discovery
+  __main__.py      CLI: serve | init [--force] | hash-password | desktop; .env discovery
+  desktop.py       desktop launcher: 127.0.0.1, free port, per-run sign-in token, opens the browser
   model.py         plain-dict entities, constructors, name/patronymic/portrait-name helpers
   dates.py         GEDCOM date parser → ParsedDate(sort_key, display(words), year…)
   storage.py       Storage(data_dir): load/save (atomic, locked), backups, path helpers
@@ -48,6 +49,7 @@ mygentree/
   templates/  static/ (app.css, tree.js, favicon.svg)  sample_tree.json (fictional)
 tests/ (test_core.py, test_gedcom.py, test_web.py, conftest.py, fixtures/*.ged)
 docs/ (schema, gedcom, backup-restore, synology, limitations)  Dockerfile compose.yaml .env.example
+packaging/ (mygentree.spec for PyInstaller, desktop_main.py, smoke_test.py)  .github/workflows/desktop.yml
 ```
 
 The modules model, dates, storage, tree_ops, validation, gedcom, merge, kinship, report, report_formats and family_dates
@@ -260,9 +262,20 @@ load if dangling and cleared when that person is deleted).
   password hash, `DATA_DIR=~/.local/share/mygentree`, `HOST=127.0.0.1`.
 - `mygentree hash-password` prints a single-quoted line for `.env`.
 - Unknown arguments print the usage text.
+- `mygentree desktop` (and the PyInstaller executable) needs no `.env`: data in `%APPDATA%\myGenTree`
+  or `~/.local/share/mygentree` unless DATA_DIR is set; waitress on 127.0.0.1 with a free port (or PORT);
+  a random SECRET_KEY and DESKTOP_TOKEN per run; `GET /desktop-login?token=…` signs the browser in
+  (404 on a wrong token or outside desktop mode) and "Sign out" is hidden. The login URL is written
+  to `desktop-instance.json` (mode 600) in the data dir; a second start that finds it answering
+  `/healthz` only reopens the browser. `MYGENTREE_NO_BROWSER` suppresses opening the browser.
 
 ## Deployment
 
+- Desktop executables: `.github/workflows/desktop.yml` runs on `v*` tags and manually; a matrix of
+  `windows-latest` and `ubuntu-22.04` installs requirements plus pinned PyInstaller, runs pytest, builds
+  `packaging/mygentree.spec` (one file, console, bundling templates, static and the sample), runs
+  `packaging/smoke_test.py` (start, `/healthz`, desktop login) and uploads the artifact; on a tag a
+  release job attaches `myGenTree-windows-x64.exe` and `myGenTree-linux-x64` with `gh release create`.
 - Dockerfile:
   - non-root uid 10001, `DATA_DIR=/app/data`, `VOLUME /app/data`, `EXPOSE 8080`;
   - HEALTHCHECK on `/healthz` using Python urllib;

@@ -420,6 +420,16 @@ def test_env_file_lookup_and_relative_data_dir(tmp_path, monkeypatch):
     assert cli.configure() == Path(".env") and os.environ["DATA_DIR"] == str(work / "tree-data")
 
 
+def test_desktop_running_instance_ignores_stale_or_bad_file(tmp_path):
+    from mygentree import desktop
+    path = tmp_path / desktop.INSTANCE_FILE
+    assert desktop.running_instance(path) is None  # missing
+    path.write_text("not json")
+    assert desktop.running_instance(path) is None
+    path.write_text(json.dumps({"url": "http://127.0.0.1:9/desktop-login?token=t"}))  # nothing listens on port 9
+    assert desktop.running_instance(path) is None
+
+
 def test_report_includes_partners_of_ancestors_and_descendants():
     tree, gp, p, c = make_tree()
     wife = model.new_person(given_names="Wi", surname="Fe")

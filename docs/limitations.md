@@ -17,5 +17,8 @@
 - **Search** is substring matching on names; no fuzzy/soundex search.
 - **Translation** covers the interface; GEDCOM import warnings and validation messages stay in English.
 - **No HTTPS in the container.** Terminate TLS at the Synology reverse proxy.
+- **Desktop app.** The executables are unsigned (SmartScreen warns on first start), open in the system
+  browser rather than their own window, don't update themselves, and are built for x64 only (Linux needs
+  glibc 2.35+). Two app instances on one data folder (desktop plus server) are not locked against each other.
 - **No automated backup rotation**; `data/backups/` grows until pruned.
 - Readable report labels follow the current UI language; living people are not filtered out, so check a report before sharing it.

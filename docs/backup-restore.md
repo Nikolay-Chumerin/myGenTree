@@ -2,12 +2,14 @@
 
 ## What to back up
 
-Everything is in the data directory (`./data` locally, `/app/data` in the container):
+Everything is in the data directory (`./data` locally, `/app/data` in the container,
+`%APPDATA%\myGenTree` or `~/.local/share/mygentree` for the desktop app):
 
 - `tree.json` — the whole tree
 - `media/` — uploaded files
 - `portraits/` — person portraits
 - `backups/` — automatic safety copies (JSON only)
+- `desktop-instance.json` — only while the desktop app runs; holds its sign-in link, don't share or commit it
 
 Copying that directory (e.g. with Synology Hyper Backup or a nightly `rsync`) is a complete backup.
 
@@ -19,7 +21,7 @@ repository, nested inside the checkout:
 ```bash
 cd data
 git init -b main
-printf 'tmp/\nbackups/\n' > .gitignore    # git history replaces the JSON safety copies
+printf 'tmp/\nbackups/\ndesktop-instance.json\n' > .gitignore    # git history replaces the JSON safety copies
 git add -A && git commit -m "Initial snapshot"
 git remote add origin git@github.com:<you>/<tree-data-repo>.git   # create it as PRIVATE first
 git push -u origin main

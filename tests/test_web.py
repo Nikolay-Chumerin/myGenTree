@@ -135,6 +135,17 @@ def test_logout(client):
     assert client.get("/").status_code == 302
 
 
+def test_desktop_login_token(app, anon):
+    assert anon.get("/desktop-login?token=x").status_code == 404  # not a desktop instance
+    app.config["DESKTOP_TOKEN"] = "secret-token"
+    assert anon.get("/desktop-login?token=wrong").status_code == 404
+    assert anon.get("/desktop-login").status_code == 404
+    r = anon.get("/desktop-login?token=secret-token")
+    assert r.status_code == 302 and r.headers["Location"].endswith("/")
+    page = anon.get("/").get_data(as_text=True)
+    assert "csrf_token" in page and "Sign out" not in page
+
+
 def test_session_cookie_flags(app, anon):
     r = anon.get("/login")
     cookie = r.headers.get("Set-Cookie", "")

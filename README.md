@@ -52,6 +52,29 @@ at an existing `data/` folder). Settings are taken from `$ENV_FILE`, else `./.en
 `~/.config/mygentree/.env`; a relative `DATA_DIR` is relative to that file. To pick up new code after
 `git pull`, run `pipx install --force ~/git/myGenTree` (or install once with `pipx install -e` to track the checkout).
 
+## Desktop app (Windows, Linux)
+
+A single executable that needs no Python, no `.env` and no password: it runs the app on `127.0.0.1`
+(a free port, or `PORT`), opens it in the default browser and signs that browser in with a random
+per-run token. Data lives in `%APPDATA%\myGenTree` (Windows) or `~/.local/share/mygentree` (Linux) unless
+`DATA_DIR` is set; closing the console window stops the app. Starting it again while it runs just
+reopens the browser. From a source install the same launcher is `mygentree desktop`.
+
+Downloads are built by the [Desktop app workflow](.github/workflows/desktop.yml): pushing a tag such as
+`v0.1.0` builds, tests and smoke-tests `myGenTree-windows-x64.exe` and `myGenTree-linux-x64` and attaches
+them to a GitHub Release; *Actions → Desktop app → Run workflow* builds them as artifacts only. Build
+locally (for the current OS) with:
+
+```bash
+pip install -r requirements-dev.txt pyinstaller
+pyinstaller packaging/mygentree.spec              # -> dist/myGenTree[.exe]
+python packaging/smoke_test.py dist/myGenTree     # optional check
+```
+
+The executables are unsigned, so Windows SmartScreen asks for confirmation on first start. PDF export
+uses Arial on Windows; on Linux install DejaVu fonts (or set `PDF_FONT`). The Linux binary needs glibc 2.35+.
+Don't run the desktop app and a server instance on the same data folder at the same time.
+
 ## Quick start (Docker)
 
 ```bash
@@ -81,6 +104,7 @@ All configuration is via environment variables (see `.env.example`):
 | `ENV_FILE` | `./.env`, else `~/.config/mygentree/.env` | Settings file read at startup (real environment variables win). |
 | `LOG_LEVEL` | `INFO` | Python logging level. |
 | `PDF_FONT` | first DejaVu/Liberation/Arial found | Unicode `.ttf` used for PDF reports (a `-Bold` sibling is used for headings if present). The Docker image ships DejaVu. |
+| `MYGENTREE_NO_BROWSER` | – | Desktop app only: don't open the browser (used by the smoke test). |
 
 ## Development
 

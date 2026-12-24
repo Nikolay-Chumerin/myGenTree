@@ -44,10 +44,12 @@
       <input type="hidden" name="lang" value="{{ 'en' if lang == 'ru' else 'ru' }}">
       <button type="submit" class="btn btn-ghost btn-sm mono" title="{{ _('Language') }}" aria-label="{{ _('Language') }}">{{ 'EN' if lang == 'ru' else 'RU' }}</button>
     </form>
+    {% if not config.DESKTOP_TOKEN %}
     <form method="post" action="{{ url_for('auth.logout') }}" class="inline">
       <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
       <button type="submit" class="btn btn-ghost btn-sm">{{ _('Sign out') }}</button>
     </form>
+    {% endif %}
   </div>
 </header>
 {% endif %}

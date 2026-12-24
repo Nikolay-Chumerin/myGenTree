@@ -12,7 +12,7 @@ from . import i18n
 bp = Blueprint("auth", __name__)
 log = logging.getLogger("mygentree.auth")
 
-PUBLIC_ENDPOINTS = {"auth.login", "auth.prefs", "healthz", "static"}
+PUBLIC_ENDPOINTS = {"auth.login", "auth.desktop_login", "auth.prefs", "healthz", "static"}
 
 
 def local_url(target, default):
@@ -68,6 +68,18 @@ def login():
         log.warning("login failed from %s", request.remote_addr)
         error = i18n._("Invalid username or password.")
     return render_template("login.html", error=error, next=request.args.get("next", "")), (401 if error else 200)
+
+
+@bp.get("/desktop-login")
+def desktop_login():
+    """Sign in with the per-run token of the desktop launcher (``desktop.py``)."""
+    token = current_app.config.get("DESKTOP_TOKEN")
+    if not token or not secrets.compare_digest(request.args.get("token", ""), token):
+        abort(404)
+    session.clear()
+    session["user"] = current_app.config["ADMIN_USERNAME"]
+    csrf_token()
+    return redirect(url_for("people.home"))
 
 
 @bp.post("/logout")

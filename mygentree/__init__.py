@@ -54,7 +54,7 @@ def create_app(config=None):
     if not app.config["SECRET_KEY"]:
         app.config["SECRET_KEY"] = secrets.token_hex(32)
         log.warning("SECRET_KEY not set; using a random key, sessions will not survive a restart")
-    if not app.config["ADMIN_PASSWORD_HASH"]:
+    if not app.config["ADMIN_PASSWORD_HASH"] and not app.config.get("DESKTOP_TOKEN"):
         log.error("No ADMIN_PASSWORD_HASH or ADMIN_PASSWORD configured; login is impossible")
 
     app.extensions["storage"] = Storage(app.config["DATA_DIR"])
