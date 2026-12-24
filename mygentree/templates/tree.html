@@ -30,7 +30,7 @@
   <div class="controls">
     <label>{{ _("Focus") }} <select name="focus">{% for p in by_surname(tree.people.values()) %}<option value="{{ p.id }}" {% if p.id == focus.id %}selected{% endif %}>{{ surname_first(p) }}</option>{% endfor %}</select></label>
     <label>{{ _("Generations") }} <input type="number" name="depth" min="0" max="{{ max_depth }}" value="{{ depth }}"></label>
-    <button class="btn" type="submit">{{ _("Redraw") }}</button>
+    <noscript><button class="btn" type="submit">{{ _("Redraw") }}</button></noscript>
   </div>
 </form>
 

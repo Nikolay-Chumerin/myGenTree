@@ -641,4 +641,32 @@
   setCardHeight();
   unfoldRoot();
   update(false);
+
+  // Focus person and generations redraw on their own once a value is actually chosen.
+  (function autoRedraw() {
+    var form = document.getElementById("tree-controls");
+    if (!form) return;
+    var focusSel = form.elements.focus, depth = form.elements.depth;
+    var submitted = false, stepping = false, pending = false, timer = null;
+    var startFocus = focusSel.value, startDepth = depth.value;
+    function go() {
+      clearTimeout(timer);
+      if (submitted || (focusSel.value === startFocus && depth.value === startDepth)) return;
+      if (!depth.checkValidity()) { depth.reportValidity(); return; }
+      submitted = true;
+      form.submit();
+    }
+    // Arrow/letter keys on a closed <select> fire "change" per step: treat those as browsing and
+    // redraw on Enter or when the field is left. A pick from the open list redraws at once.
+    focusSel.addEventListener("keydown", function (e) {
+      if (e.key === "Enter" && pending) { e.preventDefault(); go(); }
+      else if (e.key !== "Enter" && e.key !== "Tab" && e.key !== "Escape") stepping = true;
+    });
+    focusSel.addEventListener("keyup", function () { stepping = false; });
+    focusSel.addEventListener("change", function () { if (stepping) pending = true; else go(); });
+    focusSel.addEventListener("blur", function () { if (pending) go(); });
+    depth.addEventListener("input", function () { clearTimeout(timer); timer = setTimeout(go, 600); });
+    depth.addEventListener("blur", go);
+    form.addEventListener("submit", function (e) { e.preventDefault(); go(); });
+  })();
 })();
