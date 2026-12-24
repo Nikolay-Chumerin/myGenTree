@@ -9,7 +9,7 @@ from dataclasses import dataclass, field
 from . import model, tree_ops
 from .dates import parse_date
 
-SCOPES = ("all", "ancestors", "descendants", "relatives")
+SCOPES = ("all", "ancestors", "descendants", "family", "relatives")
 # optional content per person, in display order; the name is always included
 FIELDS = ("dates", "places", "relatives", "siblings", "events", "names", "notes", "sources")
 DEFAULT_FIELDS = ("dates", "relatives")
@@ -49,19 +49,26 @@ def select_people(tree, scope, focus_id=None, depth=None):
     """{person id: generation relative to the focus} for the scope; generation is None for "all".
 
     Ancestors and descendants come with their partners (at the same generation), so every couple
-    in the report is complete; the partners' own relatives are not added.
+    in the report is complete; the partners' own relatives are not added. "family" is the immediate
+    family (parents, siblings, partners) plus the descendants and their partners.
     """
     if scope == "all":
         return {pid: None for pid in tree["people"]}
     walk = {"ancestors": dict(down=False, partners=False),
             "descendants": dict(up=False, partners=False),
+            "family": dict(up=False, partners=False),
             "relatives": {}}[scope]
     selected = tree_ops.generations(tree, focus_id, depth, **walk)
     for pid, gen in list(selected.items()):
         for partner, _fid in tree_ops.partners_of(tree, pid):
-            if partner in tree["people"]:
-                selected.setdefault(partner, gen)
-    return selected
+            selected.setdefault(partner, gen)
+    if scope == "family":
+        for parent, _rel in tree_ops.parents_of(tree, focus_id):
+            selected.setdefault(parent, -1)
+        for fam in tree_ops.families_as_child(tree, focus_id):
+            for child in fam["children"]:
+                selected.setdefault(child["person_id"], 0)
+    return {pid: gen for pid, gen in selected.items() if pid in tree["people"]}
 
 
 def build_report(tree, scope, focus_id=None, depth=None, fields=DEFAULT_FIELDS, t=None, native=False, words=None):
@@ -92,6 +99,7 @@ def build_report(tree, scope, focus_id=None, depth=None, fields=DEFAULT_FIELDS, 
         title = t("Family tree")
     else:
         title = t({"ancestors": "Ancestors of {name}", "descendants": "Descendants of {name}",
+                   "family": "Family and descendants of {name}",
                    "relatives": "Relatives of {name}"}[scope], name=name_of(focus_id))
     return Report(title, t("{n} people", n=len(ordered)), sections)
 

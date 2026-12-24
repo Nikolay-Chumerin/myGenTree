@@ -328,6 +328,8 @@ TRANSLATIONS: dict[str, dict[str, str]] = {"ru": {
         "Нумерованный список людей по поколениям со ссылками между родственниками внутри документа.",
     "Ancestors of the focus person, with their partners": "Предки выбранного человека и их супруги",
     "Descendants of the focus person, with their partners": "Потомки выбранного человека и их супруги",
+    "Immediate family (parents, siblings, partners) and descendants of the focus person":
+        "Ближайшая семья (родители, братья и сёстры, супруги) и потомки выбранного человека",
     "All relatives of the focus person (blood relatives and partners)": "Все родственники выбранного человека (кровные и супруги)",
     "Generations from the focus person": "Поколений от выбранного человека", "unlimited": "без ограничения",
     "Names are always included.": "Имена включаются всегда.",
@@ -338,6 +340,6 @@ TRANSLATIONS: dict[str, dict[str, str]] = {"ru": {
     "No Unicode TrueType font found for PDF; set PDF_FONT or choose another format.":
         "Не найден Unicode-шрифт TrueType для PDF; задайте PDF_FONT или выберите другой формат.",
     "Family tree": "Семейное древо", "Generation {n}": "Поколение {n}", "{n} people": "Человек: {n}",
-    "Ancestors of {name}": "Предки: {name}", "Descendants of {name}": "Потомки: {name}",
+    "Ancestors of {name}": "Предки: {name}", "Descendants of {name}": "Потомки: {name}", "Family and descendants of {name}": "Семья и потомки: {name}",
     "Relatives of {name}": "Родственники: {name}", "Also known as": "Также известен(а) как",
 }}

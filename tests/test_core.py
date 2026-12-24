@@ -432,3 +432,17 @@ def test_report_includes_partners_of_ancestors_and_descendants():
         rep = report.build_report(tree, scope, p["id"])
         focus = rep.sections[[s.heading for s in rep.sections].index("Generation 0")].entries[0]
         assert dict(focus.lines)["Partners"] == [report.Link("Wi Fe", "p3" if scope == "ancestors" else "p2")]
+
+
+def test_report_family_scope_is_immediate_family_and_descendants():
+    tree, gp, p, c = make_tree()
+    wife, sister, in_law = (model.new_person(given_names=n) for n in ("Wife", "Sister", "InLaw"))
+    for x in (wife, sister, in_law):
+        tree["people"][x["id"]] = x
+    tree_ops.families_as_child(tree, c["id"])[0]["partners"].append(wife["id"])
+    tree_ops.add_child(tree, tree_ops.families_as_child(tree, p["id"])[0]["id"], sister["id"])
+    tree_ops.find_or_create_family(tree, [sister["id"], in_law["id"]])
+    assert report.select_people(tree, "family", p["id"]) == {
+        p["id"]: 0, wife["id"]: 0, sister["id"]: 0, gp["id"]: -1, c["id"]: 1}
+    assert c["id"] not in report.select_people(tree, "family", p["id"], depth=0)
+    assert report.build_report(tree, "family", p["id"]).title == "Family and descendants of Par Ent"

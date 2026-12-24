@@ -4,6 +4,7 @@
 {% block content %}
 {% set scope_labels = {"all": _("Entire tree"), "ancestors": _("Ancestors of the focus person, with their partners"),
                        "descendants": _("Descendants of the focus person, with their partners"),
+                       "family": _("Immediate family (parents, siblings, partners) and descendants of the focus person"),
                        "relatives": _("All relatives of the focus person (blood relatives and partners)")} %}
 {% set field_labels = {"dates": _("Birth and death dates"), "places": _("Birth and death places"),
                        "relatives": _("Parents, partners and children"), "siblings": _("Siblings"),
@@ -17,7 +18,7 @@
     {{ csrf() }}
     <fieldset class="choice"><legend>{{ _("Scope") }}</legend>
       {% for s in scopes %}
-      <label class="check"><input type="radio" name="scope" value="{{ s }}" {% if (s == 'relatives' and focus) or (s == 'all' and not focus) %}checked{% endif %}> {{ scope_labels[s] }}</label>
+      <label class="check"><input type="radio" name="scope" value="{{ s }}" {% if s == ('family' if focus else 'all') %}checked{% endif %}> {{ scope_labels[s] }}</label>
       {% endfor %}
     </fieldset>
     {{ person_select('focus', people, label=_('Focus person (for ancestors / descendants)'), selected=focus) }}

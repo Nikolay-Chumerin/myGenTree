@@ -154,8 +154,9 @@ missing keys get defaults and other schema versions are rejected. Top level: `pe
   - Write preserved extras only in a full export.
   - Include a syntax validator for tests. Import → export → import must preserve every mapped field.
 - **Readable report** (`/report`, also linked from each profile with `?focus=`):
-  - Scope: all, ancestors, descendants, or relatives (blood relatives plus partners). Ancestors and
-    descendants also include the partners of everyone included, at the same generation.
+  - Scope: all, ancestors, descendants, family (parents, siblings, partners and descendants), or
+    relatives (blood relatives plus partners). Ancestors and descendants also include the partners of
+    everyone included, at the same generation.
   - Optional generation limit (blank means unlimited, maximum 99).
   - Fields: dates and relatives (parents, partners, children) by default. Optional: places,
     siblings, other events and unions, other names, notes, sources. Names are always included.
