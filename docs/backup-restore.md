@@ -3,7 +3,7 @@
 ## What to back up
 
 Everything is in the data directory (`./data` locally, `/app/data` in the container,
-`%APPDATA%\myGenTree` or `~/.local/share/mygentree` for the desktop app):
+`%APPDATA%\myGenTree` or `~/.local/share/mygentree` for the desktop app unless you chose another folder):
 
 - `tree.json` — the whole tree
 - `media/` — uploaded files

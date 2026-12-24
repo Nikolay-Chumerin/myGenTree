@@ -1,4 +1,4 @@
-"""Command line: ``mygentree`` (or ``python -m mygentree``) [init [--force] | hash-password | desktop]
+"""Command line: ``mygentree`` (or ``python -m mygentree``) [init [--force] | hash-password | desktop [DATA_FOLDER]]
 
 Configuration comes from environment variables, completed from the first .env file found:
 ``$ENV_FILE``, ``./.env``, then the per-user ``~/.config/mygentree/.env`` written by ``mygentree init``.
@@ -12,7 +12,7 @@ from pathlib import Path
 
 from werkzeug.security import generate_password_hash
 
-USAGE = "usage: mygentree [init [--force] | hash-password | desktop]"
+USAGE = "usage: mygentree [init [--force] | hash-password | desktop [DATA_FOLDER]]"
 
 
 def user_config_dir():
@@ -105,10 +105,10 @@ def main(argv):
     if args[:1] == ["init"] and args[1:] in ([], ["--force"]):
         init(force=bool(args[1:]))
         return
-    if args == ["desktop"]:
+    if args[:1] == ["desktop"] and len(args) <= 2:
         from .desktop import main as desktop
 
-        desktop()
+        desktop(args[1:])
         return
     if args:
         sys.exit(USAGE)

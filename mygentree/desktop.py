@@ -1,7 +1,11 @@
 """Desktop launcher: run myGenTree for the current user on 127.0.0.1 and open it in the browser.
 
+usage: myGenTree [DATA_FOLDER]
+
 No password is needed: the browser is signed in through a random per-run token
 (``/desktop-login``). Starting the launcher again while it runs just reopens the browser.
+A DATA_FOLDER given on the command line (or a folder dropped onto the executable) is
+remembered and used by later starts without one.
 """
 
 import json
@@ -12,15 +16,53 @@ import urllib.request
 import webbrowser
 from pathlib import Path
 
-from .__main__ import user_data_dir
+from .__main__ import user_config_dir, user_data_dir
 
 INSTANCE_FILE = "desktop-instance.json"
+SETTINGS_FILE = "desktop.json"
+USAGE = "usage: myGenTree [DATA_FOLDER]"
 
 
 def default_data_dir():
     if os.name == "nt":
         return Path(os.environ.get("APPDATA") or Path.home() / "AppData" / "Roaming") / "myGenTree"
     return user_data_dir()
+
+
+def settings_path():
+    return (default_data_dir() if os.name == "nt" else user_config_dir()) / SETTINGS_FILE
+
+
+def choose_data_dir(args):
+    """``$DATA_DIR``, else the folder in ``args`` (remembered), else the remembered one, else the default.
+
+    Raises ValueError with a user-facing message when the folder cannot be used.
+    """
+    if os.environ.get("DATA_DIR"):
+        return Path(os.environ["DATA_DIR"]).resolve()
+    settings = settings_path()
+    if args:
+        data_dir = Path(args[0]).expanduser().resolve()
+        if data_dir.is_file():
+            raise ValueError(f"{data_dir} is a file; give the folder that holds tree.json.")
+        settings.parent.mkdir(parents=True, exist_ok=True)
+        settings.write_text(json.dumps({"data_dir": str(data_dir)}), encoding="utf-8")
+        return data_dir
+    try:
+        saved = Path(json.loads(settings.read_text(encoding="utf-8"))["data_dir"])
+    except (OSError, ValueError, KeyError, TypeError):
+        return default_data_dir().resolve()
+    if not saved.is_dir():
+        raise ValueError(f"Data folder {saved} not found (is its drive connected?).\n"
+                         f"To use another folder, start: myGenTree <folder>")
+    return saved
+
+
+def fail(message):
+    print(message, file=sys.stderr, flush=True)
+    if getattr(sys, "frozen", False) and os.name == "nt":
+        input("Press Enter to close.")  # a double-clicked console window would vanish at once
+    sys.exit(1)
 
 
 def running_instance(path):
@@ -42,13 +84,19 @@ def write_private(path, text):
         f.write(text)
 
 
-def main():
+def main(args=None):
     from waitress import create_server
 
     from . import create_app
 
-    data_dir = Path(os.environ.get("DATA_DIR") or default_data_dir()).resolve()
-    data_dir.mkdir(parents=True, exist_ok=True)
+    args = sys.argv[1:] if args is None else args
+    if len(args) > 1 or args[:1] in (["-h"], ["--help"]):
+        fail(USAGE)
+    try:
+        data_dir = choose_data_dir(args)
+        data_dir.mkdir(parents=True, exist_ok=True)
+    except (ValueError, OSError) as e:
+        fail(str(e))
     instance = data_dir / INSTANCE_FILE
     url = running_instance(instance)
     if url:

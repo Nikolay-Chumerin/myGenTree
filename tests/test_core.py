@@ -430,6 +430,27 @@ def test_desktop_running_instance_ignores_stale_or_bad_file(tmp_path):
     assert desktop.running_instance(path) is None
 
 
+def test_desktop_remembers_data_folder(tmp_path, monkeypatch):
+    from mygentree import desktop
+    monkeypatch.setenv("XDG_CONFIG_HOME", str(tmp_path / "cfg"))
+    monkeypatch.setenv("XDG_DATA_HOME", str(tmp_path / "share"))
+    monkeypatch.delenv("DATA_DIR", raising=False)
+    assert desktop.choose_data_dir([]) == tmp_path / "share" / "mygentree"  # nothing remembered yet
+    tree = tmp_path / "my tree"
+    assert desktop.choose_data_dir([str(tree)]) == tree
+    tree.mkdir()
+    assert desktop.choose_data_dir([]) == tree  # picked up on the next start
+    monkeypatch.setenv("DATA_DIR", str(tmp_path / "env"))
+    assert desktop.choose_data_dir([]) == tmp_path / "env"
+    monkeypatch.delenv("DATA_DIR")
+    tree.rmdir()  # e.g. a USB drive that is not connected: never fall back to an empty tree
+    with pytest.raises(ValueError, match="not found"):
+        desktop.choose_data_dir([])
+    (tmp_path / "file").write_text("x")
+    with pytest.raises(ValueError, match="is a file"):
+        desktop.choose_data_dir([str(tmp_path / "file")])
+
+
 def test_report_includes_partners_of_ancestors_and_descendants():
     tree, gp, p, c = make_tree()
     wife = model.new_person(given_names="Wi", surname="Fe")

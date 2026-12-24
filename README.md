@@ -56,9 +56,22 @@ at an existing `data/` folder). Settings are taken from `$ENV_FILE`, else `./.en
 
 A single executable that needs no Python, no `.env` and no password: it runs the app on `127.0.0.1`
 (a free port, or `PORT`), opens it in the default browser and signs that browser in with a random
-per-run token. Data lives in `%APPDATA%\myGenTree` (Windows) or `~/.local/share/mygentree` (Linux) unless
-`DATA_DIR` is set; closing the console window stops the app. Starting it again while it runs just
-reopens the browser. From a source install the same launcher is `mygentree desktop`.
+per-run token. Closing the console window stops the app; starting it again while it runs just
+reopens the browser. From a source install the same launcher is `mygentree desktop [FOLDER]`.
+
+To keep the tree somewhere else (another disk, a synced folder, an existing `data/` folder), start it once
+with that folder; it is remembered and later starts without arguments use it:
+
+```bash
+myGenTree.exe "D:\Family\tree-data"      # Windows; or drop the folder onto myGenTree.exe
+./myGenTree-linux-x64 ~/Family/tree-data   # Linux
+```
+
+The choice is saved in `%APPDATA%\myGenTree\desktop.json` (Windows) or `~/.config/mygentree/desktop.json`
+(Linux); start with another folder to change it. Without a saved folder the data lives in
+`%APPDATA%\myGenTree` or `~/.local/share/mygentree`. A `DATA_DIR` environment variable overrides both. If
+the saved folder is missing (e.g. an unplugged drive) the app stops with a message instead of starting
+an empty tree.
 
 Downloads are built by the [Desktop app workflow](.github/workflows/desktop.yml): pushing a tag such as
 `v0.1.0` builds, tests and smoke-tests `myGenTree-windows-x64.exe` and `myGenTree-linux-x64` and attaches
