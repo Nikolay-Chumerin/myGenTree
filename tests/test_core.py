@@ -434,8 +434,10 @@ def test_desktop_remembers_data_folder(tmp_path, monkeypatch):
     from mygentree import desktop
     monkeypatch.setenv("XDG_CONFIG_HOME", str(tmp_path / "cfg"))
     monkeypatch.setenv("XDG_DATA_HOME", str(tmp_path / "share"))
+    monkeypatch.setenv("APPDATA", str(tmp_path / "appdata"))  # Windows
     monkeypatch.delenv("DATA_DIR", raising=False)
-    assert desktop.choose_data_dir([]) == tmp_path / "share" / "mygentree"  # nothing remembered yet
+    assert desktop.choose_data_dir([]) == desktop.default_data_dir().resolve()  # nothing remembered yet
+    assert tmp_path in desktop.default_data_dir().parents
     tree = tmp_path / "my tree"
     assert desktop.choose_data_dir([str(tree)]) == tree
     tree.mkdir()

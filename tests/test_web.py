@@ -149,6 +149,7 @@ def test_desktop_login_token(app, anon):
 def test_desktop_data_folder_switch(app, client, tmp_path, monkeypatch):
     from mygentree import desktop
     monkeypatch.setenv("XDG_CONFIG_HOME", str(tmp_path / "cfg"))
+    monkeypatch.setenv("APPDATA", str(tmp_path / "appdata"))  # Windows
     monkeypatch.delenv("DATA_DIR", raising=False)
     assert post(client, "/settings/data-dir", data_dir=str(tmp_path / "x")).status_code == 404  # server mode
     assert "Use this folder" not in client.get("/settings").get_data(as_text=True)
