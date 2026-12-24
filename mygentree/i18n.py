@@ -335,6 +335,18 @@ TRANSLATIONS: dict[str, dict[str, str]] = {"ru": {
     "Show “living” or “deceased”": "Показывать «жив(а)» или «умер(ла)»",
     "Life status on profiles, lists and tree cards": "Статус жизни в профилях, списках и карточках дерева",
     "Settings saved.": "Настройки сохранены.",
+    # desktop app data folder
+    "Data folder": "Папка данных", "Folder of the tree (full path)": "Папка дерева (полный путь)",
+    "The tree in this folder opens now and at every later start. A folder without tree.json starts an empty tree; nothing is copied or moved.":
+        "Дерево из этой папки откроется сейчас и при каждом следующем запуске. Папка без tree.json начинает пустое дерево; ничего не копируется и не перемещается.",
+    "The DATA_DIR environment variable is set and takes precedence at the next start.":
+        "Задана переменная окружения DATA_DIR — при следующем запуске она имеет приоритет.",
+    "Use this folder": "Использовать эту папку", "Enter the full path of a folder.": "Укажите полный путь к папке.",
+    "{path} is a file; choose the folder that holds tree.json.": "{path} — это файл; выберите папку, в которой лежит tree.json.",
+    "Cannot use {path}: {error}": "Не удаётся использовать {path}: {error}",
+    "Now using the tree in {path}.": "Теперь используется дерево из {path}.",
+    "Now using {path}; it holds no tree yet, so you start with an empty one.":
+        "Теперь используется {path}; дерева там ещё нет, поэтому оно начинается пустым.",
     "Important dates": "Важные даты", "A simple list of births, deaths, weddings and other dated events.":
         "Простой список рождений, смертей, свадеб и других датированных событий.",
     "Event": "Событие", "Order": "Порядок", "Chronological": "По времени",

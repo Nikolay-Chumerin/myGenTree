@@ -59,8 +59,10 @@ A single executable that needs no Python, no `.env` and no password: it runs the
 per-run token. Closing the console window stops the app; starting it again while it runs just
 reopens the browser. From a source install the same launcher is `mygentree desktop [FOLDER]`.
 
-To keep the tree somewhere else (another disk, a synced folder, an existing `data/` folder), start it once
-with that folder; it is remembered and later starts without arguments use it:
+To keep the tree somewhere else (another disk, a synced folder, an existing `data/` folder), enter the
+folder under **Settings → Data folder** and press *Use this folder*: the tree there opens at once (an empty
+tree if the folder has no `tree.json`; nothing is copied or moved) and is used at every later start.
+Alternatively start the app once with the folder:
 
 ```bash
 myGenTree.exe "D:\Family\tree-data"      # Windows; or drop the folder onto myGenTree.exe

@@ -265,7 +265,9 @@ load if dangling and cleared when that person is deleted).
 - `mygentree desktop [FOLDER]` (and the PyInstaller executable `myGenTree [FOLDER]`) needs no `.env`.
   Data folder: DATA_DIR, else FOLDER (saved as `{"data_dir": …}` in `desktop.json` under `%APPDATA%\myGenTree`
   or `~/.config/mygentree`), else the saved folder (exit with a message if it no longer exists), else
-  `%APPDATA%\myGenTree` or `~/.local/share/mygentree`; waitress on 127.0.0.1 with a free port (or PORT);
+  `%APPDATA%\myGenTree` or `~/.local/share/mygentree`. In desktop mode Settings shows a "Data folder" form
+  (`POST /settings/data-dir`, 404 otherwise): an absolute folder path swaps `app.extensions["storage"]`
+  and `DATA_DIR` at runtime, moves `desktop-instance.json` along and saves the folder in `desktop.json`; waitress on 127.0.0.1 with a free port (or PORT);
   a random SECRET_KEY and DESKTOP_TOKEN per run; `GET /desktop-login?token=…` signs the browser in
   (404 on a wrong token or outside desktop mode) and "Sign out" is hidden. The login URL is written
   to `desktop-instance.json` (mode 600) in the data dir; a second start that finds it answering

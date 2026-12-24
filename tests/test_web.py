@@ -146,6 +146,31 @@ def test_desktop_login_token(app, anon):
     assert "csrf_token" in page and "Sign out" not in page
 
 
+def test_desktop_data_folder_switch(app, client, tmp_path, monkeypatch):
+    from mygentree import desktop
+    monkeypatch.setenv("XDG_CONFIG_HOME", str(tmp_path / "cfg"))
+    monkeypatch.delenv("DATA_DIR", raising=False)
+    assert post(client, "/settings/data-dir", data_dir=str(tmp_path / "x")).status_code == 404  # server mode
+    assert "Use this folder" not in client.get("/settings").get_data(as_text=True)
+    app.config["DESKTOP_TOKEN"] = "t"
+    assert "Use this folder" in client.get("/settings").get_data(as_text=True)
+    old = Path(app.config["DATA_DIR"])
+    (old / desktop.INSTANCE_FILE).write_text('{"url": "u"}')
+    other = tmp_path / "other"
+    other.mkdir()
+    (other / "tree.json").write_text(dumps(make_tree()[0]))
+    r = post(client, "/settings/data-dir", data_dir=str(other))
+    assert r.status_code == 302
+    assert storage_of(app).data_dir == other and len(storage_of(app).load()["people"]) == 3
+    assert (other / desktop.INSTANCE_FILE).is_file() and not (old / desktop.INSTANCE_FILE).exists()
+    assert desktop.choose_data_dir([]) == other  # remembered for the next start
+    assert "Now using the tree in" in client.get("/settings").get_data(as_text=True)
+    for bad, message in (("relative/dir", "full path"), (str(other / "tree.json"), "is a file")):
+        post(client, "/settings/data-dir", data_dir=bad)
+        assert message in client.get("/settings").get_data(as_text=True)
+        assert storage_of(app).data_dir == other
+
+
 def test_session_cookie_flags(app, anon):
     r = anon.get("/login")
     cookie = r.headers.get("Set-Cookie", "")

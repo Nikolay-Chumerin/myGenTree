@@ -4,8 +4,8 @@ usage: myGenTree [DATA_FOLDER]
 
 No password is needed: the browser is signed in through a random per-run token
 (``/desktop-login``). Starting the launcher again while it runs just reopens the browser.
-A DATA_FOLDER given on the command line (or a folder dropped onto the executable) is
-remembered and used by later starts without one.
+A DATA_FOLDER given on the command line, dropped onto the executable or chosen on the
+Settings page is remembered and used by later starts without one.
 """
 
 import json
@@ -33,6 +33,27 @@ def settings_path():
     return (default_data_dir() if os.name == "nt" else user_config_dir()) / SETTINGS_FILE
 
 
+def remember_data_dir(data_dir):
+    path = settings_path()
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_text(json.dumps({"data_dir": str(data_dir)}), encoding="utf-8")
+
+
+def switch_data_dir(app, data_dir):
+    """Point the running desktop app at the absolute folder ``data_dir`` and remember it for later starts."""
+    from .storage import Storage
+
+    new_storage = Storage(data_dir)
+    old_instance = Path(app.config["DATA_DIR"]) / INSTANCE_FILE
+    new_instance = new_storage.data_dir / INSTANCE_FILE
+    if old_instance.is_file() and old_instance != new_instance:
+        write_private(new_instance, old_instance.read_text(encoding="utf-8"))
+        old_instance.unlink(missing_ok=True)
+    app.config["DATA_DIR"] = str(new_storage.data_dir)
+    app.extensions["storage"] = new_storage
+    remember_data_dir(new_storage.data_dir)
+
+
 def choose_data_dir(args):
     """``$DATA_DIR``, else the folder in ``args`` (remembered), else the remembered one, else the default.
 
@@ -45,8 +66,7 @@ def choose_data_dir(args):
         data_dir = Path(args[0]).expanduser().resolve()
         if data_dir.is_file():
             raise ValueError(f"{data_dir} is a file; give the folder that holds tree.json.")
-        settings.parent.mkdir(parents=True, exist_ok=True)
-        settings.write_text(json.dumps({"data_dir": str(data_dir)}), encoding="utf-8")
+        remember_data_dir(data_dir)
         return data_dir
     try:
         saved = Path(json.loads(settings.read_text(encoding="utf-8"))["data_dir"])
@@ -118,7 +138,7 @@ def main(args=None):
     except KeyboardInterrupt:
         pass
     finally:
-        instance.unlink(missing_ok=True)
+        (Path(app.config["DATA_DIR"]) / INSTANCE_FILE).unlink(missing_ok=True)  # the folder may have been switched
 
 
 if __name__ == "__main__":

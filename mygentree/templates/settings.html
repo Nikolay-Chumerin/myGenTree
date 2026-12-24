@@ -30,6 +30,16 @@
       <dt>{{ _("Records") }}</dt><dd>{{ _n('person', 'people', tree.people|length) }} · {{ _n('family', 'families', tree.families|length) }} · {{ _n('source', 'sources', tree.sources|length) }} · {{ _n('media file', 'media files', tree.media|length) }}</dd>
       <dt>{{ _("Appearance") }}</dt><dd>{{ _('Dark theme') if theme == 'dark' else _('Light theme') }} · {{ LANGUAGES[lang] }}</dd>
     </dl>
+    {% if config.DESKTOP_TOKEN %}
+    <h3>{{ _("Data folder") }}</h3>
+    <form method="post" action="{{ url_for('data.change_data_dir') }}" class="stack">
+      {{ csrf() }}
+      <label>{{ _("Folder of the tree (full path)") }}<input type="text" name="data_dir" value="{{ data_dir }}" class="mono" required spellcheck="false"></label>
+      <p class="hint">{{ _("The tree in this folder opens now and at every later start. A folder without tree.json starts an empty tree; nothing is copied or moved.") }}
+        {% if data_dir_env %}{{ _("The DATA_DIR environment variable is set and takes precedence at the next start.") }}{% endif %}</p>
+      <button class="btn" type="submit">{{ _("Use this folder") }}</button>
+    </form>
+    {% endif %}
     {% if sample_available %}
     <h3>{{ _("Sample data") }}</h3>
     <form method="post" action="{{ url_for('data.load_sample') }}" onsubmit="return confirm({{ _('Replace the current tree with the fictional sample? A backup is written first.')|tojson|forceescape }})">

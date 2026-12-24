@@ -3,6 +3,7 @@
 import io
 import json
 import logging
+import os
 import re
 import shutil
 import tempfile
@@ -419,6 +420,7 @@ def settings():
     issues = validate_tree(tree, storage().media_dir, storage().portrait_dir)
     return render_template("settings.html", tree=tree, issues=issues, sample_available=SAMPLE_PATH.exists(),
                            data_dir=str(storage().data_dir), config=current_app.config,
+                           data_dir_env=bool(os.environ.get("DATA_DIR")),
                            people=tree_ops.search_people(tree, ""), life_status_modes=SETTINGS["life_status"][0])
 
 
@@ -437,6 +439,32 @@ def save_settings():
         save(tree)
     storage().save_settings({**storage().load_settings(), "life_status": life_status})
     flash(_("Settings saved."))
+    return redirect(url_for("data.settings"))
+
+
+@bp.post("/settings/data-dir")
+def change_data_dir():
+    """Desktop app only: open the tree in another folder and remember it for later starts."""
+    if not current_app.config.get("DESKTOP_TOKEN"):
+        abort(404)
+    from . import desktop
+
+    raw = request.form.get("data_dir", "").strip()
+    folder = Path(raw).expanduser()
+    if not raw or not folder.is_absolute():
+        flash(_("Enter the full path of a folder."))
+    elif folder.is_file():
+        flash(_("{path} is a file; choose the folder that holds tree.json.", path=folder))
+    else:
+        try:
+            desktop.switch_data_dir(current_app, folder)
+        except OSError as e:
+            flash(_("Cannot use {path}: {error}", path=folder, error=e.strerror or e))
+        else:
+            if storage().tree_path.exists():
+                flash(_("Now using the tree in {path}.", path=storage().data_dir))
+            else:
+                flash(_("Now using {path}; it holds no tree yet, so you start with an empty one.", path=storage().data_dir))
     return redirect(url_for("data.settings"))
 
 
