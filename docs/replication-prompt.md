@@ -39,6 +39,7 @@ mygentree/
   validation.py    validate_tree() → [(level, message)]
   gedcom.py        parse/import/export GEDCOM; merge.py: match + resolve external trees
   report.py        format-neutral readable report; report_formats.py: HTML/MD/DOCX/PDF renderers
+  kinship.py       relationship of each person to the focus person, English/Russian terms
   auth.py          login/logout/prefs, CSRF, login_required, local_url(), web_url()
   forms.py         form parsing/cleaning, uploaded_file(); i18n.py: _(), _n(), TRANSLATIONS["ru"]
   views_people.py  people, families, sources, tree, portraits; views_data.py: media, GEDCOM,
@@ -48,7 +49,7 @@ tests/ (test_core.py, test_gedcom.py, test_web.py, conftest.py, fixtures/*.ged)
 docs/ (schema, gedcom, backup-restore, synology, limitations)  Dockerfile compose.yaml .env.example
 ```
 
-The modules model, dates, storage, tree_ops, validation, gedcom, merge, report and report_formats
+The modules model, dates, storage, tree_ops, validation, gedcom, merge, kinship, report and report_formats
 **must not import Flask**. The web layer is a thin shell around them.
 
 ## Data model (`data/tree.json`, `schema_version: 1`)
@@ -158,8 +159,15 @@ missing keys get defaults and other schema versions are rejected. Top level: `pe
     relatives (blood relatives plus partners). Ancestors and descendants also include the partners of
     everyone included, at the same generation.
   - Optional generation limit (blank means unlimited, maximum 99).
-  - Fields: dates and relatives (parents, partners, children) by default. Optional: places,
-    siblings, other events and unions, other names, notes, sources. Names are always included.
+  - Fields: dates and relatives (parents, partners, children) by default. Optional: relationship
+    to the focus person, places, siblings, other events and unions, other names, notes, sources.
+    Names are always included.
+  - Relationship (`kinship.py`, pure): blood kin via the nearest common ancestor (generations up
+    and down), else spouse, else the shortest relative's-partner / partner's-relative path. English
+    terms: great-/N× great-, ordinal cousins "once/twice/N times removed", in-laws, "nephew's wife".
+    Russian: двоюродный/троюродный…, пра-, тесть/тёща/свёкор/свекровь, зять/невестка,
+    шурин/свояченица/деверь/золовка, отчим/мачеха/пасынок/падчерица, "жена племянника"; unknown sex
+    shows both forms "M / F". Shown after the entry heading ("Name — aunt"), never for the focus.
   - Formats: self-contained HTML, Markdown, DOCX and PDF.
   - Output is a numbered list grouped under "Generation −2, −1, 0, +1…" (a single list for scope
     all); the focus person comes first, then people in surname order.

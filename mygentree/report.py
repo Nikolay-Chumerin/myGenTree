@@ -6,12 +6,12 @@ HTML, Markdown, DOCX or PDF. Pure Python: labels are translated by the ``t`` cal
 
 from dataclasses import dataclass, field
 
-from . import model, tree_ops
+from . import kinship, model, tree_ops
 from .dates import parse_date
 
 SCOPES = ("all", "ancestors", "descendants", "family", "relatives")
 # optional content per person, in display order; the name is always included
-FIELDS = ("dates", "places", "relatives", "siblings", "events", "names", "notes", "sources")
+FIELDS = ("kinship", "dates", "places", "relatives", "siblings", "events", "names", "notes", "sources")
 DEFAULT_FIELDS = ("dates", "relatives")
 MAX_DEPTH = 99  # generations from the focus person; None = unlimited
 
@@ -30,6 +30,11 @@ class Entry:
     name: str
     # (label, segments): a segment is plain text or a Link
     lines: list = field(default_factory=list)
+    kinship: str = ""  # relationship to the focus person, e.g. "aunt"
+
+    @property
+    def heading(self):
+        return f"{self.number}. {self.name}" + (f" — {self.kinship}" if self.kinship else "")
 
 
 @dataclass
@@ -71,8 +76,10 @@ def select_people(tree, scope, focus_id=None, depth=None):
     return {pid: gen for pid, gen in selected.items() if pid in tree["people"]}
 
 
-def build_report(tree, scope, focus_id=None, depth=None, fields=DEFAULT_FIELDS, t=None, native=False, words=None):
-    """Report of the people in ``scope``; ``t(text, **kw)`` translates labels, ``words`` date words."""
+def build_report(tree, scope, focus_id=None, depth=None, fields=DEFAULT_FIELDS, t=None, native=False, words=None,
+                 lang="en"):
+    """Report of the people in ``scope``; ``t(text, **kw)`` translates labels, ``words`` date words,
+    ``lang`` picks the language of kinship terms."""
     t = t or (lambda text, **kw: text.format(**kw) if kw else text)
     people = tree["people"]
     selected = select_people(tree, scope, focus_id, depth)
@@ -86,6 +93,11 @@ def build_report(tree, scope, focus_id=None, depth=None, fields=DEFAULT_FIELDS, 
     ordered = sorted(selected, key=order)
     anchors = {pid: f"p{n}" for n, pid in enumerate(ordered, start=1)}
     writer = _EntryWriter(tree, set(fields), anchors, name_of, t, native, words)
+    kin = kinship.Kinship(tree, focus_id) if "kinship" in fields and focus_id else None
+
+    def kinship_of(pid):
+        found = kin and kin.find(pid)
+        return kinship.describe(found, people[pid]["sex"], lang) if found else ""
 
     sections = []
     for n, pid in enumerate(ordered, start=1):
@@ -93,7 +105,8 @@ def build_report(tree, scope, focus_id=None, depth=None, fields=DEFAULT_FIELDS, 
         heading = "" if gen is None else t("Generation {n}", n=_signed(gen))
         if not sections or sections[-1].heading != heading:
             sections.append(Section(heading))
-        sections[-1].entries.append(Entry(n, anchors[pid], name_of(pid), writer.lines(people[pid])))
+        entry = Entry(n, anchors[pid], name_of(pid), writer.lines(people[pid]), kinship_of(pid))
+        sections[-1].entries.append(entry)
 
     if scope == "all":
         title = t("Family tree")

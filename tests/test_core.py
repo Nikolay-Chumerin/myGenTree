@@ -8,7 +8,7 @@ from pathlib import Path
 
 import pytest
 
-from mygentree import model, report, report_formats, tree_ops
+from mygentree import kinship, model, report, report_formats, tree_ops
 from mygentree.dates import parse_date
 from mygentree.storage import dumps
 from mygentree.validation import errors, validate_tree
@@ -446,3 +446,67 @@ def test_report_family_scope_is_immediate_family_and_descendants():
         p["id"]: 0, wife["id"]: 0, sister["id"]: 0, gp["id"]: -1, c["id"]: 1}
     assert c["id"] not in report.select_people(tree, "family", p["id"], depth=0)
     assert report.build_report(tree, "family", p["id"]).title == "Family and descendants of Par Ent"
+
+
+def _kin_tree():
+    tree = model.empty_tree()
+    people = {}
+
+    def person(name, sex, *parents):
+        p = model.new_person(given_names=name, sex=sex)
+        tree["people"][p["id"]] = p
+        people[name] = p["id"]
+        if parents:
+            fam = tree_ops.find_or_create_family(tree, [people[x] for x in parents])
+            tree_ops.add_child(tree, fam["id"], p["id"])
+
+    def couple(a, b):
+        tree_ops.find_or_create_family(tree, [people[a], people[b]])
+
+    for args in [("Grandpa", "M"), ("Grandma", "F"), ("Dad", "M", "Grandpa", "Grandma"), ("Aunt", "F", "Grandpa", "Grandma"),
+                 ("Mom", "F"), ("Me", "M", "Dad", "Mom"), ("Sis", "F", "Dad", "Mom"), ("Uncle", "M"),
+                 ("Cousin", "F", "Aunt", "Uncle"), ("CousinKid", "M", "Cousin"), ("CousinX", "", "Aunt", "Uncle"),
+                 ("Nephew", "M", "Sis"), ("NephewWife", "F"), ("Wife", "F"), ("Son", "M", "Me", "Wife"),
+                 ("SonWife", "F"), ("WifeGran", "F"), ("WifeMom", "F", "WifeGran"), ("WifeAunt", "F", "WifeGran")]:
+        person(*args)
+    for a, b in [("Aunt", "Uncle"), ("Nephew", "NephewWife"), ("Son", "SonWife")]:
+        couple(a, b)
+    tree_ops.add_child(tree, tree_ops.find_or_create_family(tree, [people["WifeMom"]])["id"], people["Wife"])
+    person("WifeSis", "F", "WifeMom")
+    return tree, people
+
+
+@pytest.mark.parametrize("name,en,ru", [
+    ("Grandpa", "grandfather", "дедушка"), ("Aunt", "aunt", "тётя"), ("Uncle", "aunt's husband", "муж тёти"),
+    ("Cousin", "first cousin", "двоюродная сестра"), ("CousinKid", "first cousin once removed", "двоюродный племянник"),
+    ("CousinX", "first cousin", "двоюродный брат / двоюродная сестра"), ("Nephew", "nephew", "племянник"),
+    ("NephewWife", "nephew's wife", "жена племянника"), ("Wife", "wife", "жена"), ("Son", "son", "сын"),
+    ("SonWife", "daughter-in-law", "невестка"), ("WifeMom", "mother-in-law", "тёща"),
+    ("WifeSis", "sister-in-law", "свояченица"), ("WifeAunt", "wife's aunt", "тётя жены"), ("Me", "", ""),
+])
+def test_kinship_terms(name, en, ru):
+    tree, people = _kin_tree()
+    found = kinship.Kinship(tree, people["Me"]).find(people[name])
+    sex = tree["people"][people[name]]["sex"]
+    assert (kinship.describe(found, sex, "en"), kinship.describe(found, sex, "ru")) == (en, ru) if found else en == ru == ""
+
+
+@pytest.mark.parametrize("kin,sex,en,ru", [
+    (kinship.Kin("blood", 5, 0), "M", "3× great-grandfather", "прапрапрадедушка"),
+    (kinship.Kin("blood", 3, 5), "F", "second cousin twice removed", "четвероюродная внучка"),
+    (kinship.Kin("blood", 3, 1), "M", "great-uncle", "двоюродный дедушка"),
+    (kinship.Kin("blood", 1, 0, relation="step"), "F", "stepmother", "мачеха"),
+    (kinship.Kin("partner_relative", 1, 1, partner_sex="M"), "F", "sister-in-law", "золовка"),
+    (kinship.Kin("relative_partner", 2, 2, partner_sex="M"), "F", "first cousin's wife", "жена двоюродного брата"),
+])
+def test_kinship_naming(kin, sex, en, ru):
+    assert kinship.describe(kin, sex, "en") == en and kinship.describe(kin, sex, "ru") == ru
+
+
+def test_report_kinship_field_is_optional():
+    tree, people = _kin_tree()
+    plain = report.build_report(tree, "family", people["Me"])
+    assert all(e.kinship == "" for s in plain.sections for e in s.entries)
+    rep = report.build_report(tree, "family", people["Me"], fields=("kinship",), lang="ru")
+    headings = [e.heading for s in rep.sections for e in s.entries]
+    assert any(h.endswith(". Me") for h in headings) and any(h.endswith(". Wife — жена") for h in headings)

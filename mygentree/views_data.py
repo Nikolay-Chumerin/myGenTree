@@ -269,7 +269,7 @@ def report_export():
     if depth_text and not (depth_text.isdigit() and int(depth_text) <= report.MAX_DEPTH):
         abort(400, _("Generations must be a number from 0 to {n}.", n=report.MAX_DEPTH))
     built = report.build_report(tree, scope, focus or None, int(depth_text) if depth_text else None, fields,
-                                t=_, native=prefer_native(), words=date_words())
+                                t=_, native=prefer_native(), words=date_words(), lang=current_lang())
     try:
         body = report_formats.render(built, fmt, current_lang())
     except report_formats.FontMissing:

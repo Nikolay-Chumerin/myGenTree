@@ -47,7 +47,7 @@ def render_html(report, lang="en"):
         if section.heading:
             out.append(f"<h2>{html.escape(section.heading)}</h2>")
         for entry in section.entries:
-            out.append(f'<section id="{entry.anchor}"><h3>{entry.number}. {html.escape(entry.name)}</h3>')
+            out.append(f'<section id="{entry.anchor}"><h3>{html.escape(entry.heading)}</h3>')
             if entry.lines:
                 out.append("<dl>" + "".join(f"<dt>{html.escape(label)}</dt><dd>{_html_segments(segments)}</dd>"
                                             for label, segments in entry.lines) + "</dl>")
@@ -76,7 +76,7 @@ def render_markdown(report, lang="en"):
         if section.heading:
             out += [f"## {_md(section.heading)}", ""]
         for entry in section.entries:
-            out += [f'### <a id="{entry.anchor}"></a>{entry.number}. {_md(entry.name)}', ""]
+            out += [f'### <a id="{entry.anchor}"></a>{_md(entry.heading)}', ""]
             for label, segments in entry.lines:
                 text = "".join(f"[{_md(s.text)}](#{s.anchor})" if isinstance(s, Link) else _md(s) for s in segments)
                 out.append(f"- **{_md(label)}:** " + text.replace("\n", "  \n  "))
@@ -145,7 +145,7 @@ def render_docx(report, lang="en"):
             body.append(_docx_paragraph("Heading1", _docx_run(section.heading)))
         for entry in section.entries:
             bookmark = (f'<w:bookmarkStart w:id="{entry.number}" w:name="{entry.anchor}"/>'
-                        f'{_docx_run(f"{entry.number}. {entry.name}")}<w:bookmarkEnd w:id="{entry.number}"/>')
+                        f'{_docx_run(entry.heading)}<w:bookmarkEnd w:id="{entry.number}"/>')
             body.append(_docx_paragraph("Heading2", bookmark))
             for label, segments in entry.lines:
                 runs = _docx_run(f"{label}: ", bold=True) + "".join(
@@ -219,7 +219,7 @@ def render_pdf(report, lang="en"):
             pdf.ln(2)
             pdf.set_link(links[entry.anchor], y=pdf.get_y(), page=pdf.page_no())
             pdf.set_font("body", "B", 11)
-            pdf.multi_cell(0, 6, f"{entry.number}. {entry.name}", new_x="LMARGIN", new_y="NEXT")
+            pdf.multi_cell(0, 6, entry.heading, new_x="LMARGIN", new_y="NEXT")
             pdf.set_left_margin(left + 6)
             pdf.set_x(left + 6)
             for label, segments in entry.lines:

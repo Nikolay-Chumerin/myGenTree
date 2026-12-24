@@ -335,7 +335,8 @@ TRANSLATIONS: dict[str, dict[str, str]] = {"ru": {
     "Names are always included.": "Имена включаются всегда.",
     "Birth and death dates": "Даты рождения и смерти", "Birth and death places": "Места рождения и смерти",
     "Parents, partners and children": "Родители, супруги и дети", "Other events and unions": "Прочие события и союзы",
-    "Other names": "Другие имена", "Word (DOCX)": "Word (DOCX)", "Download report": "Скачать отчёт",
+    "Other names": "Другие имена",
+    "Relationship to the focus person (aunt, cousin…)": "Родство с выбранным человеком (тётя, двоюродный брат…)", "Word (DOCX)": "Word (DOCX)", "Download report": "Скачать отчёт",
     "Generations must be a number from 0 to {n}.": "Число поколений должно быть от 0 до {n}.",
     "No Unicode TrueType font found for PDF; set PDF_FONT or choose another format.":
         "Не найден Unicode-шрифт TrueType для PDF; задайте PDF_FONT или выберите другой формат.",
