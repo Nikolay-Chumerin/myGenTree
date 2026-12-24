@@ -630,3 +630,20 @@ def test_person_status_select_sets_living_flag(app, client):
          **{"ev-0-type": "DEAT", "ev-0-date": "1990"})
     assert st.load()["people"][pid]["living"] is False
     assert post(client, f"/people/{pid}/edit", given_names="Liv", status="bogus").status_code == 400
+
+
+def test_patronymic_suggested_from_father(app, client):
+    father = model.new_person(given_names="Юрий", surname="Орлов", sex="M")
+    st = storage_of(app)
+    tree = st.load()
+    tree["people"][father["id"]] = father
+    st.save(tree)
+    r = post(client, f"/people/{father['id']}/relate", role="child", new_given="Анна", new_surname="Орлова", new_sex="F", relation="birth")
+    assert r.status_code == 302
+    anna = next(p for p in st.load()["people"].values() if p["given_names"] == "Анна")
+    assert anna["patronymic"] == "Юрьевна"  # filled in for a quick-added child
+    anna["patronymic"] = ""
+    tree = st.load(); tree["people"][anna["id"]] = anna; st.save(tree)
+    page = client.get(f"/people/{anna['id']}/edit").get_data(as_text=True)
+    assert 'id="patronymic-hint" data-m="Юрьевич" data-f="Юрьевна"' in page
+    assert "From father’s name: Юрьевна" in page

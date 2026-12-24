@@ -23,12 +23,12 @@ filled with defaults.
 |---|---|---|
 | `id` | string | UUID4, stable across edits. |
 | `given_names` | string | |
-| `patronymic` | string | Отчество, e.g. `Петрович`. Trees saved before this field existed are migrated on load: a last given name ending in a patronymic suffix (`-вич`, `-вна`, `-ична`, `-ич`, `-ovich`, `-evna`, …) moves here. |
+| `patronymic` | string | Отчество, e.g. `Петрович`. Trees saved before this field existed are migrated on load: a last given name ending in a patronymic suffix (`-вич`, `-вна`, `-ична`, `-ич`, `-ovich`, `-evna`, …) moves here. The edit form suggests one from the father's given name (`model.patronymic_from`), and quick-added children get it filled in. |
 | `surname` | string | Current / primary surname. |
 | `native_given_names`, `native_surname` | string | Same name in the native script (e.g. Cyrillic). Shown first when the UI language is Russian. |
 | `portrait` | string | File name of the portrait in `data/portraits/`, or `""`. Named `<Given_Surname>_<birth date>.<ext>` (e.g. `Ivan_Petrov_1950-03-12.jpg`, `-2` suffix on collisions, `unknown` when no birth date); renamed automatically when the name or birth date changes. |
 | `birth_surname` | string | Maiden name, if different; shown in brackets after the surname. |
-| `alternative_names` | string[] | Aliases, spellings. |
+| `alternative_names` | string[] | Aliases, spellings. On load, variants whose words all appear in the main name fields or in an earlier variant (in any order, case- and ё/е-insensitive) are dropped. |
 | `sex` | `"M"`, `"F"`, `"X"`, `"U"` or `""` | |
 | `events` | Event[] | Person events (`BIRT`, `DEAT`, `BURI`, `CHR`, `RESI`, `OCCU`, `EVEN`). |
 | `notes` | string | Free text. |

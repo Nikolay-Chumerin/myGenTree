@@ -229,6 +229,8 @@ details.add-rel .stack > * + * { margin-top: .6rem; }
 .btn-danger-ghost { border-color: var(--oxblood); color: var(--oxblood); background: transparent; }
 .btn-danger-ghost:hover { background: var(--oxblood); color: #fff; }
 .btn-sm { padding: .3rem .65rem; font-size: .82rem; }
+.hint-btn { margin-top: .35rem; }
+.hint-btn[hidden] { display: none; }
 .btn-block { width: 100%; justify-content: center; }
 button.linklike { background: none; border: 0; padding: 0; color: var(--sky); text-decoration: underline; cursor: pointer; font-size: inherit; }
 

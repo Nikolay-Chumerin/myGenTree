@@ -15,7 +15,8 @@
     <h2>{{ _("Names") }}</h2>
     <div class="row">
       <label>{{ _("Given names") }} <input name="given_names" value="{{ person.given_names }}" autofocus></label>
-      <label>{{ _("Patronymic") }} <input name="patronymic" value="{{ person.patronymic }}"></label>
+      <label>{{ _("Patronymic") }} <input name="patronymic" value="{{ person.patronymic }}">
+        {% if patronymic_hint %}{% set hint = patronymic_hint.F if person.sex == 'F' else patronymic_hint.M %}<button type="button" class="btn btn-sm btn-ghost hint-btn" id="patronymic-hint" data-m="{{ patronymic_hint.M }}" data-f="{{ patronymic_hint.F }}" data-label="{{ _('From father’s name:') }}" {% if person.patronymic == hint %}hidden{% endif %}>{{ _('From father’s name:') }} {{ hint }}</button>{% endif %}</label>
       <label>{{ _("Surname") }} <input name="surname" value="{{ person.surname }}"></label>
       <label>{{ _("Birth surname") }} <input name="birth_surname" value="{{ person.birth_surname }}" placeholder="{{ _('if different') }}"></label>
     </div>
@@ -57,5 +58,16 @@
       var key = sex.value === "M" ? "m" : sex.value === "F" ? "f" : "u";
       Array.prototype.forEach.call(status.options, function (o) { o.textContent = o.dataset[key]; });
     });
+  })();
+  /* patronymic suggested from the father's given name, in the form matching the chosen sex */
+  (function () {
+    var btn = document.getElementById("patronymic-hint");
+    if (!btn) return;
+    var field = document.querySelector('input[name="patronymic"]'), sex = document.querySelector('select[name="sex"]');
+    function value() { return sex.value === "F" ? btn.dataset.f : btn.dataset.m; }
+    function refresh() { btn.textContent = btn.dataset.label + " " + value(); btn.hidden = field.value.trim() === value(); }
+    sex.addEventListener("change", refresh);
+    field.addEventListener("input", refresh);
+    btn.addEventListener("click", function () { field.value = value(); refresh(); field.focus(); });
   })();
 </script>{% endblock %}

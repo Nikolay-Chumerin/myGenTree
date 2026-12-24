@@ -140,6 +140,62 @@ def split_patronymic(given):
     return given or "", ""
 
 
+def _name_words(text):
+    return {w.casefold().replace("ё", "е") for w in re.findall(r"[^\W\d_]+(?:['-][^\W\d_]+)*", text or "")}
+
+
+def distinct_alternative_names(person):
+    """Alternative names minus repeats: a variant whose words all appear in the main name
+    (given names, patronymic, surname, birth surname, native spellings) or in an earlier variant."""
+    main = set()
+    for key in ("given_names", "patronymic", "surname", "birth_surname", "native_given_names", "native_surname"):
+        main |= _name_words(person.get(key, ""))
+    kept, seen = [], []
+    for alt in person.get("alternative_names") or []:
+        words = _name_words(alt)
+        if not words or words <= main or words in seen:
+            continue
+        kept.append(alt)
+        seen.append(words)
+    return kept
+
+
+_PATRONYMIC_IRREGULAR = {
+    "лев": ("Львович", "Львовна"), "павел": ("Павлович", "Павловна"), "пётр": ("Петрович", "Петровна"),
+    "петр": ("Петрович", "Петровна"), "михаил": ("Михайлович", "Михайловна"), "яков": ("Яковлевич", "Яковлевна"),
+    "илья": ("Ильич", "Ильинична"), "фома": ("Фомич", "Фоминична"), "кузьма": ("Кузьмич", "Кузьминична"),
+    "лука": ("Лукич", "Лукинична"), "иона": ("Ионович", "Ионовна"),
+}
+_VOWELS = "аеёиоуыэюя"
+
+
+def patronymic_from(father_given, sex):
+    """Russian patronymic derived from the father's first given name, e.g. ``("Юрий", "F") -> "Юрьевна"``.
+
+    Female form for sex ``F``, male otherwise; '' when the name is not Cyrillic or has no regular form."""
+    words = (father_given or "").split()
+    if not words or not re.fullmatch(r"[А-Яа-яЁё]+", words[0]):
+        return ""
+    name = words[0]
+    low = name.casefold()
+    female = sex == "F"
+    if low in _PATRONYMIC_IRREGULAR:
+        return _PATRONYMIC_IRREGULAR[low][female]
+    if low.endswith("ий") and len(low) > 3:
+        # Юрий -> Юрьевич, but Дмитрий -> Дмитриевич after a consonant cluster
+        stem = name[:-1] if low[-3] == "р" and low[-4] not in _VOWELS else name[:-2] + "ь"
+        return stem + ("евна" if female else "евич")
+    if low[-1] in "йь":
+        return name[:-1] + ("евна" if female else "евич")
+    if low[-1] in "ая":
+        return name[:-1] + ("ична" if female else "ич")
+    if low[-1] in _VOWELS:
+        return ""
+    if low[-1] in "жшчщц":
+        return name + ("евна" if female else "евич")
+    return name + ("овна" if female else "ович")
+
+
 def display_name(person, native=False, words=None, patronymic=True):
     """Primary (Latin) name, or the native-spelling name when ``native`` and one is recorded.
 

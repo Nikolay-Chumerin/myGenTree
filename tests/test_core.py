@@ -73,6 +73,29 @@ def test_split_patronymic(given, split):
     assert model.split_patronymic(given) == split
 
 
+@pytest.mark.parametrize("father,male,female", [
+    ("Иван", "Иванович", "Ивановна"),
+    ("Юрий Петрович", "Юрьевич", "Юрьевна"),
+    ("Дмитрий", "Дмитриевич", "Дмитриевна"),
+    ("Николай", "Николаевич", "Николаевна"),
+    ("Игорь", "Игоревич", "Игоревна"),
+    ("Никита", "Никитич", "Никитична"),
+    ("Илья", "Ильич", "Ильинична"),
+    ("Лев", "Львович", "Львовна"),
+    ("John", "", ""),
+])
+def test_patronymic_from_father_name(father, male, female):
+    assert (model.patronymic_from(father, "M"), model.patronymic_from(father, "F")) == (male, female)
+
+
+def test_load_drops_alternative_names_that_repeat_the_name(storage):
+    p = model.new_person(given_names="Мария", patronymic="Ивановна", surname="Петрова", birth_surname="Сидорова",
+                         alternative_names=["Петрова Мария Ивановна", "Мария Сидорова", "Маша Петрова",
+                                            "петрова маша", "Мария Ивановна Петрова-Водкина"])
+    storage.save({"schema_version": 1, "people": {p["id"]: p}})
+    assert storage.load()["people"][p["id"]]["alternative_names"] == ["Маша Петрова", "Мария Ивановна Петрова-Водкина"]
+
+
 def test_load_moves_patronymic_out_of_given_names_once(storage):
     old = {k: v for k, v in model.new_person(given_names="Мария Ивановна", surname="Петрова").items() if k != "patronymic"}
     kept = model.new_person(given_names="Анна Ивановна")  # already has the field: left alone

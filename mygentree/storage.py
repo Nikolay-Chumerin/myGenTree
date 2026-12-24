@@ -115,6 +115,8 @@ def normalize_tree(tree):
             full.update(record)
             if coll == "people" and "patronymic" not in record:  # trees saved before the field existed
                 full["given_names"], full["patronymic"] = model.split_patronymic(full["given_names"])
+            if coll == "people":
+                full["alternative_names"] = model.distinct_alternative_names(full)
             full["id"] = rid
             tree[coll][rid] = full
     return tree

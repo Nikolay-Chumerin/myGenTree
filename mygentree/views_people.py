@@ -200,7 +200,10 @@ def person_edit(pid):
         save(tree)
         flash(_("Person saved."))
         return redirect(url_for("people.person_view", pid=pid))
-    return render_template("person_edit.html", person=person, tree=tree, is_new=False)
+    father = tree_ops.father_of(tree, pid)
+    hint = {sex: model.patronymic_from(father["given_names"], sex) for sex in ("M", "F")} if father else {}
+    return render_template("person_edit.html", person=person, tree=tree, is_new=False,
+                           patronymic_hint=hint if hint.get("M") else None)
 
 
 @bp.route("/people/<pid>/delete", methods=["GET", "POST"])
@@ -345,6 +348,10 @@ def person_relate(pid):
             else:
                 fam = tree_ops.find_or_create_family(tree, [pid])
             tree_ops.add_child(tree, fam["id"], other["id"], relation)
+            if created and not other["patronymic"] and other["sex"] in ("M", "F"):
+                father = tree_ops.father_of(tree, other["id"])
+                if father:
+                    other["patronymic"] = model.patronymic_from(father["given_names"], other["sex"])
         else:
             abort(400, "unknown role")
     except ValueError as exc:

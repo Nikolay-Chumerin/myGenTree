@@ -15,6 +15,13 @@ def families_as_child(tree, person_id):
             if any(c["person_id"] == person_id for c in f["children"])]
 
 
+def father_of(tree, person_id):
+    """The male parent, preferring a birth father over adoptive/step ones; None if unknown."""
+    fathers = [(rel != "birth", pid) for pid, rel in parents_of(tree, person_id)
+               if pid in tree["people"] and tree["people"][pid]["sex"] == "M"]
+    return tree["people"][min(fathers)[1]] if fathers else None
+
+
 def parents_of(tree, person_id):
     """Return list of (parent_id, relation) pairs."""
     out = []
