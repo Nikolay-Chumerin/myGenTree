@@ -10,11 +10,12 @@
   are not exported to GEDCOM (they travel with the ZIP backup instead).
   Duplicate detection is name + birth year only and never merges automatically.
 - **Tree view.** Ancestors and descendants together around one person (no fan chart); layout is a simple
-  generational tree without collision-free routing for very wide generations. Printing uses the
-  browser's print dialog; no PDF export.
+  generational tree without collision-free routing for very wide generations. Printing the graph uses the
+  browser's print dialog; for a document, use **Report** (linked list of people as HTML, Markdown, DOCX or PDF).
 - **Dates.** Stored verbatim; only GEDCOM-style forms (plus ISO `YYYY-MM-DD`) are understood for sorting/validation.
   Non-Gregorian calendars are kept as text.
 - **Search** is substring matching on names; no fuzzy/soundex search.
 - **Translation** covers the interface; GEDCOM import warnings and validation messages stay in English.
 - **No HTTPS in the container.** Terminate TLS at the Synology reverse proxy.
 - **No automated backup rotation**; `data/backups/` grows until pruned.
+- **Report** labels follow the current UI language; living people are not filtered out, so check a report before sharing it.

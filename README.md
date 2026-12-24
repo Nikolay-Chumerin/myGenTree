@@ -94,6 +94,7 @@ python3 -m pytest
 - [docs/backup-restore.md](docs/backup-restore.md) – backups, restore, manual recovery
 - [docs/synology.md](docs/synology.md) – Synology DS918+ (DSM 7) deployment
 - [docs/limitations.md](docs/limitations.md) – known limitations
+- [docs/replication-prompt.md](docs/replication-prompt.md) – prompt for an AI agent to rebuild the system from scratch
 
 ## Security notes
 

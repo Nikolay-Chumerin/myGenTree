@@ -1,0 +1,257 @@
+# Prompt: rebuild myGenTree from scratch
+
+Paste everything below the line into a capable coding agent (Claude Opus class) running in an empty
+repository on a Linux machine with Python 3.12, git and Docker. It describes the current myGenTree
+system: behaviour, data formats and the lessons already learned, not the code line by line.
+
+---
+
+You are a senior full-stack engineer. Build **myGenTree**, a private, self-hosted family-tree web
+application for one household, in this repository. Deliver a working, tested product, not a mock-up.
+
+## Working rules
+
+- Before coding, state your assumptions and a short plan, with a verifiable check for each step. Then implement
+  in vertical slices, run the tests after every slice and iterate until they pass. Never claim
+  something works without having run it.
+- Prefer the simplest design that meets the spec. Do not add ORMs, service layers, plugin systems or
+  speculative options. Keep functions small and names explicit. Readability is the main quality goal.
+- Commit after each coherent step with a descriptive message and no AI or co-author attribution.
+
+## Stack and hard constraints
+
+- Python 3.12, Flask, Jinja2 server-rendered pages, minimal vanilla JS, `waitress` as the server,
+  `fpdf2` for PDF only. Pin direct dependencies (`requirements.txt`; `requirements-dev.txt` adds pytest).
+- No database (no SQLite either), SPA framework, Node build, CDN, external API, telemetry or web fonts.
+  Every asset is served locally. The app makes no outbound network calls.
+- One Docker container (pinned `python:3.12.x-slim-bookworm`, linux/amd64 for a Synology DS918+ on DSM 7).
+
+## Layout
+
+```
+mygentree/
+  __init__.py      create_app(), config_from_env(), Jinja globals, /healthz, __version__
+  __main__.py      CLI: serve | init [--force] | hash-password; .env discovery
+  model.py         plain-dict entities, constructors, name/patronymic/portrait-name helpers
+  dates.py         GEDCOM date parser → ParsedDate(sort_key, display(words), year…)
+  storage.py       Storage(data_dir): load/save (atomic, locked), backups, path helpers
+  tree_ops.py      relationship queries & edits, generations() BFS, family_graph() for the tree view
+  validation.py    validate_tree() → [(level, message)]
+  gedcom.py        parse/import/export GEDCOM; merge.py: match + resolve external trees
+  report.py        format-neutral readable report; report_formats.py: HTML/MD/DOCX/PDF renderers
+  auth.py          login/logout/prefs, CSRF, login_required, local_url(), web_url()
+  forms.py         form parsing/cleaning, uploaded_file(); i18n.py: _(), _n(), TRANSLATIONS["ru"]
+  views_people.py  people, families, sources, tree, portraits; views_data.py: media, GEDCOM,
+                   report, backup/restore, settings
+  templates/  static/ (app.css, tree.js, favicon.svg)  sample_tree.json (fictional)
+tests/ (test_core.py, test_gedcom.py, test_web.py, conftest.py, fixtures/*.ged)
+docs/ (schema, gedcom, backup-restore, synology, limitations)  Dockerfile compose.yaml .env.example
+```
+
+The modules model, dates, storage, tree_ops, validation, gedcom, merge, report and report_formats
+**must not import Flask**. The web layer is a thin shell around them.
+
+## Data model (`data/tree.json`, `schema_version: 1`)
+
+One UTF-8 JSON document with `indent=2`, sorted keys and a trailing newline. It is written to a temp
+file, fsynced, then moved into place with `os.replace` under a process-wide `threading.Lock`. On load,
+missing keys get defaults and other schema versions are rejected. Top level: `people`, `families`,
+`sources` and `media` (each a dict keyed by UUID4), plus `gedcom_unknown_records` (raw line lists).
+
+- **Person**:
+  - `id`, `given_names`, `patronymic`, `surname`, `birth_surname`, `native_given_names`,
+    `native_surname`
+  - `alternative_names[]`, `sex` (`M|F|X|U|""`), `events[]`, `notes`, `sources[]` (citations),
+    `media[]` (ids)
+  - `living` (bool), `portrait` (basename), `portrait_crop` ({x, y, zoom, ratio} or {})
+  - `gedcom_id`, `gedcom_extra[]` (raw unknown sub-lines)
+- **Family**: `id`, `partners[]` (0–2), `children[]` of `{person_id, relation: birth|adopted|foster|step}`,
+  `events[]`, `notes`, `sources[]`, `media[]`, `gedcom_id`, `gedcom_extra[]`.
+- **Event**: `{type, description, date, place, notes, sources[]}`.
+  - Person types: BIRT DEAT BURI CHR RESI OCCU EVEN.
+  - Family types: MARR DIV ENGA EVEN.
+- **Citation** `{source_id, page, notes}`. **Source** `{id, title, citation, repository, url, notes}`.
+- **Media** `{id, path (basename in data/media), title, mime_type}`. Allowed media types: jpg, png,
+  gif, webp, pdf. Check both the extension and the MIME type.
+- Data dir: `tree.json`, `media/<uuid>.<ext>`, `portraits/<Given_Surname>_<birth date>.<ext>` (with a
+  `-2` suffix on collisions; renamed when the name or birth date changes), `backups/tree-<UTC stamp>-<label>.json`, `tmp/`.
+- **Dates are stored verbatim.** Parse for sorting, validation and display only:
+  - `[[day] MON] year`, ISO `YYYY-MM[-DD]`, `ABT/CAL/EST`, `BEF/AFT`, `BET x AND y`, `FROM x TO y`,
+    `B.C.`, dual years `1700/01`, `(free text)`.
+  - Unparseable values are kept and reported as warnings.
+  - Display uses localized month and qualifier words.
+- **Patronymic**:
+  - Migrate on load: a last given name with a patronymic suffix (-вич, -вна, -ична, -ич, -ovich,
+    -evna…) moves to `patronymic`.
+  - The edit form suggests male and female forms from the father's given name.
+- Alternative names that only repeat words already present in the main name are dropped on load.
+
+## Validation (`validate_tree`)
+
+- **Errors**:
+  - dangling references; duplicate ids;
+  - a person as their own parent, partner or child; ancestry cycles; duplicate edges;
+  - more than 2 partners; media paths escaping `media/`; missing required fields.
+- **Warnings**: unparseable dates, implausible ages or orderings (death before birth, parent too
+  young or old). Warnings never block saving.
+- Every import, restore or merge is applied only if the resulting tree has no errors. Otherwise
+  nothing changes.
+
+## Features and pages (all require login except /login and /healthz)
+
+- `/` opens the interactive tree for the oldest ancestor. `/overview` is the dashboard (counts,
+  validation summary, link to the tree).
+- **Tree** (`/tree?focus=&depth=`):
+  - Data comes from `tree_ops.family_graph`; `tree.js` renders SVG.
+  - Shows ancestors and descendants together, in a horizontal or vertical layout.
+  - Large branches start folded and expand on click; transitions are animated.
+  - Pan with the left or middle mouse button and the wheel; each card has an edit shortcut.
+  - Partner links open the partner's tree. Deceased people get a black mourning ribbon.
+  - Also render an accessible nested-list outline and a no-JS fallback.
+  - Depth defaults to 3, maximum 8.
+- **People**: list with substring search (surname-first, sorted), profile, create/edit/delete.
+  - Delete asks for confirmation, removes the person from every family and drops empty families.
+    It also deletes media used only by that person, along with their files.
+  - Quick relate form: add a new or existing parent, partner or child, with relation type. A new
+    child gets the patronymic filled in.
+  - Event table editor with sources and pages.
+- **Portraits**: one per person.
+  - Upload, use an attached image as the portrait, delete.
+  - The profile has an *Adjust* dialog: drag the focal point and zoom, stored as `portrait_crop`.
+  - Shown on the profile, in lists and on tree cards.
+- **Families**: edit partners, children (with relation), events and notes; unlink a member; merge
+  one of a person's unions into another of their unions; delete with confirmation.
+- **Sources**: list, create, edit and delete; citations referencing a deleted source are removed.
+  - A source URL is rendered as a link **only if** its scheme is http or https.
+- **Media**: upload attached to a person or family, served only through an authenticated route,
+  delete (removes references and the file).
+- **GEDCOM import** (5.5/5.5.1; GEDCOM 7 best effort with a warning):
+  - Upload → preview: counts, warnings with line numbers, likely duplicates by normalized name
+    plus birth year.
+  - Then choose *Add* (everything new, never auto-merge), *Merge* or *Replace* (backup first).
+  - Decode UTF-8 (BOM allowed), else Latin-1. CONC/CONT and note records are supported.
+  - `PEDI` and `_PEDI` map to the child relation; `_LIVING` maps to `living`, otherwise living is
+    guessed (no death or burial and born less than 110 years ago).
+  - Unknown sub-tags are kept in `gedcom_extra`; unknown level-0 records in `gedcom_unknown_records`.
+  - Name placeholders such as `?` or `(1)` are dropped.
+  - Pending imports are stored under `data/tmp/<32-hex token>.json`.
+- **Merge** (two review screens):
+  1. Match imported people to existing ones.
+     - Candidates share the first given name and any surname variant (current, maiden or native).
+     - Rank them by year, sex and field agreement; a contradiction counts heavily against.
+     - Preselect the best match; offer "add as new".
+  2. Resolve differing fields per matched pair (both values shown, or type a merged value).
+     - Notes default to both texts joined.
+  - Everything else is unioned: events, alternative names, citations and media; sources are
+    deduplicated by title.
+  - Families are joined by the same partners, or a subset of them plus a shared child.
+  - Write a `pre-merge` backup first.
+- **GEDCOM export**:
+  - Scope: all, ancestors of X, or descendants of X (partners included).
+  - Output: UTF-8 5.5.1 with HEAD (GEDC 5.5.1, CHAR UTF-8, a SUBM), TRLR, and CONC/CONT at 200
+    characters.
+  - Reuse original xrefs, otherwise `@I1@/@F1@/@S1@/@M1@`. Emit `_LIVING` and `_PEDI` (for step).
+  - Write preserved extras only in a full export.
+  - Include a syntax validator for tests. Import → export → import must preserve every mapped field.
+- **Readable report** (`/report`, also linked from each profile with `?focus=`):
+  - Scope: all, ancestors, descendants, or relatives (blood relatives plus partners).
+  - Optional generation limit (blank means unlimited, maximum 99).
+  - Fields: dates and relatives (parents, partners, children) by default. Optional: places,
+    siblings, other events and unions, other names, notes, sources. Names are always included.
+  - Formats: self-contained HTML, Markdown, DOCX and PDF.
+  - Output is a numbered list grouped under "Generation −2, −1, 0, +1…" (a single list for scope
+    all); the focus person comes first, then people in surname order.
+  - Every relative inside the report is a link to that person's entry: HTML ids, Markdown
+    `<a id>` anchors, DOCX bookmarks with `w:hyperlink w:anchor`, PDF internal links. Relatives
+    outside the report are plain text.
+  - DOCX is hand-written WordprocessingML in a zip, with no extra dependency.
+  - PDF uses fpdf2 with a Unicode TTF: `PDF_FONT`, else the DejaVu, Liberation or Arial paths.
+    With no font, return a translated 400. The Docker image installs `fonts-dejavu-core`.
+  - Labels use the UI language and must be grammatically neutral (Birth/Death, not Born/Died).
+- **Backup**:
+  - Download `tree.json` or a ZIP with tree, media and portraits.
+  - Restore from JSON or ZIP, validated before applying, with a `pre-restore` backup.
+  - ZIP restore accepts only `tree.json`, `media/<basename>` and `portraits/<basename>` entries.
+    It rejects `..`, slashes, dot-files, total uncompressed size over the limit, and non-UTF-8
+    `tree.json`.
+- **Settings/about**: app and schema version, data dir, validation report, "Load sample tree"
+  (with a `pre-sample` backup).
+
+## UI, i18n, theme
+
+- Restrained, responsive, accessible design: semantic HTML, labelled controls, keyboard use, good
+  contrast. Use your own visual design, not geni.com's.
+- Dark (default) and light themes; Russian (default) and English. Both are stored in cookies via
+  `POST /prefs`.
+- All UI strings use `_("English")`, with entries in `TRANSLATIONS["ru"]`. Counts use
+  `_n(singular, plural, n)` with Russian one/few/many forms. Sex-dependent words go through helpers
+  (жив/жива, умер/умерла).
+- In Russian, native-script names are shown first. Names display as given + patronymic + surname,
+  with the maiden name in brackets.
+
+## Security (each item needs a test)
+
+- One admin account from env: `ADMIN_USERNAME`, plus `ADMIN_PASSWORD_HASH` (Werkzeug scrypt) or a
+  dev-only `ADMIN_PASSWORD`. No registration and no password reset.
+- Session cookies are HttpOnly and SameSite=Lax; `SESSION_COOKIE_SECURE` is set from env.
+- A session CSRF token is required on every POST, using a hidden field from a shared macro.
+- `next` and `back` redirect targets pass through `local_url()`. Reject schemes, hosts, `//` and
+  backslash variants.
+- Autoescape everywhere; never render user URLs unless they are http or https.
+- Uploads: allow-listed extension that agrees with the MIME type, server-generated names,
+  `MAX_UPLOAD_MB` request limit, 2 MB form memory limit.
+- All file access goes through Storage path helpers that refuse to escape their directory.
+- Logs contain no passwords or personal details.
+
+## Configuration and CLI
+
+- Settings come only from environment variables: SECRET_KEY, ADMIN_USERNAME,
+  ADMIN_PASSWORD_HASH, ADMIN_PASSWORD, SESSION_COOKIE_SECURE, MAX_UPLOAD_MB,
+  MAX_ZIP_UNCOMPRESSED_MB, DATA_DIR, HOST, PORT, LOG_LEVEL, PDF_FONT and ENV_FILE. Document each one in
+  README and `.env.example`.
+- Without a SECRET_KEY, use a random key and log a warning.
+- `.env` lookup order: `$ENV_FILE`, `./.env`, `~/.config/mygentree/.env` (respect XDG). Real
+  environment variables take precedence. A relative or default DATA_DIR resolves next to the file
+  that was used.
+- `pyproject.toml` (setuptools, package data for templates, static and the sample) defines the
+  console script `mygentree`. `pipx install .` then provides the command anywhere.
+- `mygentree init` writes the per-user `.env` with mode 600: generated SECRET_KEY, prompted username,
+  password hash, `DATA_DIR=~/.local/share/mygentree`, `HOST=127.0.0.1`.
+- `mygentree hash-password` prints a single-quoted line for `.env`.
+- Unknown arguments print the usage text.
+
+## Deployment
+
+- Dockerfile:
+  - non-root uid 10001, `DATA_DIR=/app/data`, `VOLUME /app/data`, `EXPOSE 8080`;
+  - HEALTHCHECK on `/healthz` using Python urllib;
+  - no runtime data in the image.
+- `compose.yaml`: one service, `restart: unless-stopped`, `${DATA_PATH}:/app/data`,
+  `${HOST_PORT}:8080`, `env_file: .env`, `platform: linux/amd64`.
+- `docs/synology.md`, exact DSM 7 Container Manager steps:
+  - shared folder; project folder with compose and `.env`; build;
+  - verify health; LAN access only; update without data loss;
+  - back up with Hyper Backup; optional HTTPS reverse proxy.
+
+## Tests and acceptance
+
+- Write pytest tests alongside each feature:
+  - storage atomicity and determinism; the date grammar; validation rules;
+  - relationship edits without dangling references;
+  - GEDCOM fixtures (5.5.1, extras, PEDI, CONC/CONT, Latin-1) and the round trip;
+  - merge matching and resolution;
+  - report scopes, links pointing only to existing anchors in every format, the PDF font error;
+  - web flows through the Flask test client with the `lang=en` cookie;
+  - auth, CSRF, open redirects, XSS via source URL, path traversal, upload limits, unsafe ZIPs,
+    restore of invalid data leaving the tree untouched;
+  - `.env` discovery.
+- Done means all of the following hold:
+  - `python -m pytest` is green;
+  - the app starts on an empty data dir, and the sample loads and can be browsed;
+  - the Docker image builds and passes its health check;
+  - data survives a container restart;
+  - the README commands have been executed as written;
+  - the repository contains no credentials or runtime data.
+- Finish with a report: features, architecture and dependency choices, exact test and build
+  output, known limitations (single user, whole-file JSON rewrite per change, ANSEL approximated,
+  GEDCOM media files not copied, no backup rotation), and startup instructions.
