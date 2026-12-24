@@ -231,12 +231,20 @@ def merge_apply(token):
     return render_template("merge_result.html", merged=merged, added=added)
 
 
+# ---------- export: readable report and GEDCOM on one page ----------
+
+@bp.get("/export")
+def export_page():
+    return render_template("export.html", people=tree_ops.search_people(load(), ""),
+                           focus=request.args.get("focus", ""), scopes=report.SCOPES, fields=report.FIELDS,
+                           default_fields=report.DEFAULT_FIELDS, formats=report_formats.FORMATS)
+
+
 @bp.route("/gedcom/export", methods=["GET", "POST"])
 def gedcom_export():
-    tree = load()
-    people = tree_ops.search_people(tree, "")
     if request.method == "GET":
-        return render_template("gedcom_export.html", people=people)
+        return redirect(url_for("data.export_page", **request.args))
+    tree = load()
     scope = request.form.get("scope", "all")
     focus = request.form.get("focus", "")
     if scope not in ("all", "ancestors", "descendants"):
@@ -248,16 +256,11 @@ def gedcom_export():
                     headers={"Content-Disposition": f'attachment; filename="mygentree-{scope}-{_stamp()}.ged"'})
 
 
-# ---------- human-readable report ----------
-
 @bp.route("/report", methods=["GET", "POST"])
 def report_export():
-    tree = load()
-    people = tree_ops.search_people(tree, "")
     if request.method == "GET":
-        return render_template("report.html", people=people, focus=request.args.get("focus", ""),
-                               scopes=report.SCOPES, fields=report.FIELDS, default_fields=report.DEFAULT_FIELDS,
-                               formats=report_formats.FORMATS)
+        return redirect(url_for("data.export_page", **request.args))
+    tree = load()
     form = request.form
     scope, fmt, focus = form.get("scope", "all"), form.get("format", "html"), form.get("focus", "")
     fields = form.getlist("fields")

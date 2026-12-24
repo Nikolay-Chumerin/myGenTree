@@ -1,6 +1,6 @@
 {% extends "base.html" %}
 {% from "_macros.html" import csrf, person_select %}
-{% block title %}{{ _("Report") }}{% endblock %}
+{% block title %}{{ _("Export") }}{% endblock %}
 {% block content %}
 {% set scope_labels = {"all": _("Entire tree"), "ancestors": _("Ancestors of the focus person, with their partners"),
                        "descendants": _("Descendants of the focus person, with their partners"),
@@ -11,10 +11,11 @@
                        "events": _("Other events and unions"), "names": _("Other names"), "notes": _("Notes"),
                        "sources": _("Sources")} %}
 {% set format_labels = {"html": "HTML", "md": "Markdown", "docx": _("Word (DOCX)"), "pdf": "PDF"} %}
-<div class="page-head"><div><p class="eyebrow">{{ _("Export") }}</p><h1>{{ _("Readable report") }}</h1></div></div>
+<div class="page-head"><div><h1>{{ _("Export") }}</h1></div></div>
 <section class="card narrow">
+  <h2>{{ _("Readable report") }}</h2>
   <p class="hint">{{ _("A numbered list of people, grouped by generation, with links between relatives inside the document.") }}</p>
-  <form method="post" class="stack">
+  <form method="post" action="{{ url_for('data.report_export') }}" class="stack">
     {{ csrf() }}
     <fieldset class="choice"><legend>{{ _("Scope") }}</legend>
       {% for s in scopes %}
@@ -37,6 +38,20 @@
       {% endfor %}
     </fieldset>
     <button class="btn btn-primary" type="submit">{{ _("Download report") }}</button>
+  </form>
+</section>
+<section class="card narrow">
+  <h2>{{ _("GEDCOM 5.5.1") }}</h2>
+  <p class="hint">{{ _("For other genealogy programs. Output is UTF-8 GEDCOM 5.5.1. Living-person flags and step relationships are written with custom") }} <code>_LIVING</code> / <code>_PEDI</code> {{ _("tags; see the compatibility notes in") }} <code>docs/gedcom.md</code>.</p>
+  <form method="post" action="{{ url_for('data.gedcom_export') }}" class="stack">
+    {{ csrf() }}
+    <fieldset class="choice"><legend>{{ _("Scope") }}</legend>
+      <label class="check"><input type="radio" name="scope" value="all" checked> {{ _("Entire tree") }}</label>
+      <label class="check"><input type="radio" name="scope" value="ancestors"> {{ _("Ancestors of the focus person (and the person)") }}</label>
+      <label class="check"><input type="radio" name="scope" value="descendants"> {{ _("Descendants of the focus person (and their partners' unions)") }}</label>
+    </fieldset>
+    {{ person_select('focus', people, label=_('Focus person (for ancestors / descendants)'), selected=focus) }}
+    <button class="btn btn-primary" type="submit">{{ _("Download .ged") }}</button>
   </form>
 </section>
 {% endblock %}

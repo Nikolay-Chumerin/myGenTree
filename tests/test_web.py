@@ -148,7 +148,7 @@ def test_session_cookie_flags(app, anon):
 # ---------- pages render with empty and seeded data ----------
 
 @pytest.mark.parametrize("url", ["/", "/tree", "/people", "/people/new", "/sources", "/gedcom/import",
-                                 "/gedcom/export", "/backup", "/settings"])
+                                 "/export", "/backup", "/settings"])
 def test_pages_render_on_empty_tree(client, url):
     r = client.get(url)
     assert r.status_code == 200, r.get_data(as_text=True)[:500]
@@ -778,10 +778,11 @@ def test_unknown_partner_can_be_specified_and_unions_merged(app, client):
     assert post(client, f"/families/{stranger['id']}/merge", into=solo["id"], person_id=dad["id"]).status_code == 400
 
 
-def test_report_page_preselects_focus_person(app, client):
+def test_export_page_preselects_focus_person(app, client):
     tree, gp, p, c = seeded(app)
-    html = client.get(f"/report?focus={p['id']}").get_data(as_text=True)
-    assert f'value="{p["id"]}" selected' in html
+    html = client.get(f"/export?focus={p['id']}").get_data(as_text=True)
+    assert html.count(f'value="{p["id"]}" selected') == 2  # report and GEDCOM forms
+    assert 'action="/report"' in html and 'action="/gedcom/export"' in html
     assert 'name="fields" value="dates" checked' in html and 'name="fields" value="notes" >' in html
 
 
@@ -803,3 +804,9 @@ def test_report_rejects_bad_options(app, client, change):
     tree, gp, p, c = seeded(app)
     data = {"scope": "ancestors", "focus": c["id"], "format": "md", "fields": "dates", **change}
     assert post(client, "/report", **data).status_code == 400
+
+
+@pytest.mark.parametrize("old", ["/report", "/gedcom/export"])
+def test_old_export_urls_redirect_to_export_page(client, old):
+    r = client.get(f"{old}?focus=x")
+    assert r.status_code == 302 and r.headers["Location"].endswith("/export?focus=x")

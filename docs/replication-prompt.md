@@ -154,7 +154,10 @@ missing keys get defaults and other schema versions are rejected. Top level: `pe
   - Reuse original xrefs, otherwise `@I1@/@F1@/@S1@/@M1@`. Emit `_LIVING` and `_PEDI` (for step).
   - Write preserved extras only in a full export.
   - Include a syntax validator for tests. Import → export → import must preserve every mapped field.
-- **Readable report** (`/report`, also linked from each profile with `?focus=`):
+- **Export page** (`/export`, linked from each profile with `?focus=`, which preselects the person): one
+  page with two forms, a readable report (POST `/report`) and GEDCOM (POST `/gedcom/export`). GET on
+  those two URLs redirects to `/export`.
+- **Readable report**:
   - Scope: all, ancestors, descendants, family (parents, siblings, partners and descendants), or
     relatives (blood relatives plus partners). Ancestors and descendants also include the partners of
     everyone included, at the same generation.

@@ -232,11 +232,11 @@ TRANSLATIONS: dict[str, dict[str, str]] = {"ru": {
     "Browse people": "К списку людей", "Validation report": "Отчёт проверки", "Import rejected": "Импорт отклонён",
     "This import preview has expired. Upload the file again.": "Предварительный просмотр устарел. Загрузите файл ещё раз.",
     # gedcom export
-    "Export GEDCOM": "Экспорт GEDCOM", "Export GEDCOM 5.5.1": "Экспорт GEDCOM 5.5.1", "Scope": "Область",
+    "Scope": "Область",
     "Entire tree": "Всё дерево", "Ancestors of the focus person (and the person)": "Предки выбранного человека (и сам человек)",
     "Descendants of the focus person (and their partners' unions)": "Потомки выбранного человека (и союзы их партнёров)",
     "Focus person (for ancestors / descendants)": "Человек (для предков / потомков)",
-    "Output is UTF-8 GEDCOM 5.5.1. Living-person flags and step relationships are written with custom": "Результат — GEDCOM 5.5.1 в UTF-8. Флаги живых людей и сводное родство записываются пользовательскими тегами",
+    "For other genealogy programs. Output is UTF-8 GEDCOM 5.5.1. Living-person flags and step relationships are written with custom": "Для других генеалогических программ. Результат — GEDCOM 5.5.1 в UTF-8. Флаги живых людей и сводное родство записываются пользовательскими тегами",
     "tags; see the compatibility notes in": "— см. примечания о совместимости в файле", "Download .ged": "Скачать .ged",
     # backup
     "Backup & restore": "Резервные копии и восстановление", "Portability": "Переносимость", "Download": "Скачать",
@@ -323,7 +323,7 @@ TRANSLATIONS: dict[str, dict[str, str]] = {"ru": {
     "Birth": "Рождение", "Death": "Смерть", "Burial": "Погребение", "Christening": "Крещение", "Residence": "Место жительства",
     "Occupation": "Занятие", "Other event": "Другое событие", "Marriage": "Брак", "Divorce": "Развод", "Engagement": "Помолвка",
     # readable report
-    "Report": "Отчёт", "Readable report": "Отчёт для чтения", "Format": "Формат", "Include": "Включить",
+    "Readable report": "Отчёт для чтения", "Format": "Формат", "Include": "Включить",
     "A numbered list of people, grouped by generation, with links between relatives inside the document.":
         "Нумерованный список людей по поколениям со ссылками между родственниками внутри документа.",
     "Ancestors of the focus person, with their partners": "Предки выбранного человека и их супруги",

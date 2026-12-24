@@ -51,7 +51,7 @@
   <div class="hero-actions">
     <a class="btn btn-primary" href="{{ url_for('people.tree_view', focus=person.id) }}">{{ _("Show in tree") }}</a>
     <a class="btn" href="{{ url_for('people.person_edit', pid=person.id) }}">{{ _("Edit") }}</a>
-    <a class="btn" href="{{ url_for('data.report_export', focus=person.id) }}">{{ _("Report") }}</a>
+    <a class="btn" href="{{ url_for('data.export_page', focus=person.id) }}">{{ _("Export") }}</a>
     <a class="btn btn-danger-ghost" href="{{ url_for('people.person_delete', pid=person.id) }}">{{ _("Delete") }}</a>
   </div>
 </div>
