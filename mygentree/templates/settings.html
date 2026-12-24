@@ -1,9 +1,24 @@
 {% extends "base.html" %}
-{% from "_macros.html" import csrf %}
+{% from "_macros.html" import csrf, person_select %}
 {% block title %}{{ _("Settings & about") }}{% endblock %}
 {% block content %}
 <div class="page-head"><div><p class="eyebrow">{{ _("About") }}</p><h1>{{ _("Settings") }}</h1></div></div>
 <div class="grid-2">
+  <section class="card">
+    <h2>{{ _("Tree options") }}</h2>
+    <form method="post" action="{{ url_for('data.save_settings') }}" class="stack">
+      {{ csrf() }}
+      {{ person_select('start_person', people, label=_('Start person (the tree opens on them)'), selected=tree.start_person) }}
+      <p class="hint">{{ _("Leave empty to start from the oldest root ancestor.") }}</p>
+      {% set life_labels = {"none": _("Show nothing"), "deceased": _("Show only “deceased”"), "both": _("Show “living” or “deceased”")} %}
+      <fieldset class="choice"><legend>{{ _("Life status on profiles, lists and tree cards") }}</legend>
+        {% for m in life_status_modes %}
+        <label class="check"><input type="radio" name="life_status" value="{{ m }}" {% if m == settings().life_status %}checked{% endif %}> {{ life_labels[m] }}</label>
+        {% endfor %}
+      </fieldset>
+      <button class="btn btn-primary" type="submit">{{ _("Save") }}</button>
+    </form>
+  </section>
   <section class="card">
     <h2>{{ _("This installation") }}</h2>
     <dl class="facts">

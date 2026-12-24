@@ -21,6 +21,7 @@
   var portraitUrl = document.currentScript.dataset.portraitUrl;
   var treeUrl = document.currentScript.dataset.treeUrl;
   var T = JSON.parse(stage.dataset.i18n || "{}");
+  var lifeStatus = stage.dataset.lifeStatus || "deceased";  /* none | deceased | both (Settings) */
   function tr(key) { return T[key] !== undefined ? T[key] : key; }
 
   var CARD_W = 200, BASE_H = 56, CARD_H = BASE_H, NAME_LINE_H = 17, COL_GAP = 90, ROW_GAP = 18, UNION_H = 16, MIN_VIEW_W = 1100, TOP = 56; /* TOP clears the toolbar */
@@ -311,7 +312,7 @@
     var clip = el("clipPath", { id: clipId }, defs);
     el("rect", { x: 0.5, y: 0.5, width: CARD_W - 1, height: CARD_H - 1, rx: 5.5, ry: 5.5 }, clip);
     el("rect", { x: 0.5, y: 0.5, width: 5, height: CARD_H - 1, "class": "card-accent", "clip-path": "url(#" + clipId + ")" }, g);
-    if (n.deceased) {
+    if (n.deceased && lifeStatus !== "none") {
       /* mourning ribbon: double black band across the top-left corner, clipped to the card */
       el("path", { d: "M-3 13 L13 -3 M-3 21 L21 -3", "class": "mourning", "clip-path": "url(#" + clipId + ")" }, g);
     }
@@ -342,7 +343,7 @@
     });
     var dates = el("text", { x: tx, y: CARD_H - 13, "class": "dates" }, g);
     var death = n.death || (n.deceased ? "†" : "");
-    var span = (n.birth || "") + ((n.birth || death) ? " – " : "") + (death || (n.living ? tr(n.sex === "F" ? "living (female)" : "living") : ""));
+    var span = (n.birth || "") + ((n.birth || death) ? " – " : "") + (death || (n.living && lifeStatus === "both" ? tr(n.sex === "F" ? "living (female)" : "living") : ""));
     dates.textContent = span.length > maxDates ? span.slice(0, maxDates - 1) + "…" : span;
     if (n.relation && n.relation !== "birth") {
       var tag = el("text", { x: CARD_W - 26, y: 14, "class": "rel", "text-anchor": "end" }, g);

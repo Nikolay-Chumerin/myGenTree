@@ -57,7 +57,9 @@ The modules model, dates, storage, tree_ops, validation, gedcom, merge, kinship,
 One UTF-8 JSON document with `indent=2`, sorted keys and a trailing newline. It is written to a temp
 file, fsynced, then moved into place with `os.replace` under a process-wide `threading.Lock`. On load,
 missing keys get defaults and other schema versions are rejected. Top level: `people`, `families`,
-`sources` and `media` (each a dict keyed by UUID4), plus `gedcom_unknown_records` (raw line lists).
+`sources` and `media` (each a dict keyed by UUID4), plus `gedcom_unknown_records` (raw line lists)
+and `start_person` (one person id or "": the tree-wide start node, not a per-person flag; dropped on
+load if dangling and cleared when that person is deleted).
 
 - **Person**:
   - `id`, `given_names`, `patronymic`, `surname`, `birth_surname`, `native_given_names`,
@@ -100,14 +102,15 @@ missing keys get defaults and other schema versions are rejected. Top level: `pe
 
 ## Features and pages (all require login except /login and /healthz)
 
-- `/` opens the interactive tree for the oldest ancestor. `/overview` is the dashboard (counts,
+- `/` opens the interactive tree for `start_person`, else the oldest named root ancestor. `/overview` is the dashboard (counts,
   validation summary, link to the tree).
 - **Tree** (`/tree?focus=&depth=`):
   - Data comes from `tree_ops.family_graph`; `tree.js` renders SVG.
   - Shows ancestors and descendants together, in a horizontal or vertical layout.
   - Large branches start folded and expand on click; transitions are animated.
   - Pan with the left or middle mouse button and the wheel; each card has an edit shortcut.
-  - Partner links open the partner's tree. Deceased people get a black mourning ribbon.
+  - Partner links open the partner's tree. Deceased people get a black mourning ribbon, subject to
+    the life-status setting.
   - Also render an accessible nested-list outline and a no-JS fallback.
   - Depth defaults to 3, maximum 8.
 - **People**: list with substring search (surname-first, sorted), profile, create/edit/delete.
@@ -189,6 +192,13 @@ missing keys get defaults and other schema versions are rejected. Top level: `pe
     `tree.json`.
 - **Settings/about**: app and schema version, data dir, validation report, "Load sample tree"
   (with a `pre-sample` backup).
+- **Tree options** (form on Settings, POST `/settings`):
+  - Start person (select; empty = automatic), saved in `tree.json`.
+  - Life status: `none` | `deceased` (default) | `both`, saved in `DATA_DIR/settings.json`
+    (validated against allowed values, defaults on any error, read once per request).
+  - The life status controls the "living"/"deceased" pill (sex-agreed: жив/жива, умер/умерла) on
+    profiles and the People list, the "– living" lifespan text, and on tree cards the "living"
+    text and the mourning ribbon. Deceased means there is a death event.
 
 ## UI, i18n, theme
 
@@ -218,7 +228,7 @@ missing keys get defaults and other schema versions are rejected. Top level: `pe
 
 ## Configuration and CLI
 
-- Settings come only from environment variables: SECRET_KEY, ADMIN_USERNAME,
+- Server configuration comes only from environment variables (UI options above excepted): SECRET_KEY, ADMIN_USERNAME,
   ADMIN_PASSWORD_HASH, ADMIN_PASSWORD, SESSION_COOKIE_SECURE, MAX_UPLOAD_MB,
   MAX_ZIP_UNCOMPRESSED_MB, DATA_DIR, HOST, PORT, LOG_LEVEL, PDF_FONT and ENV_FILE. Document each one in
   README and `.env.example`.

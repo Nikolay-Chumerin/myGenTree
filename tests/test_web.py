@@ -810,3 +810,42 @@ def test_report_rejects_bad_options(app, client, change):
 def test_old_export_urls_redirect_to_export_page(client, old):
     r = client.get(f"{old}?focus=x")
     assert r.status_code == 302 and r.headers["Location"].endswith("/export?focus=x")
+
+
+# ---------- tree options: start person and life status ----------
+
+def test_start_person_sets_home_tree_and_is_cleared_on_delete(app, client):
+    tree, gp, p, c = seeded(app)
+    assert 'id="tree-stage"' in client.get("/").get_data(as_text=True)
+    assert f'<option value="{gp["id"]}" selected' in client.get("/tree").get_data(as_text=True)  # root ancestor
+    assert post(client, "/settings", start_person=c["id"], life_status="deceased").status_code == 302
+    assert storage_of(app).load()["start_person"] == c["id"]
+    assert f'<option value="{c["id"]}" selected' in client.get("/").get_data(as_text=True)
+    post(client, f"/people/{c['id']}/delete")
+    assert storage_of(app).load()["start_person"] == ""
+    assert f'<option value="{gp["id"]}" selected' in client.get("/tree").get_data(as_text=True)
+
+
+@pytest.mark.parametrize("data,status", [({"start_person": "nope", "life_status": "both"}, 404),
+                                         ({"start_person": "", "life_status": "sometimes"}, 400)])
+def test_settings_reject_bad_values(app, client, data, status):
+    seeded(app)
+    assert post(client, "/settings", **data).status_code == status
+
+
+@pytest.mark.parametrize("mode,living_shown,deceased_shown,ribbon_mode", [
+    (None, False, True, "deceased"), ("none", False, False, "none"), ("both", True, True, "both")])
+def test_life_status_setting(app, client, mode, living_shown, deceased_shown, ribbon_mode):
+    tree, gp, p, c = seeded(app)
+    gp["events"].append(model.new_event("DEAT", "2001"))
+    c["living"] = True
+    storage_of(app).save(tree)
+    if mode:
+        post(client, "/settings", start_person="", life_status=mode)
+    assert ('<span class="pill">deceased</span>' in client.get(f"/people/{gp['id']}").get_data(as_text=True)) == deceased_shown
+    child = client.get(f"/people/{c['id']}").get_data(as_text=True)
+    assert ('<span class="pill">living</span>' in child) == living_shown
+    assert (" – living" in client.get(f"/people/{p['id']}").get_data(as_text=True)) == living_shown
+    people = client.get("/people").get_data(as_text=True)
+    assert ('<span class="pill">living</span>' in people, '<span class="pill">deceased</span>' in people) == (living_shown, deceased_shown)
+    assert f'data-life-status="{ribbon_mode}"' in client.get("/tree").get_data(as_text=True)

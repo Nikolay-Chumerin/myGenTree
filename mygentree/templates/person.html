@@ -42,7 +42,7 @@
   </dialog>
   {% endif %}
   <div class="profile-title">
-    <p class="eyebrow">{{ _("Person") }} {{ sex_badge(person.sex) }}{% if person.living %} <span class="pill">{{ living_label(person.sex) }}</span>{% endif %}</p>
+    <p class="eyebrow">{{ _("Person") }} {{ sex_badge(person.sex) }}{% set life = life_label(person.living, event_of(person, 'DEAT'), person.sex) %}{% if life %} <span class="pill">{{ life }}</span>{% endif %}</p>
     <h1>{{ display_name(person) }}</h1>
     <p class="lede">{{ lifespan(person) }}
       {% set other = display_name(person, other=true) %}{% if other %}<span class="muted">· {{ other }}</span>{% endif %}

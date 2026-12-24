@@ -4,7 +4,7 @@
 
 {% macro lifespan(p) -%}
   {%- set b = event_of(p, 'BIRT') -%}{%- set d = event_of(p, 'DEAT') -%}
-  {%- if b or d -%}<span class="lifespan">{{ display_date(b.date) if b else '?' }} – {{ (display_date(d.date) or '†') if d else (living_label(p.sex) if p.living else '') }}</span>{%- endif -%}
+  {%- if b or d -%}<span class="lifespan">{{ display_date(b.date) if b else '?' }} – {{ (display_date(d.date) or '†') if d else life_label(p.living, false, p.sex) }}</span>{%- endif -%}
 {%- endmacro %}
 
 {% macro sex_badge(sex) -%}

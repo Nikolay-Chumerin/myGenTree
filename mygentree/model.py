@@ -47,6 +47,7 @@ def empty_tree():
         "sources": {},
         "media": {},
         "gedcom_unknown_records": [],
+        "start_person": "",  # id of the person the tree view opens on; "" = oldest root ancestor
     }
 
 

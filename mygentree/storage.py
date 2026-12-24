@@ -12,12 +12,19 @@ from .model import SCHEMA_VERSION, empty_tree
 
 _write_lock = threading.Lock()
 
+# app-wide display settings kept in settings.json next to tree.json: key -> (allowed values, default)
+SETTINGS = {
+    # which life status to show on profiles, lists and tree cards
+    "life_status": (("none", "deceased", "both"), "deceased"),
+}
+
 
 class Storage:
     def __init__(self, data_dir):
         # absolute: Flask's send_from_directory resolves relative paths against the package, not the cwd
         self.data_dir = Path(data_dir).resolve()
         self.tree_path = self.data_dir / "tree.json"
+        self.settings_path = self.data_dir / "settings.json"
         self.media_dir = self.data_dir / "media"
         self.portrait_dir = self.data_dir / "portraits"
         self.backup_dir = self.data_dir / "backups"
@@ -34,15 +41,31 @@ class Storage:
 
     def save(self, tree):
         tree["schema_version"] = SCHEMA_VERSION
-        data = dumps(tree)
+        self._write_atomic(self.tree_path, dumps(tree))
+
+    def load_settings(self):
+        """Display settings; unknown keys and invalid values fall back to the defaults."""
+        try:
+            stored = json.loads(self.settings_path.read_text(encoding="utf-8"))
+        except (OSError, ValueError):
+            stored = {}
+        if not isinstance(stored, dict):
+            stored = {}
+        return {key: stored[key] if stored.get(key) in allowed else default
+                for key, (allowed, default) in SETTINGS.items()}
+
+    def save_settings(self, settings):
+        self._write_atomic(self.settings_path, dumps(settings))
+
+    def _write_atomic(self, path, data):
         with _write_lock:
-            fd, tmp = tempfile.mkstemp(dir=self.data_dir, prefix=".tree-", suffix=".json.tmp")
+            fd, tmp = tempfile.mkstemp(dir=self.data_dir, prefix=f".{path.stem}-", suffix=".json.tmp")
             try:
                 with os.fdopen(fd, "w", encoding="utf-8") as fh:
                     fh.write(data)
                     fh.flush()
                     os.fsync(fh.fileno())
-                os.replace(tmp, self.tree_path)
+                os.replace(tmp, path)
             finally:
                 if os.path.exists(tmp):
                     os.unlink(tmp)
@@ -125,4 +148,6 @@ def normalize_tree(tree):
                 full["alternative_names"] = model.distinct_alternative_names(full)
             full["id"] = rid
             tree[coll][rid] = full
+    if not isinstance(tree["start_person"], str) or tree["start_person"] not in tree["people"]:
+        tree["start_person"] = ""
     return tree

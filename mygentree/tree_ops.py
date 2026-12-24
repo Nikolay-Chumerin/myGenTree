@@ -281,6 +281,8 @@ def delete_person(tree, person_id):
 
     Returns the removed media records; deleting their files is up to the caller."""
     person = tree["people"].pop(person_id)
+    if tree["start_person"] == person_id:
+        tree["start_person"] = ""
     for fam in list(tree["families"].values()):
         remove_partner(tree, fam["id"], person_id)
         remove_child(tree, fam["id"], person_id)

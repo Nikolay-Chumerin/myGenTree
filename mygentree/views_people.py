@@ -90,7 +90,9 @@ def depth_arg(default=DEFAULT_DEPTH):
 # ---------- dashboard & tree ----------
 
 def default_focus(tree):
-    """Prefer a named person with descendants but no recorded parents (a root ancestor)."""
+    """The chosen start person, else a named person with descendants but no recorded parents (a root ancestor)."""
+    if tree["start_person"] in tree["people"]:
+        return tree["start_person"]
     people = tree_ops.search_people(tree, "")
     roots = [p for p in people if p["surname"] and not tree_ops.parents_of(tree, p["id"])
              and tree_ops.children_of(tree, p["id"])]
@@ -101,7 +103,7 @@ def default_focus(tree):
 
 @bp.get("/")
 def home():
-    """Start page: the tree of the oldest ancestor, or the dashboard while the register is empty."""
+    """Start page: the tree of the start person (Settings), or the dashboard while the register is empty."""
     return tree_view() if load()["people"] else dashboard()
 
 

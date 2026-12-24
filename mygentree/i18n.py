@@ -36,7 +36,7 @@ def current_theme() -> str:
 
 
 # English source strings that carry a disambiguating suffix and need it stripped.
-ENGLISH_FORMS = {"living (female)": "living", "Living (male)": "Living", "Living (female)": "Living",
+ENGLISH_FORMS = {"living (female)": "living", "deceased (female)": "deceased", "Living (male)": "Living", "Living (female)": "Living",
                  "Deceased (male)": "Deceased", "Deceased (female)": "Deceased"}
 # person status -> (neutral, male, female) source strings
 STATUS_FORMS = {"living": ("Living", "Living (male)", "Living (female)"),
@@ -55,6 +55,11 @@ def _(text: str, **kw) -> str:
 def living_label(sex: str) -> str:
     """'living' agreed with the person's sex where the language needs it (Russian: жив/жива)."""
     return _("living (female)") if sex == "F" else _("living")
+
+
+def deceased_label(sex: str) -> str:
+    """'deceased' agreed with the person's sex (Russian: умер/умерла)."""
+    return _("deceased (female)") if sex == "F" else _("deceased")
 
 
 def status_label(status: str, sex: str) -> str:
@@ -131,7 +136,7 @@ TRANSLATIONS: dict[str, dict[str, str]] = {"ru": {
     # people list
     "Index": "Указатель", "of": "из", "Search": "Поиск", "Search by any name…": "Поиск по любому имени…",
     "Clear": "Сбросить", "Name": "Имя", "Sex": "Пол", "Born": "Родился", "Died": "Умер",
-    "tree": "дерево", "edit": "изменить", "delete": "удалить", "living": "жив", "living (female)": "жива",
+    "tree": "дерево", "edit": "изменить", "delete": "удалить", "living": "жив", "living (female)": "жива", "deceased": "умер", "deceased (female)": "умерла",
     "No people match": "Никто не найден",
     # person profile
     "Person": "Человек", "also": "также", "Show in tree": "Показать в дереве",
@@ -323,6 +328,12 @@ TRANSLATIONS: dict[str, dict[str, str]] = {"ru": {
     "Birth": "Рождение", "Death": "Смерть", "Burial": "Погребение", "Christening": "Крещение", "Residence": "Место жительства",
     "Occupation": "Занятие", "Other event": "Другое событие", "Marriage": "Брак", "Divorce": "Развод", "Engagement": "Помолвка",
     # readable report
+    "Tree options": "Параметры дерева", "Start person (the tree opens on them)": "Начальный человек (дерево открывается с него)",
+    "Leave empty to start from the oldest root ancestor.": "Оставьте пустым, чтобы начинать с самого раннего предка.",
+    "Show nothing": "Не показывать", "Show only “deceased”": "Показывать только «умер(ла)»",
+    "Show “living” or “deceased”": "Показывать «жив(а)» или «умер(ла)»",
+    "Life status on profiles, lists and tree cards": "Статус жизни в профилях, списках и карточках дерева",
+    "Settings saved.": "Настройки сохранены.",
     "Readable report": "Отчёт для чтения", "Format": "Формат", "Include": "Включить",
     "A numbered list of people, grouped by generation, with links between relatives inside the document.":
         "Нумерованный список людей по поколениям со ссылками между родственниками внутри документа.",

@@ -10,7 +10,8 @@ with `indent=2`, sorted keys and a trailing newline, so it diffs cleanly under v
   "families": { "<uuid>": { ...Family } },
   "sources":  { "<uuid>": { ...Source } },
   "media":    { "<uuid>": { ...Media } },
-  "gedcom_unknown_records": [ ["0 @X1@ _CUSTOM", "1 NOTE ..."] ]
+  "gedcom_unknown_records": [ ["0 @X1@ _CUSTOM", "1 NOTE ..."] ],
+  "start_person": "<uuid> or empty: the person the tree view opens on"
 }
 ```
 
@@ -83,6 +84,7 @@ Allowed types: JPEG, PNG, GIF, WebP, PDF.
 ```
 data/
   tree.json           the tree
+  settings.json       display options, e.g. {"life_status": "deceased"} (none | deceased | both)
   media/              uploaded files, named <uuid>.<ext>
   portraits/          one portrait per person, named <Given_Surname>_<birth date>.<ext>
   backups/            tree-YYYYmmddTHHMMSSZ-<label>.json safety copies

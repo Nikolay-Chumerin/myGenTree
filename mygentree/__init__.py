@@ -4,7 +4,7 @@ import logging
 import os
 import secrets
 
-from flask import Flask, jsonify, render_template, request, session
+from flask import Flask, g, jsonify, render_template, request, session
 from werkzeug.security import generate_password_hash
 
 from . import i18n, model
@@ -126,9 +126,22 @@ def create_app(config=None):
         words = [w for w in display_name(person).replace("(", "").split() if w[:1].isalpha()]
         return "".join(w[0].upper() for w in words[:2]) or "·"
 
+    def settings():
+        """Display settings, read once per request."""
+        if "settings" not in g:
+            g.settings = app.extensions["storage"].load_settings()
+        return g.settings
+
+    def life_label(living, deceased, sex):
+        """'living' / 'deceased' (sex-agreed) as allowed by the life_status setting, else ''."""
+        mode = settings()["life_status"]
+        if deceased and mode != "none":
+            return i18n.deceased_label(sex)
+        return i18n.living_label(sex) if living and mode == "both" else ""
+
     # macros imported from _macros.html need these as globals, not context variables
     app.jinja_env.globals.update(
-        _=i18n._, _n=i18n._n, living_label=i18n.living_label, status_label=i18n.status_label,
+        _=i18n._, _n=i18n._n, living_label=i18n.living_label, life_label=life_label, settings=settings, status_label=i18n.status_label,
         csrf_token=auth.csrf_token, web_url=auth.web_url, display_name=display_name, initials=initials,
         surname_first=surname_first, by_surname=by_surname,
         portrait_crop=model.portrait_crop, PORTRAIT_ZOOM_MAX=model.PORTRAIT_ZOOM_MAX,

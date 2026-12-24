@@ -6,14 +6,14 @@
 {% macro outline_pedigree(node) %}
   <li><a href="{{ url_for('people.person_view', pid=node.id) }}">{{ node.name }}</a>
     {% if node.relation and node.relation != 'birth' %}<span class="pill">{{ _(node.relation) }}</span>{% endif %}
-    <span class="lifespan mono">{{ node.birth }}{% if node.birth or node.death %} – {% endif %}{{ node.death or (living_label(node.sex) if node.living else '') }}</span>
+    <span class="lifespan mono">{{ node.birth }}{% if node.birth or node.death %} – {% endif %}{{ node.death or life_label(node.living, false, node.sex) }}</span>
     {% if node.parents %}<ul>{% for p in node.parents %}{{ outline_pedigree(p) }}{% endfor %}</ul>{% endif %}</li>
 {% endmacro %}
 
 {% macro outline_desc(node) %}
   <li><a href="{{ url_for('people.person_view', pid=node.id) }}">{{ node.name }}</a>
     {% if node.relation and node.relation != 'birth' %}<span class="pill">{{ _(node.relation) }}</span>{% endif %}
-    <span class="lifespan mono">{{ node.birth }}{% if node.birth or node.death %} – {% endif %}{{ node.death or (living_label(node.sex) if node.living else '') }}</span>
+    <span class="lifespan mono">{{ node.birth }}{% if node.birth or node.death %} – {% endif %}{{ node.death or life_label(node.living, false, node.sex) }}</span>
     {% for u in node.unions %}
       <ul><li class="union-line">{% if u.partner %}∞ <a href="{{ url_for('people.person_view', pid=u.partner.id) }}">{{ u.partner.name }}</a>{% else %}∞ <span class="muted">{{ _("unknown partner") }}</span>{% endif %}
         {% if u.children %}<ul>{% for c in u.children %}{{ outline_desc(c) }}{% endfor %}</ul>{% endif %}</li></ul>
@@ -34,7 +34,7 @@
   </div>
 </form>
 
-<section class="tree-stage" id="tree-stage" aria-label="{{ _('Interactive tree') }}" data-i18n='{{ {"living": _("living"), "living (female)": living_label("F"), "unknown partner": _("unknown partner"), "edit": _("Edit"), "birth": "", "adopted": _("adopted"), "foster": _("foster"), "step": _("step"), "unfold": _("Unfold"), "fold": _("Fold"), "show in tree": _("Show in tree"), "vertical": _("Vertical layout"), "horizontal": _("Horizontal layout"), "full names": _("Full names"), "short names": _("Short names")}|tojson }}'>
+<section class="tree-stage" id="tree-stage" data-life-status="{{ settings().life_status }}" aria-label="{{ _('Interactive tree') }}" data-i18n='{{ {"living": _("living"), "living (female)": living_label("F"), "unknown partner": _("unknown partner"), "edit": _("Edit"), "birth": "", "adopted": _("adopted"), "foster": _("foster"), "step": _("step"), "unfold": _("Unfold"), "fold": _("Fold"), "show in tree": _("Show in tree"), "vertical": _("Vertical layout"), "horizontal": _("Horizontal layout"), "full names": _("Full names"), "short names": _("Short names")}|tojson }}'>
   <div class="tree-toolbar" role="group" aria-label="{{ _('Zoom') }}">
     <button type="button" class="btn btn-sm" data-zoom="in" aria-label="{{ _('Zoom in') }}">+</button>
     <button type="button" class="btn btn-sm" data-zoom="out" aria-label="{{ _('Zoom out') }}">−</button>

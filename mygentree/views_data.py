@@ -17,7 +17,7 @@ from . import __version__, gedcom, merge, model, report, report_formats, tree_op
 from .auth import local_url
 from .forms import clean, uploaded_file
 from .i18n import _, current_lang, date_words, prefer_native
-from .storage import dumps, normalize_tree
+from .storage import SETTINGS, dumps, normalize_tree
 from .validation import errors, validate_tree
 from .views_people import get_or_404, load, remove_media_file, save, storage
 
@@ -398,7 +398,26 @@ def settings():
     tree = load()
     issues = validate_tree(tree, storage().media_dir, storage().portrait_dir)
     return render_template("settings.html", tree=tree, issues=issues, sample_available=SAMPLE_PATH.exists(),
-                           data_dir=str(storage().data_dir), config=current_app.config)
+                           data_dir=str(storage().data_dir), config=current_app.config,
+                           people=tree_ops.search_people(tree, ""), life_status_modes=SETTINGS["life_status"][0])
+
+
+@bp.post("/settings")
+def save_settings():
+    """Tree-wide options: the start person (stored in the tree) and display settings (settings.json)."""
+    life_status = request.form.get("life_status", "")
+    start = request.form.get("start_person", "")
+    if life_status not in SETTINGS["life_status"][0]:
+        abort(400, "bad life_status")
+    tree = load()
+    if start:
+        get_or_404(tree, "people", start)
+    if tree["start_person"] != start:
+        tree["start_person"] = start
+        save(tree)
+    storage().save_settings({**storage().load_settings(), "life_status": life_status})
+    flash(_("Settings saved."))
+    return redirect(url_for("data.settings"))
 
 
 @bp.post("/settings/load-sample")

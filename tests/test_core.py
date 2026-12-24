@@ -510,3 +510,18 @@ def test_report_kinship_field_is_optional():
     rep = report.build_report(tree, "family", people["Me"], fields=("kinship",), lang="ru")
     headings = [e.heading for s in rep.sections for e in s.entries]
     assert any(h.endswith(". Me") for h in headings) and any(h.endswith(". Wife — жена") for h in headings)
+
+
+def test_settings_file_defaults_and_validation(storage):
+    assert storage.load_settings() == {"life_status": "deceased"}
+    storage.settings_path.write_text('{"life_status": "sometimes", "other": 1}')
+    assert storage.load_settings() == {"life_status": "deceased"}
+    storage.save_settings({"life_status": "both"})
+    assert storage.load_settings() == {"life_status": "both"}
+
+
+def test_dangling_start_person_is_dropped_on_load(storage):
+    tree, gp, p, c = make_tree()
+    tree["start_person"] = "gone"
+    storage.save(tree)
+    assert storage.load()["start_person"] == ""
