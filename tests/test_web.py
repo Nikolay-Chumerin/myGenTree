@@ -849,3 +849,17 @@ def test_life_status_setting(app, client, mode, living_shown, deceased_shown, ri
     people = client.get("/people").get_data(as_text=True)
     assert ('<span class="pill">living</span>' in people, '<span class="pill">deceased</span>' in people) == (living_shown, deceased_shown)
     assert f'data-life-status="{ribbon_mode}"' in client.get("/tree").get_data(as_text=True)
+
+
+def test_validation_report_is_folded_and_grouped(app, client):
+    tree, gp, p, c = seeded(app)
+    gp["events"].append(model.new_event("BIRT", "sometime"))  # warning: unparseable date
+    p["sources"].append({"source_id": "missing", "page": ""})  # error: dangling citation
+    storage_of(app).save(tree)
+    html = client.get("/settings").get_data(as_text=True)
+    assert '<details class="card validation" id="validation" >' in html
+    assert '<span class="pill pill-error">1 error</span>' in html and '<span class="pill pill-warning">1 warning</span>' in html
+    assert '<details class="issue-group" open>' in html and '<details class="issue-group" >' in html
+    dashboard = client.get("/overview").get_data(as_text=True)
+    assert 'href="/settings?issues=1#validation"' in dashboard
+    assert '<details class="card validation" id="validation" open>' in client.get("/settings?issues=1").get_data(as_text=True)

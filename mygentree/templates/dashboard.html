@@ -7,7 +7,7 @@
     <p class="eyebrow">{{ _("Register overview") }}</p>
     <h1>{{ _n('person', 'people', tree.people|length) }}, {{ _n('family', 'families', tree.families|length) }}</h1>
     <p class="lede">{{ _n('source', 'sources', tree.sources|length) }} · {{ _n('media file', 'media files', tree.media|length) }} ·
-      {% if error_count %}<a href="{{ url_for('data.settings') }}" class="warn-link">{{ _n('data error', 'data errors', error_count) }}</a>{% elif issue_count %}<a href="{{ url_for('data.settings') }}">{{ _n('warning', 'warnings', issue_count) }}</a>{% else %}{{ _('no validation issues') }}{% endif %}</p>
+      {% if error_count %}<a href="{{ url_for('data.settings', issues=1, _anchor='validation') }}" class="warn-link">{{ _n('data error', 'data errors', error_count) }}</a>{% elif issue_count %}<a href="{{ url_for('data.settings', issues=1, _anchor='validation') }}">{{ _n('warning', 'warnings', issue_count) }}</a>{% else %}{{ _('no validation issues') }}{% endif %}</p>
   </div>
   <div class="hero-actions">
     <a class="btn btn-primary" href="{{ url_for('people.person_new') }}">{{ _("Add a person") }}</a>

@@ -37,18 +37,26 @@
     </form>
     {% endif %}
   </section>
-  <section class="card">
-    <h2>{{ _("Validation report") }} <small class="count">{{ issues|length }}</small></h2>
-    {% if issues %}
-    <table class="ledger compact"><thead><tr><th>{{ _("Level") }}</th><th>{{ _("Record") }}</th><th>{{ _("Message") }}</th></tr></thead><tbody>
-      {% for i in issues %}
+</div>
+{% set errs = issues|selectattr('level', 'equalto', 'error')|list %}
+{% set warns = issues|selectattr('level', 'equalto', 'warning')|list %}
+<details class="card validation" id="validation" {% if request.args.issues %}open{% endif %}>
+  <summary>{{ _("Validation report") }}
+    {% if errs %}<span class="pill pill-error">{{ _n('error', 'errors', errs|length) }}</span>{% endif %}
+    {% if warns %}<span class="pill pill-warning">{{ _n('warning', 'warnings', warns|length) }}</span>{% endif %}
+    {% if not issues %}<span class="muted small">{{ _("No issues found.") }}</span>{% endif %}
+  </summary>
+  {% for level, group, title in [('error', errs, _('Errors')), ('warning', warns, _('Warnings'))] if group %}
+  <details class="issue-group" {% if level == 'error' %}open{% endif %}>
+    <summary>{{ title }} <small class="count">{{ group|length }}</small></summary>
+    <table class="ledger compact issues"><thead><tr><th>{{ _("Record") }}</th><th>{{ _("Message") }}</th></tr></thead><tbody>
+      {% for i in group %}
         {% set kind, rid = i.record.split(':', 1) %}
-        <tr><td><span class="pill pill-{{ i.level }}">{{ _(i.level) }}</span></td>
-          <td class="mono small">{% if kind == 'person' and rid in tree.people %}<a href="{{ url_for('people.person_view', pid=rid) }}">{{ display_name(tree.people[rid]) }}</a>{% elif kind == 'family' and rid in tree.families %}<a href="{{ url_for('people.family_edit', fid=rid) }}">{{ _("family") }}</a>{% else %}{{ i.record }}{% endif %}</td>
+        <tr><td>{% if kind == 'person' and rid in tree.people %}<a href="{{ url_for('people.person_view', pid=rid) }}">{{ display_name(tree.people[rid]) }}</a>{% elif kind == 'family' and rid in tree.families %}<a href="{{ url_for('people.family_edit', fid=rid) }}">{{ _("family") }}</a>{% else %}<span class="mono small">{{ i.record }}</span>{% endif %}</td>
           <td>{{ i.message }}</td></tr>
       {% endfor %}
     </tbody></table>
-    {% else %}<p class="muted">{{ _("No issues found.") }}</p>{% endif %}
-  </section>
-</div>
+  </details>
+  {% endfor %}
+</details>
 {% endblock %}

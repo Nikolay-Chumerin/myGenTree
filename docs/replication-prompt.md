@@ -190,8 +190,13 @@ load if dangling and cleared when that person is deleted).
   - ZIP restore accepts only `tree.json`, `media/<basename>` and `portraits/<basename>` entries.
     It rejects `..`, slashes, dot-files, total uncompressed size over the limit, and non-UTF-8
     `tree.json`.
-- **Settings/about**: app and schema version, data dir, validation report, "Load sample tree"
-  (with a `pre-sample` backup).
+- **Settings/about**: app and schema version, data dir, "Load sample tree" (with a `pre-sample`
+  backup), and the validation report.
+  - The report is a full-width `<details>` below the cards, folded by default; its summary shows
+    only error and warning count pills.
+  - Inside, errors (open) and warnings (folded) are listed in a fixed-layout two-column table
+    (record link | message) that wraps long values.
+  - The dashboard's issue link goes to `/settings?issues=1#validation`, which opens it.
 - **Tree options** (form on Settings, POST `/settings`):
   - Start person (select; empty = automatic), saved in `tree.json`.
   - Life status: `none` | `deceased` (default) | `both`, saved in `DATA_DIR/settings.json`
