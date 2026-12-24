@@ -125,6 +125,7 @@ def person_summary(tree, person_id, native=False, words=None):
         "living": p["living"],
         "deceased": death is not None,
         "portrait": bool(p["portrait"]),
+        "crop": model.portrait_crop(p),
     }
 
 

@@ -4,6 +4,7 @@ The tree is a dict with top-level collections keyed by record ID. See
 docs/schema.md for the documented shape.
 """
 
+import math
 import re
 import uuid
 
@@ -78,6 +79,7 @@ def new_person(**fields):
         "sources": [],
         "media": [],
         "portrait": "",
+        "portrait_crop": {},
         "living": False,
         "gedcom_id": "",
         "gedcom_extra": [],
@@ -208,6 +210,34 @@ def display_name(person, native=False, words=None, patronymic=True):
     if maiden and maiden not in (person.get("surname", ""), person.get("native_surname", "")):
         name += f" ({maiden})"
     return name
+
+
+PORTRAIT_ZOOM_MAX = 5.0
+
+
+def portrait_crop(person):
+    """How the portrait sits in its circle: ``{"x", "y"}`` focal point in percent, ``zoom`` (1 = cover)
+    and ``ratio`` (image width / height, 0 if unknown); None when the default centred cover applies."""
+    crop = person.get("portrait_crop") or {}
+    if not person.get("portrait") or not isinstance(crop, dict) or not crop:
+        return None
+    try:
+        x, y, zoom, ratio = (float(crop.get(k, d)) for k, d in (("x", 50), ("y", 50), ("zoom", 1), ("ratio", 0)))
+    except (TypeError, ValueError):
+        return None
+    if not all(math.isfinite(v) for v in (x, y, zoom, ratio)):
+        return None
+    clamp = lambda v, lo, hi: min(max(v, lo), hi)
+    return {"x": round(clamp(x, 0, 100), 2), "y": round(clamp(y, 0, 100), 2),
+            "zoom": round(clamp(zoom, 1, PORTRAIT_ZOOM_MAX), 3), "ratio": round(clamp(ratio, 0, 20), 4)}
+
+
+def portrait_style(crop):
+    """Inline CSS for an ``object-fit: cover`` image inside a round, overflow-hidden frame."""
+    if not crop:
+        return ""
+    pos = f"{crop['x']:g}% {crop['y']:g}%"
+    return f"object-position: {pos}; transform-origin: {pos}; transform: scale({crop['zoom']:g})"
 
 
 def surname_first(person, native=False, words=None):

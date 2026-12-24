@@ -47,6 +47,7 @@ def remove_portrait_file(person):
         except ValueError:
             pass
     person["portrait"] = ""
+    person["portrait_crop"] = {}
 
 
 def sync_portrait_name(person):
@@ -248,6 +249,27 @@ def portrait_upload(pid):
     file.save(storage().portrait_path(person["portrait"]))
     save(tree)
     flash(_("Portrait saved."))
+    return redirect(url_for("people.person_view", pid=pid))
+
+
+@bp.post("/people/<pid>/portrait/crop")
+def portrait_crop(pid):
+    """Re-centre / zoom the portrait inside its circle; ``reset`` restores the centred cover."""
+    tree = load()
+    person = get_or_404(tree, "people", pid)
+    if not person["portrait"]:
+        abort(400, _("No portrait to adjust."))
+    if request.form.get("reset"):
+        person["portrait_crop"] = {}
+    else:
+        try:
+            crop = {k: float(request.form.get(k, "")) for k in ("x", "y", "zoom", "ratio")}
+        except ValueError:
+            abort(400, "invalid portrait position")
+        person["portrait_crop"] = crop
+        person["portrait_crop"] = model.portrait_crop(person) or {}
+    save(tree)
+    flash(_("Portrait adjusted."))
     return redirect(url_for("people.person_view", pid=pid))
 
 

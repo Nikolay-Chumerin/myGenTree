@@ -17,7 +17,7 @@
   <tbody>
   {% for p in people %}
     <tr>
-      <td class="with-avatar">{% if p.portrait %}<img class="avatar" src="{{ url_for('people.portrait_file', pid=p.id) }}" alt="">{% else %}<span class="avatar empty" aria-hidden="true"></span>{% endif %}<a href="{{ url_for('people.person_view', pid=p.id) }}">{{ p.name }}</a>{% if p.living %} <span class="pill">{{ living_label(p.sex) }}</span>{% endif %}</td>
+      <td class="with-avatar">{% if p.portrait %}<span class="avatar"><img src="{{ url_for('people.portrait_file', pid=p.id) }}" alt="" style="{{ portrait_style(p) }}"></span>{% else %}<span class="avatar empty" aria-hidden="true"></span>{% endif %}<a href="{{ url_for('people.person_view', pid=p.id) }}">{{ p.name }}</a>{% if p.living %} <span class="pill">{{ living_label(p.sex) }}</span>{% endif %}</td>
       <td>{{ _(SEX_LABELS[p.sex]) if p.sex else '' }}</td>
       <td class="mono">{{ p.birth }}</td>
       <td class="mono">{{ p.death }}</td>

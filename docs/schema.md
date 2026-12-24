@@ -27,6 +27,7 @@ filled with defaults.
 | `surname` | string | Current / primary surname. |
 | `native_given_names`, `native_surname` | string | Same name in the native script (e.g. Cyrillic). Shown first when the UI language is Russian. |
 | `portrait` | string | File name of the portrait in `data/portraits/`, or `""`. Named `<Given_Surname>_<birth date>.<ext>` (e.g. `Ivan_Petrov_1950-03-12.jpg`, `-2` suffix on collisions, `unknown` when no birth date); renamed automatically when the name or birth date changes. |
+| `portrait_crop` | object | How the portrait sits in its circle, set with *Adjust* on the profile: `x`, `y` focal point in percent (0–100), `zoom` (1–5, 1 = cover) and `ratio` (image width/height). `{}` means centred; reset when a new portrait is set. |
 | `birth_surname` | string | Maiden name, if different; shown in brackets after the surname. |
 | `alternative_names` | string[] | Aliases, spellings. On load, variants whose words all appear in the main name fields or in an earlier variant (in any order, case- and ё/е-insensitive) are dropped. |
 | `sex` | `"M"`, `"F"`, `"X"`, `"U"` or `""` | |

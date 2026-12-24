@@ -293,7 +293,10 @@ TRANSLATIONS: dict[str, dict[str, str]] = {"ru": {
     "These two people are already partners.": "Эти люди уже партнёры.",
     "That family does not belong to this person.": "Эта семья не относится к данному человеку.",
     "Add portrait": "Добавить портрет", "Replace portrait": "Заменить портрет",
-    "Portrait saved.": "Портрет сохранён.", "Use as portrait": "Сделать портретом", "add photo": "добавить фото",
+    "Portrait saved.": "Портрет сохранён.", "Portrait adjusted.": "Положение портрета сохранено.",
+    "No portrait to adjust.": "Нет портрета для настройки.", "Adjust": "Настроить", "Adjust portrait": "Настройка портрета",
+    "Reset": "Сбросить", "Drag the photo to centre it; the mouse wheel or the slider zooms.":
+    "Перетащите снимок, чтобы выровнять его в круге; колесо мыши или ползунок меняют масштаб.", "Use as portrait": "Сделать портретом", "add photo": "добавить фото",
     "file missing": "файл отсутствует",
     "This attachment is not an image file stored on this server.": "Это вложение не является файлом изображения, хранящимся на этом сервере.", "Portrait removed.": "Портрет удалён.",
     "File attached.": "Файл прикреплён.", "File removed.": "Файл удалён.", "No file selected.": "Файл не выбран.",

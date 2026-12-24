@@ -6,7 +6,7 @@
 <div class="page-head profile-head">
   <figure class="portrait{% if not person.portrait %} empty{% endif %}">
     {% if person.portrait %}
-      <a href="{{ url_for('people.portrait_file', pid=person.id) }}"><img src="{{ url_for('people.portrait_file', pid=person.id) }}" alt="{{ display_name(person) }}"></a>
+      <a class="photo" href="{{ url_for('people.portrait_file', pid=person.id) }}"><img src="{{ url_for('people.portrait_file', pid=person.id) }}" alt="{{ display_name(person) }}" style="{{ portrait_style(person) }}"></a>
     {% else %}
       <label class="initials" for="portrait-file" title="{{ _('Add portrait') }}"><span aria-hidden="true">{{ initials(person) }}</span><small>{{ _("add photo") }}</small></label>
     {% endif %}
@@ -17,11 +17,30 @@
           <input type="file" id="portrait-file" name="file" accept=".jpg,.jpeg,.png,.gif,.webp" class="visually-hidden" onchange="this.form.submit()"></label>
       </form>
       {% if person.portrait %}
+      <button class="btn btn-sm btn-ghost" type="button" id="portrait-adjust">{{ _("Adjust") }}</button>
       <form method="post" action="{{ url_for('people.portrait_delete', pid=person.id) }}" class="inline">{{ csrf() }}
         <button class="btn btn-sm btn-danger-ghost" type="submit">{{ _("Remove") }}</button></form>
       {% endif %}
     </figcaption>
   </figure>
+  {% if person.portrait %}{% set crop = portrait_crop(person) or {} %}
+  <dialog class="portrait-dialog" id="portrait-dialog">
+    <form method="post" action="{{ url_for('people.portrait_crop', pid=person.id) }}" class="stack">
+      {{ csrf() }}
+      <h2>{{ _("Adjust portrait") }}</h2>
+      <div class="crop-frame"><img src="{{ url_for('people.portrait_file', pid=person.id) }}" alt="" draggable="false"></div>
+      <input type="hidden" name="x" value="{{ crop.x or 50 }}"><input type="hidden" name="y" value="{{ crop.y or 50 }}">
+      <input type="hidden" name="ratio" value="{{ crop.ratio or 0 }}">
+      <label>{{ _("Zoom") }} <input type="range" name="zoom" min="1" max="{{ PORTRAIT_ZOOM_MAX }}" step="0.01" value="{{ crop.zoom or 1 }}"></label>
+      <p class="hint">{{ _("Drag the photo to centre it; the mouse wheel or the slider zooms.") }}</p>
+      <div class="actions">
+        <button class="btn btn-primary" type="submit">{{ _("Save") }}</button>
+        <button class="btn btn-ghost" type="submit" name="reset" value="1">{{ _("Reset") }}</button>
+        <button class="btn btn-ghost" type="button" data-close>{{ _("Cancel") }}</button>
+      </div>
+    </form>
+  </dialog>
+  {% endif %}
   <div class="profile-title">
     <p class="eyebrow">{{ _("Person") }} {{ sex_badge(person.sex) }}{% if person.living %} <span class="pill">{{ living_label(person.sex) }}</span>{% endif %}</p>
     <h1>{{ display_name(person) }}</h1>
@@ -147,3 +166,53 @@
   </aside>
 </div>
 {% endblock %}
+{% block scripts %}{% if person.portrait %}<script>
+  /* portrait editor: drag to move the focal point, wheel/slider to zoom; same maths as model.portrait_style */
+  (function () {
+    var dialog = document.getElementById("portrait-dialog"), open = document.getElementById("portrait-adjust");
+    if (!dialog || !open || !dialog.showModal) { if (open) open.hidden = true; return; }
+    var form = dialog.querySelector("form"), frame = dialog.querySelector(".crop-frame"), img = frame.querySelector("img");
+    var fx = form.elements.x, fy = form.elements.y, fz = form.elements.zoom, fr = form.elements.ratio;
+    var initial = [fx.value, fy.value, fz.value];
+    var maxZoom = parseFloat(fz.max);
+    function clamp(v, lo, hi) { return Math.min(Math.max(v, lo), hi); }
+    function size() {  /* displayed image size inside a frame of side d */
+      var d = frame.clientWidth, r = parseFloat(fr.value) || 1, z = parseFloat(fz.value);
+      return { d: d, w: d * Math.max(r, 1) * z, h: d * Math.max(1 / r, 1) * z };
+    }
+    function apply() {
+      var pos = fx.value + "% " + fy.value + "%";
+      img.style.objectPosition = pos; img.style.transformOrigin = pos; img.style.transform = "scale(" + fz.value + ")";
+    }
+    function measure() { if (img.naturalWidth) { fr.value = (img.naturalWidth / img.naturalHeight).toFixed(4); apply(); } }
+    if (img.complete) measure(); else img.addEventListener("load", measure);
+    open.addEventListener("click", function () { dialog.showModal(); measure(); });
+    dialog.querySelector("[data-close]").addEventListener("click", function () { dialog.close(); });
+    dialog.addEventListener("close", function () {  /* Cancel or Esc: drop unsaved changes */
+      fx.value = initial[0]; fy.value = initial[1]; fz.value = initial[2]; apply();
+    });
+    var drag = null;
+    frame.addEventListener("pointerdown", function (e) {
+      var s = size();
+      drag = { x: e.clientX, y: e.clientY, s: s,
+               left: (s.d - s.w) * fx.value / 100, top: (s.d - s.h) * fy.value / 100 };
+      frame.setPointerCapture(e.pointerId); frame.classList.add("dragging");
+    });
+    frame.addEventListener("pointermove", function (e) {
+      if (!drag) return;
+      var s = drag.s, ox = s.d - s.w, oy = s.d - s.h;
+      if (ox < 0) fx.value = (clamp(drag.left + e.clientX - drag.x, ox, 0) / ox * 100).toFixed(2);
+      if (oy < 0) fy.value = (clamp(drag.top + e.clientY - drag.y, oy, 0) / oy * 100).toFixed(2);
+      apply();
+    });
+    function end() { drag = null; frame.classList.remove("dragging"); }
+    frame.addEventListener("pointerup", end); frame.addEventListener("pointercancel", end);
+    frame.addEventListener("wheel", function (e) {
+      e.preventDefault();
+      fz.value = clamp(parseFloat(fz.value) * Math.exp(-e.deltaY * 0.0015), 1, maxZoom).toFixed(3);
+      apply();
+    }, { passive: false });
+    fz.addEventListener("input", apply);
+    apply();
+  })();
+</script>{% endif %}{% endblock %}

@@ -316,8 +316,14 @@
       var pc = el("clipPath", { id: "photo-" + node.uid }, defs);
       el("circle", { cx: cx, cy: cy, r: r }, pc);
       el("circle", { cx: cx, cy: cy, r: r + 1, "class": "photo-ring" }, g);
-      el("image", { href: portraitUrl.replace("PID", n.id), x: cx - r, y: cy - r, width: 2 * r, height: 2 * r,
-        preserveAspectRatio: "xMidYMid slice", "clip-path": "url(#photo-" + node.uid + ")" }, g);
+      var img = { x: cx - r, y: cy - r, width: 2 * r, height: 2 * r, preserveAspectRatio: "xMidYMid slice" }, c = n.crop;
+      if (c && c.ratio) {  /* re-centred / zoomed portrait: same maths as the CSS object-position + scale */
+        var d = 2 * r, w = d * Math.max(c.ratio, 1) * c.zoom, h = d * Math.max(1 / c.ratio, 1) * c.zoom;
+        img = { x: cx - r + (d - w) * c.x / 100, y: cy - r + (d - h) * c.y / 100, width: w, height: h, preserveAspectRatio: "none" };
+      }
+      img.href = portraitUrl.replace("PID", n.id);
+      img["clip-path"] = "url(#photo-" + node.uid + ")";
+      el("image", img, g);
       tx = cx + r + 9; maxDates = 22;
     }
     var a = el("a", { href: personUrl.replace("PID", n.id) }, g);

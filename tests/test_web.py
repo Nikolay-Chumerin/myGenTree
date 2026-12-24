@@ -679,3 +679,29 @@ def test_files_are_served_with_a_relative_data_dir(tmp_path, monkeypatch):
     c.post("/login", data={"username": "admin", "password": "pw", "csrf_token": csrf_of(c)})
     r = c.get(f"/people/{person['id']}/portrait")
     assert r.status_code == 200 and r.data == b"\x89PNG"
+
+
+def test_portrait_can_be_recentred_and_zoomed(app, client):
+    tree, gp, p, c = seeded(app)
+    st = storage_of(app)
+    pid = c["id"]
+    crop_url = f"/people/{pid}/portrait/crop"
+    assert post(client, crop_url, x="10", y="20", zoom="2", ratio="1.5").status_code == 400  # no portrait yet
+    client.post(f"/people/{pid}/portrait", data={"csrf_token": client.tok, "file": (io.BytesIO(b"PNG"), "a.png", "image/png")},
+                content_type="multipart/form-data")
+    assert post(client, crop_url, x="10", y="120", zoom="9", ratio="1.5").status_code == 302
+    assert st.load()["people"][pid]["portrait_crop"] == {"x": 10, "y": 100, "zoom": 5, "ratio": 1.5}  # clamped
+    style = "object-position: 10% 100%; transform-origin: 10% 100%; transform: scale(5)"
+    assert style in client.get(f"/people/{pid}").get_data(as_text=True)
+    assert style in client.get("/people").get_data(as_text=True)
+    assert client.get(f"/api/tree.json?focus={pid}").get_json()["crop"] == {"x": 10, "y": 100, "zoom": 5, "ratio": 1.5}
+    assert post(client, crop_url, x="nan", y="1", zoom="1", ratio="1").status_code == 302
+    assert st.load()["people"][pid]["portrait_crop"] == {}
+    assert post(client, crop_url, x="abc").status_code == 400
+    post(client, crop_url, x="30", y="40", zoom="1.5", ratio="1")
+    assert post(client, crop_url, reset="1").status_code == 302
+    assert st.load()["people"][pid]["portrait_crop"] == {}
+    post(client, crop_url, x="30", y="40", zoom="1.5", ratio="1")
+    client.post(f"/people/{pid}/portrait", data={"csrf_token": client.tok, "file": (io.BytesIO(b"PNG2"), "b.png", "image/png")},
+                content_type="multipart/form-data")
+    assert st.load()["people"][pid]["portrait_crop"] == {}  # a new photo starts centred

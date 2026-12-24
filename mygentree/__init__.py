@@ -131,6 +131,8 @@ def create_app(config=None):
         _=i18n._, _n=i18n._n, living_label=i18n.living_label, status_label=i18n.status_label,
         csrf_token=auth.csrf_token, display_name=display_name, initials=initials,
         surname_first=surname_first, by_surname=by_surname,
+        portrait_crop=model.portrait_crop, PORTRAIT_ZOOM_MAX=model.PORTRAIT_ZOOM_MAX,
+        portrait_style=lambda p: model.portrait_style(p["crop"] if "crop" in p else model.portrait_crop(p)),
         display_date=lambda value: display_date(value, i18n.date_words()),
         event_of=model.event_of, EVENT_LABELS=model.EVENT_LABELS, SEX_LABELS=model.SEX_LABELS,
         PERSON_EVENT_TYPES=model.PERSON_EVENT_TYPES, FAMILY_EVENT_TYPES=model.FAMILY_EVENT_TYPES,

@@ -146,7 +146,7 @@ small, .small { font-size: .85rem; }
 .profile-head { align-items: center; }
 .profile-title { flex: 1 1 18rem; }
 .portrait { margin: 0; display: grid; gap: .5rem; justify-items: center; }
-.portrait img, .portrait .initials { width: 132px; height: 132px; border-radius: 50%; object-fit: cover; display: grid; place-items: center;
+.portrait .photo, .portrait .initials { width: 132px; height: 132px; border-radius: 50%; object-fit: cover; display: grid; place-items: center;
   border: 3px solid var(--paper); box-shadow: 0 0 0 1px var(--rule), 0 10px 26px -14px rgba(var(--shade),.7); background: var(--paper-2); }
 .portrait .initials { font-family: var(--serif); font-size: 2.6rem; color: var(--ink-3); letter-spacing: .04em; grid-auto-rows: min-content; align-content: center; gap: .1rem; }
 .portrait label.initials { cursor: pointer; border-style: dashed; border-color: var(--rule); transition: border-color .15s, color .15s; }
@@ -154,8 +154,20 @@ small, .small { font-size: .85rem; }
 .portrait .initials small { font-family: var(--sans); font-size: .68rem; text-transform: uppercase; letter-spacing: .1em; color: var(--ink-3); }
 .portrait figcaption { display: flex; gap: .3rem; flex-wrap: wrap; justify-content: center; }
 .portrait-form label { cursor: pointer; }
+/* round frames clip a cover-fitted image that portrait_crop may shift and scale */
+.portrait .photo, .avatar, .crop-frame { overflow: hidden; isolation: isolate; }
+.portrait .photo { display: block; }
+.photo img, .avatar img, .crop-frame img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.portrait-dialog { border: 1px solid var(--rule); border-radius: 10px; background: var(--paper); color: var(--ink); padding: 1.2rem 1.4rem; width: min(22rem, 92vw); }
+.portrait-dialog::backdrop { background: rgba(0,0,0,.55); }
+.portrait-dialog h2 { margin-top: 0; }
+.crop-frame { width: 240px; height: 240px; border-radius: 50%; margin: .5rem auto 1rem; cursor: grab; touch-action: none;
+  background: var(--paper-2); box-shadow: 0 0 0 1px var(--rule); }
+.crop-frame.dragging { cursor: grabbing; }
+.crop-frame img { pointer-events: none; user-select: none; }
+.portrait-dialog input[type=range] { width: 100%; }
 .with-avatar { white-space: nowrap; }
-.avatar { width: 28px; height: 28px; border-radius: 50%; object-fit: cover; vertical-align: middle; margin-right: .5rem; box-shadow: 0 0 0 1px var(--rule); background: var(--paper-2); }
+.avatar { display: inline-block; width: 28px; height: 28px; border-radius: 50%; object-fit: cover; vertical-align: middle; margin-right: .5rem; box-shadow: 0 0 0 1px var(--rule); background: var(--paper-2); }
 .avatar.empty { display: inline-block; background: repeating-linear-gradient(45deg, var(--paper-2) 0 3px, var(--paper-3) 3px 4px); }
 .hero-actions, .actions { display: flex; gap: .5rem; flex-wrap: wrap; align-items: center; }
 /* long forms keep their submit bar in view */
