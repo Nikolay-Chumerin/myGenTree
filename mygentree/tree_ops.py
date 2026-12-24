@@ -111,6 +111,7 @@ def person_summary(tree, person_id, native=False, words=None):
     return {
         "id": p["id"],
         "name": model.display_name(p, native, words),
+        "short": model.display_name(p, native, words, patronymic=False),
         "sex": p["sex"],
         "birth": parse_date(birth["date"]).display(words) if birth else "",
         "death": parse_date(death["date"]).display(words) if death else "",
@@ -121,7 +122,7 @@ def person_summary(tree, person_id, native=False, words=None):
 
 
 def sort_key_name(person):
-    return (person["surname"].lower(), person["given_names"].lower())
+    return (person["surname"].lower(), person["given_names"].lower(), person["patronymic"].lower())
 
 
 def search_people(tree, query):
@@ -129,7 +130,7 @@ def search_people(tree, query):
     people = list(tree["people"].values())
     if q:
         def matches(p):
-            hay = " ".join([p["given_names"], p["surname"], p["native_given_names"], p["native_surname"],
+            hay = " ".join([p["given_names"], p["patronymic"], p["surname"], p["native_given_names"], p["native_surname"],
                             p["birth_surname"], *p["alternative_names"]]).lower()
             return all(part in hay for part in q.split())
         people = [p for p in people if matches(p)]

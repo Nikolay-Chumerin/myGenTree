@@ -14,7 +14,7 @@ Mapping:
 
 | GEDCOM | myGenTree |
 |---|---|
-| `INDI` `NAME` (`Given /Surname/`, `GIVN`, `SURN`) | `given_names`, `surname`; a second `NAME` with `TYPE birth`/`maiden` → `birth_surname`, `TYPE native` → `native_given_names`/`native_surname`, other extra `NAME`s → `alternative_names` |
+| `INDI` `NAME` (`Given /Surname/`, `GIVN`, `SURN`) | `given_names`, `surname`; a last given name with a patronymic ending (`-вич`, `-вна`, `-ична`, `-ич`, `-ovich`, `-evna`, …) → `patronymic` (exported back as part of the given names, since GEDCOM has no patronymic tag); a second `NAME` with `TYPE birth`/`maiden` → `birth_surname`, `TYPE native` → `native_given_names`/`native_surname`, other extra `NAME`s → `alternative_names` |
 | `SEX` | `sex` |
 | `BIRT DEAT BURI CHR RESI OCCU EVEN` (+`DATE PLAC NOTE SOUR TYPE`) | person events; a death with neither date nor place is exported as `1 DEAT Y` |
 | `FAM` `HUSB WIFE CHIL` | `partners`, `children` |

@@ -165,6 +165,15 @@ def test_undated_death_exported_as_deat_y_and_reimported():
     assert model.event_of(grand, "DEAT") == model.event_of(gp, "DEAT")
 
 
+def test_patronymic_exported_with_given_names_and_split_on_import():
+    tree, gp, p, c = make_tree()
+    gp["given_names"], gp["patronymic"] = "Иван", "Петрович"
+    text = gedcom.export_gedcom(tree)
+    assert "1 NAME Иван Петрович /Parent/" in text and "2 GIVN Иван Петрович" in text
+    back = next(x for x in gedcom.import_gedcom(text, current_year=2026).tree["people"].values() if x["surname"] == "Parent")
+    assert (back["given_names"], back["patronymic"]) == ("Иван", "Петрович")
+
+
 def test_iso_dates_exported_in_gedcom_notation():
     tree, gp, p, c = make_tree()
     gp["events"] = [model.new_event("BIRT", "1977-07-29"), model.new_event("DEAT", "BET 2001-01 AND 2001-03-05")]

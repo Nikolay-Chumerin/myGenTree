@@ -249,6 +249,10 @@ def test_person_and_family_lifecycle(app, client):
              **{"ev-0-type": "BIRT", "ev-0-date": "10 DEC 1815", "ev-1-type": "DEAT", "ev-1-date": "1852", "ev-1-remove": "on"})
     assert r.status_code == 302
     assert model.event_of(st.load()["people"][ada_id], "DEAT") is None
+    post(client, f"/people/{ada_id}/edit", given_names="Ada", patronymic="Байроновна", surname="Lovelace", sex="F",
+         **{"ev-0-type": "BIRT", "ev-0-date": "10 DEC 1815"})
+    assert st.load()["people"][ada_id]["patronymic"] == "Байроновна"
+    assert "Ada Байроновна Lovelace" in client.get(f"/people/{ada_id}").get_data(as_text=True)
     assert post(client, f"/people/{ada_id}/edit", given_names="Ada", sex="Z").status_code == 400
     assert post(client, f"/people/{ada_id}/edit", given_names="", surname="").status_code == 400
 

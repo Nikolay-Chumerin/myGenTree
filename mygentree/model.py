@@ -66,6 +66,7 @@ def new_person(**fields):
     person = {
         "id": new_id(),
         "given_names": "",
+        "patronymic": "",
         "surname": "",
         "native_given_names": "",
         "native_surname": "",
@@ -128,12 +129,23 @@ def new_media(**fields):
     return media
 
 
-def display_name(person, native=False, words=None):
+_PATRONYMIC = re.compile(r"(?:ич|вна|ична|їч|ovich|evich|ovna|evna|ichna)$")
+
+
+def split_patronymic(given):
+    """``("Иван", "Петрович")`` from ``"Иван Петрович"``: a last given name with a patronymic ending moves out."""
+    words = (given or "").split()
+    if len(words) >= 2 and _PATRONYMIC.search(words[-1].casefold()):
+        return " ".join(words[:-1]), words[-1]
+    return given or "", ""
+
+
+def display_name(person, native=False, words=None, patronymic=True):
     """Primary (Latin) name, or the native-spelling name when ``native`` and one is recorded.
 
     A differing birth (maiden) surname follows in brackets: ``Mary Smith (Jones)``.
     ``words`` is the display-word table that also translates "(unnamed)"."""
-    name = join_name(person, native) or join_name(person, not native)
+    name = join_name(person, native, patronymic) or join_name(person, not native, patronymic)
     if not name:
         return (words or {}).get("(unnamed)", "(unnamed)")
     maiden = person.get("birth_surname", "")
@@ -146,7 +158,8 @@ def surname_first(person, native=False, words=None):
     """``Surname Given (Maiden)`` for sorted lists; falls back to the other spelling like ``display_name``."""
     for script in (native, not native):
         prefix = "native_" if script else ""
-        parts = [person.get(prefix + "surname", ""), person.get(prefix + "given_names", "")]
+        parts = [person.get(prefix + "surname", ""), person.get(prefix + "given_names", ""),
+                 "" if script else person.get("patronymic", "")]
         name = " ".join(p for p in parts if p)
         if name:
             break
@@ -165,12 +178,14 @@ def surname_sort_key(person, native=False):
         prefix = "" if native else "native_"
     surname = person.get(prefix + "surname", "").casefold().replace("ё", "е")
     given = person.get(prefix + "given_names", "").casefold().replace("ё", "е")
-    return (not surname, surname, given)
+    patronymic = "" if prefix else person.get("patronymic", "").casefold().replace("ё", "е")
+    return (not surname, surname, given, patronymic)
 
 
-def join_name(person, native=False):
+def join_name(person, native=False, patronymic=True):
     prefix = "native_" if native else ""
-    parts = [person.get(prefix + "given_names", ""), person.get(prefix + "surname", "")]
+    parts = [person.get(prefix + "given_names", ""),
+             person.get("patronymic", "") if patronymic and not native else "", person.get(prefix + "surname", "")]
     return " ".join(p for p in parts if p).strip()
 
 

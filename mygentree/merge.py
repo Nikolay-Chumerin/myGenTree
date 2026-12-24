@@ -14,7 +14,7 @@ from .dates import parse_date
 
 # person fields resolved per matched pair, in display order; "BIRT.date" is the date of the birth event
 FIELDS = [
-    ("given_names", "Given names"), ("surname", "Surname"), ("birth_surname", "Birth surname"),
+    ("given_names", "Given names"), ("patronymic", "Patronymic"), ("surname", "Surname"), ("birth_surname", "Birth surname"),
     ("native_given_names", "Given names (native spelling)"), ("native_surname", "Surname (native spelling)"),
     ("sex", "Sex"), ("BIRT.date", "Birth date"), ("BIRT.place", "Birth place"),
     ("DEAT.date", "Death date"), ("DEAT.place", "Death place"), ("notes", "Notes"),
@@ -65,8 +65,8 @@ def _score(a, b):
     if a["id"] == b["id"]:
         return 100
     score = MIN_SCORE
-    if _norm(a["given_names"]) == _norm(b["given_names"]):
-        score += 3  # full given names, e.g. including the patronymic
+    if _norm(a["given_names"] + " " + a["patronymic"]) == _norm(b["given_names"] + " " + b["patronymic"]):
+        score += 3  # full given names including the patronymic
     for type_ in SINGLE_EVENTS:
         ya, yb = _year(a, type_), _year(b, type_)
         if ya and yb:

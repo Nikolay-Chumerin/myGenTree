@@ -23,6 +23,7 @@ filled with defaults.
 |---|---|---|
 | `id` | string | UUID4, stable across edits. |
 | `given_names` | string | |
+| `patronymic` | string | Отчество, e.g. `Петрович`. Trees saved before this field existed are migrated on load: a last given name ending in a patronymic suffix (`-вич`, `-вна`, `-ична`, `-ич`, `-ovich`, `-evna`, …) moves here. |
 | `surname` | string | Current / primary surname. |
 | `native_given_names`, `native_surname` | string | Same name in the native script (e.g. Cyrillic). Shown first when the UI language is Russian. |
 | `portrait` | string | File name of the portrait in `data/portraits/`, or `""`. Named `<Given_Surname>_<birth date>.<ext>` (e.g. `Ivan_Petrov_1950-03-12.jpg`, `-2` suffix on collisions, `unknown` when no birth date); renamed automatically when the name or birth date changes. |

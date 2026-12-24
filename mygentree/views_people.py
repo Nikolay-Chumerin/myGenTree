@@ -301,7 +301,9 @@ def _target_person(tree, form):
     sex = forms.clean(form.get("new_sex"), 1)
     if sex not in model.SEX_VALUES:
         abort(400, "invalid sex value")
-    person = model.new_person(given_names=given, surname=surname, sex=sex, living=bool(form.get("new_living")))
+    given, patronymic = model.split_patronymic(given)
+    person = model.new_person(given_names=given, patronymic=patronymic, surname=surname, sex=sex,
+                              living=bool(form.get("new_living")))
     birth = forms.clean(form.get("new_birth"), 100)
     if birth:
         person["events"].append(model.new_event("BIRT", birth))

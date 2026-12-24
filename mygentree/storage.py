@@ -113,6 +113,8 @@ def normalize_tree(tree):
                 raise ValueError(f"{coll}/{rid} must be an object")
             full = factory()
             full.update(record)
+            if coll == "people" and "patronymic" not in record:  # trees saved before the field existed
+                full["given_names"], full["patronymic"] = model.split_patronymic(full["given_names"])
             full["id"] = rid
             tree[coll][rid] = full
     return tree

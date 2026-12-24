@@ -322,8 +322,9 @@
     }
     var a = el("a", { href: personUrl.replace("PID", n.id) }, g);
     el("title", {}, a).textContent = n.name;
+    var short = n.short || n.name;
     var lines = fullNames ? wrapName(n.name, maxName)
-      : [n.name.length > maxName ? n.name.slice(0, maxName - 1) + "…" : n.name];
+      : [short.length > maxName ? short.slice(0, maxName - 1) + "…" : short];
     lines.forEach(function (line, i) {
       el("text", { x: tx, y: 23 + i * NAME_LINE_H, "class": "name" }, a).textContent = line;
     });

@@ -61,6 +61,31 @@ def test_load_rejects_wrong_schema(storage):
         storage.load()
 
 
+@pytest.mark.parametrize("given,split", [
+    ("Иван Петрович", ("Иван", "Петрович")),
+    ("Анна Кузьминична", ("Анна", "Кузьминична")),
+    ("Nikolai Aleksandrovich", ("Nikolai", "Aleksandrovich")),
+    ("Микаэла Муссуа", ("Микаэла Муссуа", "")),
+    ("Johann Friedrich", ("Johann Friedrich", "")),
+    ("Петрович", ("Петрович", "")),
+])
+def test_split_patronymic(given, split):
+    assert model.split_patronymic(given) == split
+
+
+def test_load_moves_patronymic_out_of_given_names_once(storage):
+    old = {k: v for k, v in model.new_person(given_names="Мария Ивановна", surname="Петрова").items() if k != "patronymic"}
+    kept = model.new_person(given_names="Анна Ивановна")  # already has the field: left alone
+    storage.tree_path.write_text(json.dumps({"schema_version": 1, "people": {old["id"]: old, kept["id"]: kept}}), "utf-8")
+    people = storage.load()["people"]
+    assert (people[old["id"]]["given_names"], people[old["id"]]["patronymic"]) == ("Мария", "Ивановна")
+    assert (people[kept["id"]]["given_names"], people[kept["id"]]["patronymic"]) == ("Анна Ивановна", "")
+    p = people[old["id"]]
+    assert model.display_name(p) == "Мария Ивановна Петрова"
+    assert model.display_name(p, patronymic=False) == "Мария Петрова"
+    assert model.surname_first(p) == "Петрова Мария Ивановна"
+
+
 def test_media_path_rejects_traversal(storage):
     with pytest.raises(ValueError):
         storage.media_path("../tree.json")

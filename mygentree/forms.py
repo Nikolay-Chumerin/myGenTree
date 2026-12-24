@@ -52,6 +52,7 @@ def parse_citations(form, tree):
 
 def apply_person_form(person, form, tree):
     person["given_names"] = clean(form.get("given_names"), 200)
+    person["patronymic"] = clean(form.get("patronymic"), 200)
     person["surname"] = clean(form.get("surname"), 200)
     person["native_given_names"] = clean(form.get("native_given_names"), 200)
     person["native_surname"] = clean(form.get("native_surname"), 200)

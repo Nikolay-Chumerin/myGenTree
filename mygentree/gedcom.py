@@ -270,7 +270,7 @@ class _Importer:
         names = rec.all("NAME")
         if names:
             given, surname = _split_name(names[0])
-            p["given_names"], p["surname"] = given, surname
+            (p["given_names"], p["patronymic"]), p["surname"] = model.split_patronymic(given), surname
             for n in names[1:]:
                 ntype = n.value_of("TYPE").lower()
                 g, s = _split_name(n)
@@ -587,9 +587,10 @@ def _export_event(ev, tree, xref):
 
 def _export_person(tree, p, xref, ids, fams):
     out = [f"0 {xref.get('I', p)} INDI"]
-    out += _split_value(1, "NAME", f"{p['given_names']} /{p['surname']}/".strip())
-    if p["given_names"]:
-        out += _split_value(2, "GIVN", p["given_names"])
+    given = " ".join(x for x in (p["given_names"], p["patronymic"]) if x)  # no GEDCOM tag for patronymics
+    out += _split_value(1, "NAME", f"{given} /{p['surname']}/".strip())
+    if given:
+        out += _split_value(2, "GIVN", given)
     if p["surname"]:
         out += _split_value(2, "SURN", p["surname"])
     if p["birth_surname"]:
