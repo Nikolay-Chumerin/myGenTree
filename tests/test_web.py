@@ -705,3 +705,37 @@ def test_portrait_can_be_recentred_and_zoomed(app, client):
     client.post(f"/people/{pid}/portrait", data={"csrf_token": client.tok, "file": (io.BytesIO(b"PNG2"), "b.png", "image/png")},
                 content_type="multipart/form-data")
     assert st.load()["people"][pid]["portrait_crop"] == {}  # a new photo starts centred
+
+
+def test_unknown_partner_can_be_specified_and_unions_merged(app, client):
+    st = storage_of(app)
+    tree = st.load()
+    dad, kid1, kid2, mum = (model.new_person(given_names=g, sex=s) for g, s in
+                            [("Dad", "M"), ("Kid1", "F"), ("Kid2", "M"), ("Mum", "F")])
+    for p in (dad, kid1, kid2, mum):
+        tree["people"][p["id"]] = p
+    solo = tree_ops.find_or_create_family(tree, [dad["id"]])
+    tree_ops.add_child(tree, solo["id"], kid1["id"])
+    st.save(tree)
+    page = client.get(f"/people/{dad['id']}").get_data(as_text=True)
+    assert "Specify partner" in page and "existing union with unknown partner (Kid1)" in page
+    # the unknown partner of the union with Kid1 becomes Mum; Kid1 stays in the same union
+    assert post(client, f"/people/{dad['id']}/relate", role="partner", family_id=solo["id"],
+                existing_id=mum["id"]).status_code == 302
+    fam = st.load()["families"][solo["id"]]
+    assert fam["partners"] == [dad["id"], mum["id"]] and [c["person_id"] for c in fam["children"]] == [kid1["id"]]
+    # another union without a partner (e.g. created by "add child (new union)") is folded into the one with Mum
+    tree = st.load()
+    other = tree_ops.find_or_create_family(tree, [dad["id"]])
+    tree_ops.add_child(tree, other["id"], kid2["id"])
+    other["notes"] = "note"
+    st.save(tree)
+    assert post(client, f"/families/{other['id']}/merge", into=solo["id"], person_id=dad["id"]).status_code == 302
+    tree = st.load()
+    assert other["id"] not in tree["families"]
+    fam = tree["families"][solo["id"]]
+    assert [c["person_id"] for c in fam["children"]] == [kid1["id"], kid2["id"]] and fam["notes"] == "note"
+    # a union can only be merged into another union of the same person
+    stranger = tree_ops.find_or_create_family(tree, [kid1["id"]])
+    st.save(tree)
+    assert post(client, f"/families/{stranger['id']}/merge", into=solo["id"], person_id=dad["id"]).status_code == 400

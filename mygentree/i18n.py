@@ -147,7 +147,12 @@ TRANSLATIONS: dict[str, dict[str, str]] = {"ru": {
     "biological": "родной", "adopted": "приёмный", "foster": "опекаемый", "step": "сводный",
     "Partners & children": "Партнёры и дети", "with": "с", "partner unknown": "партнёр неизвестен",
     "m.": "бр.", "No children recorded.": "Дети не записаны.", "Edit union": "Изменить союз",
-    "Unlink partner": "Отвязать партнёра", "Add child to this union": "Добавить ребёнка в этот союз",
+    "Unlink partner": "Отвязать партнёра", "Specify partner": "Указать партнёра",
+    "The children of this union stay linked; they get the new partner as their other parent.": "Дети этого союза остаются привязанными; новый партнёр станет их вторым родителем.",
+    "Move these children into": "Перенести этих детей в", "union with {name}": "союз с {name}",
+    "another union with unknown partner": "другой союз с неизвестным партнёром", "Merge unions": "Объединить союзы",
+    "Unions merged.": "Союзы объединены.", "Union": "Союз", "new union": "новый союз",
+    "existing union with unknown partner": "союз с неизвестным партнёром", "Add child to this union": "Добавить ребёнка в этот союз",
     "Add child": "Добавить ребёнка", "No unions recorded.": "Союзы не записаны.", "Add partner": "Добавить партнёра",
     "Add child (new union)": "Добавить ребёнка (новый союз)",
     # person edit

@@ -277,6 +277,29 @@ def delete_family(tree, family_id):
     tree["families"].pop(family_id)
 
 
+def merge_families(tree, source_id, target_id):
+    """Fold union ``source_id`` into ``target_id`` (partners, children, events, notes, citations, media)."""
+    if source_id == target_id:
+        raise ValueError("cannot merge a union with itself")
+    src, dst = tree["families"][source_id], tree["families"][target_id]
+    partners = dst["partners"] + [p for p in src["partners"] if p not in dst["partners"]]
+    if len(partners) > 2:
+        raise ValueError("a family already has two partners")
+    for partner in partners:
+        for child in src["children"] + dst["children"]:
+            if would_create_cycle(tree, partner, child["person_id"]):
+                raise ValueError("this would make a person their own ancestor")
+    dst["partners"] = partners
+    have = {c["person_id"] for c in dst["children"]}
+    dst["children"] += [c for c in src["children"] if c["person_id"] not in have]
+    dst["events"] += src["events"]
+    dst["sources"] += src["sources"]
+    dst["media"] += [m for m in src["media"] if m not in dst["media"]]
+    dst["gedcom_extra"] += src["gedcom_extra"]
+    dst["notes"] = "\n\n".join(n for n in (dst["notes"], src["notes"]) if n)
+    delete_family(tree, source_id)
+
+
 def delete_source(tree, source_id):
     tree["sources"].pop(source_id)
     for coll in ("people", "families"):

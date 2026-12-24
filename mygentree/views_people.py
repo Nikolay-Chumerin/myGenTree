@@ -371,7 +371,14 @@ def person_relate(pid):
         elif role == "partner":
             if any(other["id"] in f["partners"] for f in tree_ops.families_as_partner(tree, pid)):
                 abort(400, _("These two people are already partners."))
-            fam = tree_ops.find_or_create_family(tree, [pid, other["id"]])
+            fam_id = request.form.get("family_id")
+            if fam_id:
+                fam = get_or_404(tree, "families", fam_id)
+                if pid not in fam["partners"]:
+                    abort(400, _("That family does not belong to this person."))
+                tree_ops.add_partner(tree, fam_id, other["id"])
+            else:
+                fam = tree_ops.find_or_create_family(tree, [pid, other["id"]])
         elif role == "child":
             fam_id = request.form.get("family_id")
             if fam_id:
@@ -431,6 +438,25 @@ def family_unlink(fid):
     flash(_("Relationship removed."))
     back = request.form.get("back", "")
     return redirect(back if back.startswith("/") and not back.startswith("//") else url_for("people.person_view", pid=person_id))
+
+
+@bp.post("/families/<fid>/merge")
+def family_merge(fid):
+    """Move everything of union ``fid`` into the person's other union ``into``."""
+    tree = load()
+    get_or_404(tree, "families", fid)
+    target = get_or_404(tree, "families", request.form.get("into", ""))
+    pid = request.form.get("person_id", "")
+    get_or_404(tree, "people", pid)
+    if pid not in tree["families"][fid]["partners"] or pid not in target["partners"]:
+        abort(400, _("That family does not belong to this person."))
+    try:
+        tree_ops.merge_families(tree, fid, target["id"])
+    except ValueError as exc:
+        abort(400, str(exc))
+    save(tree)
+    flash(_("Unions merged."))
+    return redirect(url_for("people.person_view", pid=pid))
 
 
 @bp.route("/families/<fid>/delete", methods=["GET", "POST"])

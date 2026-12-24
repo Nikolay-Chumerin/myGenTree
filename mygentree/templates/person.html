@@ -108,6 +108,14 @@
       </details>
     </section>
 
+    {% set partner_sex = {'M': 'F', 'F': 'M'}.get(person.sex, '') %}
+    {% macro partner_fields() %}
+          {{ person_select('existing_id', others) }}
+          <p class="or">{{ _("or create") }}</p>
+          <div class="row"><label>{{ _("Given names") }} <input name="new_given"></label><label>{{ _("Patronymic") }} <input name="new_patronymic"></label><label>{{ _("Surname") }} <input name="new_surname"></label></div>
+          <div class="row"><label>{{ _("Sex") }} <select name="new_sex">{% for k, v in SEX_LABELS.items() %}<option value="{{ k }}" {% if k == partner_sex %}selected{% endif %}>{{ _(v) }}</option>{% endfor %}</select></label>
+            <label>{{ _("Born") }} <input name="new_birth" class="mono"></label><label class="check"><input type="checkbox" name="new_living"> {{ _("living") }}</label></div>
+    {% endmacro %}
     <section class="card">
       <h2>{{ _("Partners & children") }}</h2>
       {% for u in unions %}
@@ -124,6 +132,25 @@
               <input type="hidden" name="person_id" value="{{ u.partner.id }}"><input type="hidden" name="as" value="partner"><input type="hidden" name="back" value="{{ back }}">
               <button class="btn btn-sm btn-ghost" type="submit">{{ _("Unlink partner") }}</button></form>{% endif %}
           </div>
+          {% if not u.partner %}
+          <details class="add-rel" {% if u.children %}open{% endif %}><summary>{{ _("Specify partner") }}</summary>
+            <form method="post" action="{{ url_for('people.person_relate', pid=person.id) }}" class="stack">
+              {{ csrf() }}<input type="hidden" name="role" value="partner"><input type="hidden" name="family_id" value="{{ u.family.id }}">
+              {{ partner_fields() }}
+              <p class="muted small">{{ _("The children of this union stay linked; they get the new partner as their other parent.") }}</p>
+              <button class="btn btn-sm" type="submit">{{ _("Specify partner") }}</button>
+            </form>
+          </details>
+          {% set targets = unions|rejectattr('family.id', 'equalto', u.family.id)|list %}
+          {% if targets %}
+          <form method="post" action="{{ url_for('people.family_merge', fid=u.family.id) }}" class="merge-union">
+            {{ csrf() }}<input type="hidden" name="person_id" value="{{ person.id }}">
+            <label>{{ _("Move these children into") }}
+              <select name="into">{% for t in targets %}<option value="{{ t.family.id }}">{% if t.partner %}{{ _("union with {name}", name=display_name(t.partner)) }}{% else %}{{ _("another union with unknown partner") }}{% endif %}</option>{% endfor %}</select></label>
+            <button class="btn btn-sm btn-ghost" type="submit">{{ _("Merge unions") }}</button>
+          </form>
+          {% endif %}
+          {% endif %}
           <details class="add-rel"><summary>{{ _("Add child to this union") }}</summary>
             <form method="post" action="{{ url_for('people.person_relate', pid=person.id) }}" class="stack">
               {{ csrf() }}<input type="hidden" name="role" value="child"><input type="hidden" name="family_id" value="{{ u.family.id }}">
@@ -141,11 +168,14 @@
       <details class="add-rel"><summary>{{ _("Add partner") }}</summary>
         <form method="post" action="{{ url_for('people.person_relate', pid=person.id) }}" class="stack">
           {{ csrf() }}<input type="hidden" name="role" value="partner">
-          {{ person_select('existing_id', others) }}
-          <p class="or">{{ _("or create") }}</p>
-          <div class="row"><label>{{ _("Given names") }} <input name="new_given"></label><label>{{ _("Patronymic") }} <input name="new_patronymic"></label><label>{{ _("Surname") }} <input name="new_surname"></label></div>
-          <div class="row"><label>{{ _("Sex") }} <select name="new_sex">{% for k, v in SEX_LABELS.items() %}<option value="{{ k }}">{{ _(v) }}</option>{% endfor %}</select></label>
-            <label>{{ _("Born") }} <input name="new_birth" class="mono"></label><label class="check"><input type="checkbox" name="new_living"> {{ _("living") }}</label></div>
+          {{ partner_fields() }}
+          {% set open_unions = unions|rejectattr('partner')|list %}
+          {% if open_unions %}
+          <label>{{ _("Union") }} <select name="family_id">
+            <option value="">{{ _("new union") }}</option>
+            {% for u in open_unions %}<option value="{{ u.family.id }}">{{ _("existing union with unknown partner") }}{% if u.children %} ({{ u.children|map(attribute='0.given_names')|join(', ') }}){% endif %}</option>{% endfor %}
+          </select></label>
+          {% endif %}
           <button class="btn btn-sm" type="submit">{{ _("Add partner") }}</button>
         </form>
       </details>
