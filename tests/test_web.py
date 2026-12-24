@@ -781,7 +781,7 @@ def test_unknown_partner_can_be_specified_and_unions_merged(app, client):
 def test_export_page_preselects_focus_person(app, client):
     tree, gp, p, c = seeded(app)
     html = client.get(f"/export?focus={p['id']}").get_data(as_text=True)
-    assert html.count(f'value="{p["id"]}" selected') == 2  # report and GEDCOM forms
+    assert html.count(f'value="{p["id"]}" selected') == 3  # report, dates and GEDCOM forms
     assert 'action="/report"' in html and 'action="/gedcom/export"' in html
     assert 'name="fields" value="dates" checked' in html and 'name="fields" value="notes" >' in html
 
@@ -863,3 +863,27 @@ def test_validation_report_is_folded_and_grouped(app, client):
     dashboard = client.get("/overview").get_data(as_text=True)
     assert 'href="/settings?issues=1#validation"' in dashboard
     assert '<details class="card validation" id="validation" open>' in client.get("/settings?issues=1").get_data(as_text=True)
+
+
+@pytest.mark.parametrize("fmt,mime", [("txt", "text/plain"), ("md", "text/markdown"), ("csv", "text/csv")])
+def test_dates_export_download(app, client, fmt, mime):
+    tree, gp, p, c = seeded(app)
+    r = client.post("/export/dates", data={"csrf_token": client.tok, "scope": "descendants", "focus": p["id"],
+                                           "types": ["BIRT", "MARR"], "order": "calendar", "format": fmt})
+    assert r.status_code == 200 and mime in r.mimetype
+    assert "mygentree-dates-descendants-" in r.headers["Content-Disposition"]
+    body = r.get_data(as_text=True)
+    assert "12 March 1980" in body and "Chi Ld" in body and "Grand Parent" not in body
+
+
+@pytest.mark.parametrize("change", [{"scope": "cousins"}, {"format": "pdf"}, {"order": "random"}, {"types": "OCCU"},
+                                    {"types": ""}, {"focus": "nope"}])
+def test_dates_export_rejects_bad_options(app, client, change):
+    tree, gp, p, c = seeded(app)
+    data = {"scope": "ancestors", "focus": c["id"], "format": "txt", "order": "chronological", "types": "BIRT", **change}
+    assert post(client, "/export/dates", **data).status_code in (400, 404)
+
+
+def test_export_page_has_dates_form(client):
+    html = client.get("/export").get_data(as_text=True)
+    assert 'action="/export/dates"' in html and 'name="types" value="MARR" checked' in html

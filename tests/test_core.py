@@ -525,3 +525,35 @@ def test_dangling_start_person_is_dropped_on_load(storage):
     tree["start_person"] = "gone"
     storage.save(tree)
     assert storage.load()["start_person"] == ""
+
+
+def test_family_dates_scope_types_and_order():
+    from mygentree import family_dates
+    tree, gp, p, c = make_tree()
+    spouse = model.new_person(given_names="Spo", surname="Use", events=[model.new_event("BIRT", "1 JAN 1951")])
+    tree["people"][spouse["id"]] = spouse
+    fam = tree_ops.find_or_create_family(tree, [p["id"], spouse["id"]])
+    fam["events"].append(model.new_event("MARR", "5 JUN 1975", "Town, Land"))
+    gp["events"].append(model.new_event("BIRT", "2 DEC 1920"))
+    p["events"].append(model.new_event("DEAT", ""))  # undated: skipped
+    p["events"].append(model.new_event("OCCU", "1970"))  # not an important-date type
+    dates = family_dates.collect(tree, "descendants", p["id"])
+    assert [(r.date, r.event, r.people) for r in dates.rows] == [
+        ("about 1950", "Birth", "Par Ent"), ("1 January 1951", "Birth", "Spo Use"),
+        ("5 June 1975", "Marriage", "Par Ent & Spo Use"), ("12 March 1980", "Birth", "Chi Ld")]
+    assert dates.subtitle == "Descendants of Par Ent"
+    calendar = family_dates.collect(tree, "all", order="calendar")
+    assert [r.date for r in calendar.rows] == ["1 January 1951", "12 March 1980", "5 June 1975", "2 December 1920",
+                                               "about 1950"]
+    only_marriages = family_dates.collect(tree, "ancestors", c["id"], types=("MARR",))
+    assert [r.event for r in only_marriages.rows] == ["Marriage"]
+
+
+def test_family_dates_formats():
+    from mygentree import family_dates
+    rows = [family_dates.DateRow("1 May 1900", "Birth", "A | B", "Town, Land", ())]
+    dates = family_dates.DateList("Important dates", "Family tree", rows)
+    assert "1 May 1900  Birth: A | B — Town, Land" in family_dates.render(dates, "txt")
+    assert "| 1 May 1900 | Birth | A \\| B | Town, Land |" in family_dates.render(dates, "md")
+    out = family_dates.render(dates, "csv")
+    assert out.startswith("\ufeffDate,Event,People,Place\r\n") and '"Town, Land"' in out

@@ -335,6 +335,11 @@ TRANSLATIONS: dict[str, dict[str, str]] = {"ru": {
     "Show “living” or “deceased”": "Показывать «жив(а)» или «умер(ла)»",
     "Life status on profiles, lists and tree cards": "Статус жизни в профилях, списках и карточках дерева",
     "Settings saved.": "Настройки сохранены.",
+    "Important dates": "Важные даты", "A simple list of births, deaths, weddings and other dated events.":
+        "Простой список рождений, смертей, свадеб и других датированных событий.",
+    "Event": "Событие", "Order": "Порядок", "Chronological": "По времени",
+    "By calendar day (birthdays and anniversaries)": "По дню календаря (дни рождения и годовщины)",
+    "Plain text": "Обычный текст", "CSV (spreadsheet)": "CSV (таблица)", "Download dates": "Скачать даты",
     "Readable report": "Отчёт для чтения", "Format": "Формат", "Include": "Включить",
     "A numbered list of people, grouped by generation, with links between relatives inside the document.":
         "Нумерованный список людей по поколениям со ссылками между родственниками внутри документа.",

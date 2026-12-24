@@ -41,6 +41,37 @@
   </form>
 </section>
 <section class="card narrow">
+  <h2>{{ _("Important dates") }}</h2>
+  <p class="hint">{{ _("A simple list of births, deaths, weddings and other dated events.") }}</p>
+  <form method="post" action="{{ url_for('data.dates_export') }}" class="stack">
+    {{ csrf() }}
+    <fieldset class="choice"><legend>{{ _("Scope") }}</legend>
+      {% for s in scopes %}
+      <label class="check"><input type="radio" name="scope" value="{{ s }}" {% if s == ('descendants' if focus else 'all') %}checked{% endif %}> {{ scope_labels[s] }}</label>
+      {% endfor %}
+    </fieldset>
+    {{ person_select('focus', people, label=_('Focus person (for ancestors / descendants)'), selected=focus) }}
+    <fieldset class="choice"><legend>{{ _("Events") }}</legend>
+      {% for e in date_types %}
+      <label class="check"><input type="checkbox" name="types" value="{{ e }}" {% if e in default_date_types %}checked{% endif %}> {{ _(EVENT_LABELS[e]) }}</label>
+      {% endfor %}
+    </fieldset>
+    {% set order_labels = {"chronological": _("Chronological"), "calendar": _("By calendar day (birthdays and anniversaries)")} %}
+    <fieldset class="choice"><legend>{{ _("Order") }}</legend>
+      {% for o in date_orders %}
+      <label class="check"><input type="radio" name="order" value="{{ o }}" {% if loop.first %}checked{% endif %}> {{ order_labels[o] }}</label>
+      {% endfor %}
+    </fieldset>
+    {% set date_format_labels = {"txt": _("Plain text"), "md": "Markdown", "csv": _("CSV (spreadsheet)")} %}
+    <fieldset class="choice"><legend>{{ _("Format") }}</legend>
+      {% for f in date_formats %}
+      <label class="check"><input type="radio" name="format" value="{{ f }}" {% if loop.first %}checked{% endif %}> {{ date_format_labels[f] }}</label>
+      {% endfor %}
+    </fieldset>
+    <button class="btn btn-primary" type="submit">{{ _("Download dates") }}</button>
+  </form>
+</section>
+<section class="card narrow">
   <h2>{{ _("GEDCOM 5.5.1") }}</h2>
   <p class="hint">{{ _("For other genealogy programs. Output is UTF-8 GEDCOM 5.5.1. Living-person flags and step relationships are written with custom") }} <code>_LIVING</code> / <code>_PEDI</code> {{ _("tags; see the compatibility notes in") }} <code>docs/gedcom.md</code>.</p>
   <form method="post" action="{{ url_for('data.gedcom_export') }}" class="stack">

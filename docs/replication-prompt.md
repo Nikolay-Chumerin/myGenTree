@@ -39,6 +39,7 @@ mygentree/
   validation.py    validate_tree() → [(level, message)]
   gedcom.py        parse/import/export GEDCOM; merge.py: match + resolve external trees
   report.py        format-neutral readable report; report_formats.py: HTML/MD/DOCX/PDF renderers
+  family_dates.py  important dates of a scope as text/Markdown/CSV
   kinship.py       relationship of each person to the focus person, English/Russian terms
   auth.py          login/logout/prefs, CSRF, login_required, local_url(), web_url()
   forms.py         form parsing/cleaning, uploaded_file(); i18n.py: _(), _n(), TRANSLATIONS["ru"]
@@ -49,7 +50,7 @@ tests/ (test_core.py, test_gedcom.py, test_web.py, conftest.py, fixtures/*.ged)
 docs/ (schema, gedcom, backup-restore, synology, limitations)  Dockerfile compose.yaml .env.example
 ```
 
-The modules model, dates, storage, tree_ops, validation, gedcom, merge, kinship, report and report_formats
+The modules model, dates, storage, tree_ops, validation, gedcom, merge, kinship, report, report_formats and family_dates
 **must not import Flask**. The web layer is a thin shell around them.
 
 ## Data model (`data/tree.json`, `schema_version: 1`)
@@ -158,8 +159,20 @@ load if dangling and cleared when that person is deleted).
   - Write preserved extras only in a full export.
   - Include a syntax validator for tests. Import → export → import must preserve every mapped field.
 - **Export page** (`/export`, linked from each profile with `?focus=`, which preselects the person): one
-  page with two forms, a readable report (POST `/report`) and GEDCOM (POST `/gedcom/export`). GET on
-  those two URLs redirects to `/export`.
+  page with three forms: a readable report (POST `/report`), important dates (POST `/export/dates`) and
+  GEDCOM (POST `/gedcom/export`). GET on `/report` and `/gedcom/export` redirects to `/export`.
+- **Important dates** (`family_dates.py`, pure):
+  - Uses the same scopes and people selection as the report.
+  - Event types: birth, death, burial, christening, engagement, marriage, divorce. Birth, death and
+    marriage are checked by default.
+  - Lists dated events only. A family event appears once, as "A & B", when either partner is in
+    scope.
+  - Order: chronological, or by calendar day (month, day; no month last) for birthdays and
+    anniversaries.
+  - Formats:
+    - plain text: aligned "date  Event: people — place";
+    - Markdown: a table with `|` escaped;
+    - CSV: header row, CRLF line endings, UTF-8 BOM for spreadsheet programs.
 - **Readable report**:
   - Scope: all, ancestors, descendants, family (parents, siblings, partners and descendants), or
     relatives (blood relatives plus partners). Ancestors and descendants also include the partners of

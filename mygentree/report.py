@@ -108,13 +108,17 @@ def build_report(tree, scope, focus_id=None, depth=None, fields=DEFAULT_FIELDS, 
         entry = Entry(n, anchors[pid], name_of(pid), writer.lines(people[pid]), kinship_of(pid))
         sections[-1].entries.append(entry)
 
-    if scope == "all":
-        title = t("Family tree")
-    else:
-        title = t({"ancestors": "Ancestors of {name}", "descendants": "Descendants of {name}",
-                   "family": "Family and descendants of {name}",
-                   "relatives": "Relatives of {name}"}[scope], name=name_of(focus_id))
+    title = scope_title(scope, name_of(focus_id) if focus_id else "", t)
     return Report(title, t("{n} people", n=len(ordered)), sections)
+
+
+def scope_title(scope, focus_name, t):
+    """E.g. "Ancestors of Ivo Ashgrove"; "Family tree" for the whole tree."""
+    if scope == "all":
+        return t("Family tree")
+    return t({"ancestors": "Ancestors of {name}", "descendants": "Descendants of {name}",
+              "family": "Family and descendants of {name}",
+              "relatives": "Relatives of {name}"}[scope], name=focus_name)
 
 
 def _signed(n):

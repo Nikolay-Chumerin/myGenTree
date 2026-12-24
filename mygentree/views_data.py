@@ -13,7 +13,7 @@ from pathlib import Path
 from flask import (Blueprint, Response, abort, current_app, flash, redirect, render_template, request,
                    send_file, send_from_directory, url_for)
 
-from . import __version__, gedcom, merge, model, report, report_formats, tree_ops
+from . import __version__, family_dates, gedcom, merge, model, report, report_formats, tree_ops
 from .auth import local_url
 from .forms import clean, uploaded_file
 from .i18n import _, current_lang, date_words, prefer_native
@@ -237,7 +237,9 @@ def merge_apply(token):
 def export_page():
     return render_template("export.html", people=tree_ops.search_people(load(), ""),
                            focus=request.args.get("focus", ""), scopes=report.SCOPES, fields=report.FIELDS,
-                           default_fields=report.DEFAULT_FIELDS, formats=report_formats.FORMATS)
+                           default_fields=report.DEFAULT_FIELDS, formats=report_formats.FORMATS,
+                           date_types=family_dates.EVENT_TYPES, default_date_types=family_dates.DEFAULT_EVENT_TYPES,
+                           date_orders=family_dates.ORDERS, date_formats=family_dates.FORMATS)
 
 
 @bp.route("/gedcom/export", methods=["GET", "POST"])
@@ -280,6 +282,24 @@ def report_export():
     ext, mime = report_formats.FORMATS[fmt]
     return Response(body, mimetype=mime,
                     headers={"Content-Disposition": f'attachment; filename="mygentree-report-{scope}-{_stamp()}.{ext}"'})
+
+
+@bp.post("/export/dates")
+def dates_export():
+    tree = load()
+    form = request.form
+    scope, fmt, focus = form.get("scope", "all"), form.get("format", "txt"), form.get("focus", "")
+    order, types = form.get("order", "chronological"), form.getlist("types")
+    if (scope not in report.SCOPES or fmt not in family_dates.FORMATS or order not in family_dates.ORDERS
+            or not types or not set(types) <= set(family_dates.EVENT_TYPES)):
+        abort(400, "bad dates export options")
+    if scope != "all":
+        get_or_404(tree, "people", focus)
+    dates = family_dates.collect(tree, scope, focus or None, types, order, t=_, native=prefer_native(),
+                                 words=date_words())
+    ext, mime = family_dates.FORMATS[fmt]
+    return Response(family_dates.render(dates, fmt, t=_), mimetype=mime,
+                    headers={"Content-Disposition": f'attachment; filename="mygentree-dates-{scope}-{_stamp()}.{ext}"'})
 
 
 # ---------- backup / restore ----------
