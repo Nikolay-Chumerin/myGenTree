@@ -27,7 +27,7 @@ as a single Docker container for a Synology NAS. `TASK.md` is the spec.
 - `mygentree/templates/`, `mygentree/static/` – Jinja2 templates, `app.css`,
   `tree.js` (SVG tree renderer). No external/CDN assets.
 - `tests/` – pytest suite (`test_core.py`, `test_gedcom.py`, `test_web.py`,
-  fixtures in `tests/fixtures/`). `sample/tree.json` is fictional sample data.
+  fixtures in `tests/fixtures/`). `mygentree/sample_tree.json` is fictional sample data.
 - `docs/` – schema, GEDCOM mapping, backup/restore, Synology, limitations.
 
 ## Commands
@@ -38,6 +38,7 @@ python3 -m pytest                          # full suite
 python3 -m pytest tests/test_gedcom.py     # one file
 python3 -m pytest -k "round_trip"          # by name
 SECRET_KEY=dev ADMIN_PASSWORD=x python3 -m mygentree   # run locally on :8080 (also reads ./.env)
+pipx install . && mygentree init && mygentree     # user-wide command (~/.config/mygentree/.env)
 docker compose up -d --build               # container (needs .env)
 ```
 

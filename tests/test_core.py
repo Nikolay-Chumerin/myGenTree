@@ -1,8 +1,10 @@
 import io
 import json
+import os
 import re
 import threading
 import zipfile
+from pathlib import Path
 
 import pytest
 
@@ -398,3 +400,21 @@ def test_report_pdf_needs_a_unicode_font(monkeypatch, tmp_path):
     monkeypatch.setenv("PDF_FONT", str(tmp_path / "missing.ttf"))
     with pytest.raises(report_formats.FontMissing):
         report_formats.render(rep, "pdf")
+
+
+def test_env_file_lookup_and_relative_data_dir(tmp_path, monkeypatch):
+    from mygentree import __main__ as cli
+    home, work = tmp_path / "cfg", tmp_path / "work"
+    (home / "mygentree").mkdir(parents=True)
+    work.mkdir()
+    monkeypatch.chdir(work)
+    monkeypatch.setenv("XDG_CONFIG_HOME", str(home))
+    for var in ("ENV_FILE", "DATA_DIR", "CLI_TEST"):
+        monkeypatch.delenv(var, raising=False)
+    assert cli.configure() is None and "DATA_DIR" not in os.environ
+    (home / "mygentree" / ".env").write_text("CLI_TEST=user\n")
+    assert cli.configure() == home / "mygentree" / ".env"
+    assert os.environ["DATA_DIR"] == str(home / "mygentree" / "data") and os.environ["CLI_TEST"] == "user"
+    monkeypatch.delenv("DATA_DIR")
+    (work / ".env").write_text("DATA_DIR=tree-data\n")  # the working directory wins
+    assert cli.configure() == Path(".env") and os.environ["DATA_DIR"] == str(work / "tree-data")

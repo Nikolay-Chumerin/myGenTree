@@ -29,11 +29,26 @@ SECRET_KEY=dev ADMIN_USERNAME=admin ADMIN_PASSWORD=change-me python -m mygentree
 
 Or put the settings in a `.env` file in the working directory (see `.env.example`); `python -m mygentree`
 reads it automatically, with real environment variables taking precedence (`ENV_FILE=path` to use another file).
+To run it from anywhere, see the next section.
 
 Open http://127.0.0.1:8080 and log in. Data is written to `./data`.
 (The virtual environment is required on Debian/Ubuntu: installing into the system Python
 fails with `externally-managed-environment`.)
 Use **Settings → Load sample tree** to try it with fictional data.
+
+## Install as a command (any directory, no venv activation)
+
+```bash
+pipx install ~/git/myGenTree        # or: uv tool install ~/git/myGenTree
+mygentree init                      # asks for the admin login, writes ~/.config/mygentree/.env
+mygentree                           # http://127.0.0.1:8080, data in ~/.local/share/mygentree
+```
+
+`init` generates a `SECRET_KEY`, stores only the password hash, and sets `DATA_DIR`, `HOST=127.0.0.1` and
+`PORT`; edit that file to change them (e.g. `HOST=0.0.0.0` for access from the LAN, or `DATA_DIR` pointing
+at an existing `data/` folder). Settings are taken from `$ENV_FILE`, else `./.env`, else
+`~/.config/mygentree/.env`; a relative `DATA_DIR` is relative to that file. To pick up new code after
+`git pull`, run `pipx install --force ~/git/myGenTree` (or install once with `pipx install -e` to track the checkout).
 
 ## Quick start (Docker)
 
@@ -59,8 +74,9 @@ All configuration is via environment variables (see `.env.example`):
 | `SESSION_COOKIE_SECURE` | `false` | Set `true` when served over HTTPS. |
 | `MAX_UPLOAD_MB` | `64` | Max request body (media, GEDCOM, backups). |
 | `MAX_ZIP_UNCOMPRESSED_MB` | `1024` | Max total uncompressed size accepted when restoring a ZIP. |
-| `DATA_DIR` | `data` (`/app/data` in Docker) | Where `tree.json`, `media/`, `backups/` live. |
+| `DATA_DIR` | `data` next to the `.env` file used, else in the working directory (`/app/data` in Docker) | Where `tree.json`, `media/`, `backups/` live. |
 | `PORT` / `HOST` | `8080` / `0.0.0.0` | Listen address. |
+| `ENV_FILE` | `./.env`, else `~/.config/mygentree/.env` | Settings file read at startup (real environment variables win). |
 | `LOG_LEVEL` | `INFO` | Python logging level. |
 | `PDF_FONT` | first DejaVu/Liberation/Arial found | Unicode `.ttf` used for PDF reports (a `-Bold` sibling is used for headings if present). The Docker image ships DejaVu. |
 

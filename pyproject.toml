@@ -1,3 +1,27 @@
+[build-system]
+requires = ["setuptools>=69"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "mygentree"
+dynamic = ["version"]
+description = "Private, self-hosted family-tree web application"
+readme = "README.md"
+requires-python = ">=3.10"
+dependencies = ["Flask>=3.1", "waitress>=3.0", "fpdf2>=2.8"]
+
+[project.scripts]
+mygentree = "mygentree.__main__:cli"
+
+[tool.setuptools]
+packages = ["mygentree"]
+
+[tool.setuptools.dynamic]
+version = { attr = "mygentree.__version__" }
+
+[tool.setuptools.package-data]
+mygentree = ["templates/*.html", "static/*", "sample_tree.json"]
+
 [tool.pytest.ini_options]
 testpaths = ["tests"]
 addopts = "-q"

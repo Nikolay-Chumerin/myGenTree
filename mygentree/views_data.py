@@ -29,7 +29,7 @@ ALLOWED_UPLOADS = {
     "webp": "image/webp", "pdf": "application/pdf",
 }
 TOKEN_RE = re.compile(r"^[0-9a-f]{32}$")
-SAMPLE_PATH = Path(__file__).resolve().parent.parent / "sample" / "tree.json"
+SAMPLE_PATH = Path(__file__).resolve().parent / "sample_tree.json"
 
 
 def _stamp():
