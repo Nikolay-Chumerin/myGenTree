@@ -1,0 +1,41 @@
+{% extends "base.html" %}
+{% from "_macros.html" import csrf, person_select %}
+{% block title %}{{ _("Report") }}{% endblock %}
+{% block content %}
+{% set scope_labels = {"all": _("Entire tree"), "ancestors": _("Ancestors of the focus person"),
+                       "descendants": _("Descendants of the focus person"),
+                       "relatives": _("All relatives of the focus person (blood relatives and partners)")} %}
+{% set field_labels = {"dates": _("Birth and death dates"), "places": _("Birth and death places"),
+                       "relatives": _("Parents, partners and children"), "siblings": _("Siblings"),
+                       "events": _("Other events and unions"), "names": _("Other names"), "notes": _("Notes"),
+                       "sources": _("Sources")} %}
+{% set format_labels = {"html": "HTML", "md": "Markdown", "docx": _("Word (DOCX)"), "pdf": "PDF"} %}
+<div class="page-head"><div><p class="eyebrow">{{ _("Export") }}</p><h1>{{ _("Readable report") }}</h1></div></div>
+<section class="card narrow">
+  <p class="hint">{{ _("A numbered list of people, grouped by generation, with links between relatives inside the document.") }}</p>
+  <form method="post" class="stack">
+    {{ csrf() }}
+    <fieldset class="choice"><legend>{{ _("Scope") }}</legend>
+      {% for s in scopes %}
+      <label class="check"><input type="radio" name="scope" value="{{ s }}" {% if (s == 'relatives' and focus) or (s == 'all' and not focus) %}checked{% endif %}> {{ scope_labels[s] }}</label>
+      {% endfor %}
+    </fieldset>
+    {{ person_select('focus', people, label=_('Focus person (for ancestors / descendants)'), selected=focus) }}
+    <label>{{ _("Generations from the focus person") }}
+      <input type="number" name="depth" min="0" max="99" placeholder="{{ _('unlimited') }}">
+    </label>
+    <fieldset class="choice"><legend>{{ _("Include") }}</legend>
+      <span class="check muted">{{ _("Names are always included.") }}</span>
+      {% for f in fields %}
+      <label class="check"><input type="checkbox" name="fields" value="{{ f }}" {% if f in default_fields %}checked{% endif %}> {{ field_labels[f] }}</label>
+      {% endfor %}
+    </fieldset>
+    <fieldset class="choice"><legend>{{ _("Format") }}</legend>
+      {% for f in formats %}
+      <label class="check"><input type="radio" name="format" value="{{ f }}" {% if loop.first %}checked{% endif %}> {{ format_labels[f] }}</label>
+      {% endfor %}
+    </fieldset>
+    <button class="btn btn-primary" type="submit">{{ _("Download report") }}</button>
+  </form>
+</section>
+{% endblock %}

@@ -24,6 +24,7 @@
         (url_for('people.sources'), _('Sources')),
         (url_for('data.gedcom_import'), _('Import')),
         (url_for('data.gedcom_export'), _('Export')),
+        (url_for('data.report_export'), _('Report')),
         (url_for('data.backup_page'), _('Backup')),
         (url_for('data.settings'), _('Settings'))] %}
       <a href="{{ href }}" {% if request_path.startswith(href) %}aria-current="page"{% endif %}>{{ label }}</a>

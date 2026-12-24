@@ -11,12 +11,12 @@
   {%- if sex -%}<abbr class="sex sex-{{ sex }}" title="{{ _(SEX_LABELS[sex]) }}">{{ sex }}</abbr>{%- endif -%}
 {%- endmacro %}
 
-{% macro person_select(name, people, label=None, required=false, exclude=None) %}
+{% macro person_select(name, people, label=None, required=false, exclude=None, selected="") %}
   <label>{{ label or _('Existing person') }}
     <select name="{{ name }}" {% if required %}required{% endif %}>
       <option value="">{{ _("— choose —") }}</option>
       {% for p in by_surname(people) %}{% if p.id != exclude %}
-        <option value="{{ p.id }}">{{ surname_first(p) }}{% set b = event_of(p, 'BIRT') %}{% if b and b.date %} · {{ display_date(b.date) }}{% endif %}</option>
+        <option value="{{ p.id }}"{% if p.id == selected %} selected{% endif %}>{{ surname_first(p) }}{% set b = event_of(p, 'BIRT') %}{% if b and b.date %} · {{ display_date(b.date) }}{% endif %}</option>
       {% endif %}{% endfor %}
     </select>
   </label>

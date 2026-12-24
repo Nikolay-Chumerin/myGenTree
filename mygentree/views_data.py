@@ -13,10 +13,10 @@ from pathlib import Path
 from flask import (Blueprint, Response, abort, current_app, flash, redirect, render_template, request,
                    send_file, send_from_directory, url_for)
 
-from . import __version__, gedcom, merge, model, tree_ops
+from . import __version__, gedcom, merge, model, report, report_formats, tree_ops
 from .auth import local_url
 from .forms import clean, uploaded_file
-from .i18n import _
+from .i18n import _, current_lang, date_words, prefer_native
 from .storage import dumps, normalize_tree
 from .validation import errors, validate_tree
 from .views_people import get_or_404, load, remove_media_file, save, storage
@@ -246,6 +246,37 @@ def gedcom_export():
     text = gedcom.export_gedcom(tree, scope, focus or None, app_version=__version__)
     return Response(text, mimetype="text/plain; charset=utf-8",
                     headers={"Content-Disposition": f'attachment; filename="mygentree-{scope}-{_stamp()}.ged"'})
+
+
+# ---------- human-readable report ----------
+
+@bp.route("/report", methods=["GET", "POST"])
+def report_export():
+    tree = load()
+    people = tree_ops.search_people(tree, "")
+    if request.method == "GET":
+        return render_template("report.html", people=people, focus=request.args.get("focus", ""),
+                               scopes=report.SCOPES, fields=report.FIELDS, default_fields=report.DEFAULT_FIELDS,
+                               formats=report_formats.FORMATS)
+    form = request.form
+    scope, fmt, focus = form.get("scope", "all"), form.get("format", "html"), form.get("focus", "")
+    fields = form.getlist("fields")
+    if scope not in report.SCOPES or fmt not in report_formats.FORMATS or not set(fields) <= set(report.FIELDS):
+        abort(400, "bad report options")
+    if scope != "all":
+        get_or_404(tree, "people", focus)
+    depth_text = form.get("depth", "").strip()
+    if depth_text and not (depth_text.isdigit() and int(depth_text) <= report.MAX_DEPTH):
+        abort(400, _("Generations must be a number from 0 to {n}.", n=report.MAX_DEPTH))
+    built = report.build_report(tree, scope, focus or None, int(depth_text) if depth_text else None, fields,
+                                t=_, native=prefer_native(), words=date_words())
+    try:
+        body = report_formats.render(built, fmt, current_lang())
+    except report_formats.FontMissing:
+        abort(400, _("No Unicode TrueType font found for PDF; set PDF_FONT or choose another format."))
+    ext, mime = report_formats.FORMATS[fmt]
+    return Response(body, mimetype=mime,
+                    headers={"Content-Disposition": f'attachment; filename="mygentree-report-{scope}-{_stamp()}.{ext}"'})
 
 
 # ---------- backup / restore ----------

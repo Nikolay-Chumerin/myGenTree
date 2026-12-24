@@ -1,9 +1,12 @@
+import io
 import json
+import re
 import threading
+import zipfile
 
 import pytest
 
-from mygentree import model, tree_ops
+from mygentree import model, report, report_formats, tree_ops
 from mygentree.dates import parse_date
 from mygentree.storage import dumps
 from mygentree.validation import errors, validate_tree
@@ -344,3 +347,54 @@ def test_status_label_agrees_with_sex(tmp_path):
         assert i18n.status_label("unknown", "F") == "Неизвестно"
     with app.test_request_context(headers={"Cookie": "lang=en"}):
         assert i18n.status_label("deceased", "F") == "Deceased" and i18n.status_label("living", "M") == "Living"
+
+
+# ---------- readable report ----------
+
+def _links(report_):
+    return {seg.anchor for s in report_.sections for e in s.entries for _l, segs in e.lines
+            for seg in segs if isinstance(seg, report.Link)}
+
+
+def test_report_scopes_and_depth():
+    tree, gp, p, c = make_tree()
+    assert set(report.select_people(tree, "ancestors", c["id"])) == {gp["id"], p["id"], c["id"]}
+    assert report.select_people(tree, "ancestors", c["id"], depth=1) == {c["id"]: 0, p["id"]: -1}
+    assert set(report.select_people(tree, "descendants", p["id"])) == {p["id"], c["id"]}
+    assert set(report.select_people(tree, "all")) == set(tree["people"])
+
+
+def test_report_default_fields_link_only_included_people():
+    tree, gp, p, c = make_tree()
+    rep = report.build_report(tree, "descendants", p["id"])
+    assert rep.title == "Descendants of Par Ent" and rep.subtitle == "2 people"
+    assert [s.heading for s in rep.sections] == ["Generation 0", "Generation +1"]
+    first = rep.sections[0].entries[0]
+    assert first.name == "Par Ent" and first.anchor == "p1"
+    lines = dict(first.lines)
+    assert lines["Birth"] == ["about 1950"]
+    assert lines["Parents"] == ["Grand Parent"]  # outside the scope: plain text
+    assert lines["Children"] == [report.Link("Chi Ld", "p2"), " (adopted)"]
+    assert _links(rep) <= {e.anchor for s in rep.sections for e in s.entries}
+    assert "Siblings" not in lines and "Notes" not in lines
+
+
+def test_report_formats_link_to_existing_anchors():
+    tree, gp, p, c = make_tree()
+    rep = report.build_report(tree, "all", fields=report.FIELDS)
+    md = report_formats.render(rep, "md").decode()
+    assert re.findall(r"\]\(#(p\d+)\)", md) and set(re.findall(r"\]\(#(p\d+)\)", md)) <= set(re.findall(r'<a id="(p\d+)">', md))
+    html = report_formats.render(rep, "html").decode()
+    assert set(re.findall(r'href="#(p\d+)"', html)) <= set(re.findall(r'id="(p\d+)"', html))
+    with zipfile.ZipFile(io.BytesIO(report_formats.render(rep, "docx"))) as zf:
+        doc = zf.read("word/document.xml").decode()
+    assert set(re.findall(r'w:anchor="(p\d+)"', doc)) <= set(re.findall(r'w:bookmarkStart [^>]*w:name="(p\d+)"', doc))
+
+
+def test_report_pdf_needs_a_unicode_font(monkeypatch, tmp_path):
+    tree = make_tree()[0]
+    rep = report.build_report(tree, "all")
+    monkeypatch.setattr(report_formats, "FONT_CANDIDATES", ())
+    monkeypatch.setenv("PDF_FONT", str(tmp_path / "missing.ttf"))
+    with pytest.raises(report_formats.FontMissing):
+        report_formats.render(rep, "pdf")

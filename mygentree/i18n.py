@@ -322,4 +322,22 @@ TRANSLATIONS: dict[str, dict[str, str]] = {"ru": {
     "Male": "Мужской", "Female": "Женский", "Other": "Другой", "Unknown": "Неизвестно", "Not recorded": "Не указан",
     "Birth": "Рождение", "Death": "Смерть", "Burial": "Погребение", "Christening": "Крещение", "Residence": "Место жительства",
     "Occupation": "Занятие", "Other event": "Другое событие", "Marriage": "Брак", "Divorce": "Развод", "Engagement": "Помолвка",
+    # readable report
+    "Report": "Отчёт", "Readable report": "Отчёт для чтения", "Format": "Формат", "Include": "Включить",
+    "A numbered list of people, grouped by generation, with links between relatives inside the document.":
+        "Нумерованный список людей по поколениям со ссылками между родственниками внутри документа.",
+    "Ancestors of the focus person": "Предки выбранного человека",
+    "Descendants of the focus person": "Потомки выбранного человека",
+    "All relatives of the focus person (blood relatives and partners)": "Все родственники выбранного человека (кровные и супруги)",
+    "Generations from the focus person": "Поколений от выбранного человека", "unlimited": "без ограничения",
+    "Names are always included.": "Имена включаются всегда.",
+    "Birth and death dates": "Даты рождения и смерти", "Birth and death places": "Места рождения и смерти",
+    "Parents, partners and children": "Родители, супруги и дети", "Other events and unions": "Прочие события и союзы",
+    "Other names": "Другие имена", "Word (DOCX)": "Word (DOCX)", "Download report": "Скачать отчёт",
+    "Generations must be a number from 0 to {n}.": "Число поколений должно быть от 0 до {n}.",
+    "No Unicode TrueType font found for PDF; set PDF_FONT or choose another format.":
+        "Не найден Unicode-шрифт TrueType для PDF; задайте PDF_FONT или выберите другой формат.",
+    "Family tree": "Семейное древо", "Generation {n}": "Поколение {n}", "{n} people": "Человек: {n}",
+    "Ancestors of {name}": "Предки: {name}", "Descendants of {name}": "Потомки: {name}",
+    "Relatives of {name}": "Родственники: {name}", "Also known as": "Также известен(а) как",
 }}

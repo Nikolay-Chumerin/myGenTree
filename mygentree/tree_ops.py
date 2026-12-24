@@ -1,5 +1,7 @@
 """Relationship queries and mutations over the tree dict."""
 
+from collections import deque
+
 from . import model
 from .dates import parse_date
 
@@ -184,27 +186,38 @@ def descendants(tree, person_id, depth, native=False, words=None):
     return node
 
 
-def family_graph(tree, person_id, depth, native=False, words=None):
-    """Everyone connected to person_id within `depth` generations up or down, plus the families
-    linking them: {people: {id: summary}, families: [{id, partners, children: [{id, relation}]}]}."""
+def generations(tree, person_id, depth=None, up=True, down=True, partners=True):
+    """Generation offset (parents -1, children +1, partners 0) of everyone reachable from ``person_id``
+    through the enabled kinds of link, at most ``depth`` generations away (None = unlimited)."""
     as_partner, as_child = {}, {}
     for fam in tree["families"].values():
         for pid in fam["partners"]:
             as_partner.setdefault(pid, []).append(fam)
         for child in fam["children"]:
             as_child.setdefault(child["person_id"], []).append(fam)
-    gen, queue = {person_id: 0}, [person_id]
+    gen, queue = {person_id: 0}, deque([person_id])
     while queue:
-        pid = queue.pop(0)
-        steps = [(f["partners"], -1) for f in as_child.get(pid, [])]
-        steps += [([c["person_id"] for c in f["children"]], 1) for f in as_partner.get(pid, [])]
-        steps += [(f["partners"], 0) for f in as_partner.get(pid, [])]
+        pid = queue.popleft()
+        steps = []
+        if up:
+            steps += [(f["partners"], -1) for f in as_child.get(pid, [])]
+        if down:
+            steps += [([c["person_id"] for c in f["children"]], 1) for f in as_partner.get(pid, [])]
+        if partners:
+            steps += [(f["partners"], 0) for f in as_partner.get(pid, [])]
         for ids, delta in steps:
             g = gen[pid] + delta
             for other in ids:
-                if other not in gen and other in tree["people"] and abs(g) <= depth:
+                if other not in gen and other in tree["people"] and (depth is None or abs(g) <= depth):
                     gen[other] = g
                     queue.append(other)
+    return gen
+
+
+def family_graph(tree, person_id, depth, native=False, words=None):
+    """Everyone connected to person_id within `depth` generations up or down, plus the families
+    linking them: {people: {id: summary}, families: [{id, partners, children: [{id, relation}]}]}."""
+    gen = generations(tree, person_id, depth)
     families = []
     for fam in tree["families"].values():
         partners = [p for p in fam["partners"] if p in gen]

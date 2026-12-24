@@ -14,6 +14,7 @@ No external services, no CDN assets, no telemetry. Everything stays on your NAS.
 - Russian (default) and English interface; dark (default) and light theme, switchable from the header and remembered per browser.
 - Interactive tree, shown on start for the oldest ancestor: ancestors and descendants together, horizontal or vertical layout, large branches folded until selected, animated transitions, pan with left/middle mouse and wheel zoom, per-card edit shortcut, partner links that open the partner's tree, plus an accessible text outline. The dashboard is at `/overview`.
 - GEDCOM 5.5.1 import (add, merge with per-person matching and per-field conflict resolution, or replace; with preview, duplicate detection and validation) and export (all / ancestors / descendants).
+- Readable report of the whole tree, ancestors, descendants or all relatives of a person (**Report** in the menu or on a profile) as HTML, Markdown, Word (DOCX) or PDF: a numbered list by generation where every relative is a link to their entry in the same document. Names, birth/death dates and parents/partners/children by default; places, siblings, other events, alternative names, notes and sources on request.
 - Full backup (JSON or ZIP with media) and restore; automatic safety backups before import/restore/replace.
 - Single administrator login, CSRF protection, secure session cookies, upload limits, path-traversal-safe media storage.
 - Human-readable `data/tree.json` you can version or copy anywhere.
@@ -61,6 +62,7 @@ All configuration is via environment variables (see `.env.example`):
 | `DATA_DIR` | `data` (`/app/data` in Docker) | Where `tree.json`, `media/`, `backups/` live. |
 | `PORT` / `HOST` | `8080` / `0.0.0.0` | Listen address. |
 | `LOG_LEVEL` | `INFO` | Python logging level. |
+| `PDF_FONT` | first DejaVu/Liberation/Arial found | Unicode `.ttf` used for PDF reports (a `-Bold` sibling is used for headings if present). The Docker image ships DejaVu. |
 
 ## Development
 

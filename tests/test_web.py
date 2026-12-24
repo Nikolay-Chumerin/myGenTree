@@ -776,3 +776,30 @@ def test_unknown_partner_can_be_specified_and_unions_merged(app, client):
     stranger = tree_ops.find_or_create_family(tree, [kid1["id"]])
     st.save(tree)
     assert post(client, f"/families/{stranger['id']}/merge", into=solo["id"], person_id=dad["id"]).status_code == 400
+
+
+def test_report_page_preselects_focus_person(app, client):
+    tree, gp, p, c = seeded(app)
+    html = client.get(f"/report?focus={p['id']}").get_data(as_text=True)
+    assert f'value="{p["id"]}" selected' in html
+    assert 'name="fields" value="dates" checked' in html and 'name="fields" value="notes" >' in html
+
+
+@pytest.mark.parametrize("fmt,mime,magic", [("html", "text/html", b"<!DOCTYPE html>"), ("md", "text/markdown", b"# "),
+                                            ("docx", "officedocument", b"PK"), ("pdf", "application/pdf", b"%PDF")])
+def test_report_download(app, client, fmt, mime, magic):
+    tree, gp, p, c = seeded(app)
+    r = client.post("/report", data={"csrf_token": client.tok, "scope": "descendants", "focus": p["id"],
+                                     "depth": "", "fields": ["dates", "relatives", "notes"], "format": fmt})
+    if r.status_code == 400 and fmt == "pdf":
+        pytest.skip("no Unicode font installed")
+    assert r.status_code == 200 and mime in r.mimetype and r.data.startswith(magic)
+    assert 'mygentree-report-descendants-' in r.headers["Content-Disposition"]
+
+
+@pytest.mark.parametrize("change", [{"scope": "cousins"}, {"format": "rtf"}, {"fields": "photos"}, {"depth": "-1"},
+                                    {"depth": "abc"}])
+def test_report_rejects_bad_options(app, client, change):
+    tree, gp, p, c = seeded(app)
+    data = {"scope": "ancestors", "focus": c["id"], "format": "md", "fields": "dates", **change}
+    assert post(client, "/report", **data).status_code == 400
