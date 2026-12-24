@@ -86,14 +86,18 @@ def fail(message):
 
 
 def running_instance(path):
-    """Login URL of the launcher recorded in ``path`` if it still answers, else None."""
+    """``(info, version)`` of the launcher recorded in ``path`` if it still answers, else None.
+
+    ``info`` is the recorded ``{"url": login URL, "pid": process id}`` (older versions wrote no pid).
+    """
     try:
-        url = json.loads(path.read_text(encoding="utf-8"))["url"]
-        base = url.split("/desktop-login", 1)[0]
+        info = json.loads(path.read_text(encoding="utf-8"))
+        base = info["url"].split("/desktop-login", 1)[0]
         with urllib.request.urlopen(base + "/healthz", timeout=2) as resp:
-            if json.load(resp).get("status") == "ok":
-                return url
-    except (OSError, ValueError, KeyError, TypeError):
+            health = json.load(resp)
+        if health.get("status") == "ok":
+            return info, health.get("version")
+    except (OSError, ValueError, KeyError, TypeError, AttributeError):
         pass
     return None
 
@@ -107,7 +111,7 @@ def write_private(path, text):
 def main(args=None):
     from waitress import create_server
 
-    from . import create_app
+    from . import __version__, create_app
 
     args = sys.argv[1:] if args is None else args
     if len(args) > 1 or args[:1] in (["-h"], ["--help"]):
@@ -118,17 +122,23 @@ def main(args=None):
     except (ValueError, OSError) as e:
         fail(str(e))
     instance = data_dir / INSTANCE_FILE
-    url = running_instance(instance)
-    if url:
-        print("myGenTree is already running; opening it in the browser.", flush=True)
-        webbrowser.open(url)
-        return
+    running = running_instance(instance)
+    if running:
+        info, version = running
+        if version == __version__:
+            print("myGenTree is already running; opening it in the browser.", flush=True)
+            webbrowser.open(info["url"])
+            return
+        base = info["url"].split("/desktop-login", 1)[0]
+        process = f" (process {info['pid']})" if info.get("pid") else ""
+        fail(f"myGenTree {version} is still running at {base}/{process} with this data folder.\n"
+             f"Close its window (or end that process) and start myGenTree {__version__} again.")
 
     token = secrets.token_urlsafe(32)
     app = create_app({"DATA_DIR": str(data_dir), "SECRET_KEY": secrets.token_hex(32), "DESKTOP_TOKEN": token})
     server = create_server(app, host="127.0.0.1", port=int(os.environ.get("PORT", "0")), threads=4, ident="myGenTree")
     url = f"http://127.0.0.1:{server.effective_port}/desktop-login?token={token}"
-    write_private(instance, json.dumps({"url": url}))
+    write_private(instance, json.dumps({"url": url, "pid": os.getpid()}))
     print(f"myGenTree is running at http://127.0.0.1:{server.effective_port}/\n"
           f"Data folder: {data_dir}\nClose this window (or press Ctrl+C) to stop.", flush=True)
     if not os.environ.get("MYGENTREE_NO_BROWSER"):

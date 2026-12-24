@@ -430,6 +430,27 @@ def test_desktop_running_instance_ignores_stale_or_bad_file(tmp_path):
     assert desktop.running_instance(path) is None
 
 
+@pytest.mark.parametrize("version,reopened", [(None, True), ("0.0.1", False)])
+def test_desktop_reopens_only_the_same_version(tmp_path, monkeypatch, capsys, version, reopened):
+    from mygentree import __version__, desktop
+    url = "http://127.0.0.1:1234/desktop-login?token=t"
+    (tmp_path / desktop.INSTANCE_FILE).write_text(json.dumps({"url": url, "pid": 4321}))
+    monkeypatch.setenv("DATA_DIR", str(tmp_path))
+    monkeypatch.setattr(desktop.urllib.request, "urlopen",
+                        lambda *a, **k: io.BytesIO(json.dumps({"status": "ok", "version": version or __version__}).encode()))
+    opened = []
+    monkeypatch.setattr(desktop.webbrowser, "open", opened.append)
+    if reopened:
+        desktop.main([])
+        assert opened == [url]
+    else:
+        with pytest.raises(SystemExit):
+            desktop.main([])
+        assert not opened
+        err = capsys.readouterr().err
+        assert "myGenTree 0.0.1 is still running at http://127.0.0.1:1234/ (process 4321)" in err and __version__ in err
+
+
 def test_desktop_remembers_data_folder(tmp_path, monkeypatch):
     from mygentree import desktop
     monkeypatch.setenv("XDG_CONFIG_HOME", str(tmp_path / "cfg"))
