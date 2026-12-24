@@ -7,6 +7,12 @@
   "use strict";
   var svg = document.getElementById("tree-svg");
   var stage = document.getElementById("tree-stage");
+  /* the stage reaches down to the bottom of the window (the text outline stays below, by scrolling) */
+  function sizeStage() {
+    var top = stage.getBoundingClientRect().top + window.scrollY;
+    stage.style.height = Math.max(420, window.innerHeight - top - 12) + "px";
+  }
+  sizeStage();
   var dataEl = document.getElementById("tree-data");
   if (!svg || !dataEl) return;
   var data = JSON.parse(dataEl.textContent);
@@ -610,7 +616,7 @@
       if (z === "in") zoom(1 / 1.25); else if (z === "out") zoom(1.25); else fit(true);
     });
   });
-  window.addEventListener("resize", function () { fit(false); });
+  window.addEventListener("resize", function () { sizeStage(); fit(false); });
 
   var orientBtn = document.getElementById("tree-orient");
   function syncOrientBtn() { if (orientBtn) orientBtn.textContent = vertical ? "⇄ " + tr("horizontal") : "⇅ " + tr("vertical"); }
