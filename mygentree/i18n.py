@@ -326,8 +326,8 @@ TRANSLATIONS: dict[str, dict[str, str]] = {"ru": {
     "Report": "Отчёт", "Readable report": "Отчёт для чтения", "Format": "Формат", "Include": "Включить",
     "A numbered list of people, grouped by generation, with links between relatives inside the document.":
         "Нумерованный список людей по поколениям со ссылками между родственниками внутри документа.",
-    "Ancestors of the focus person": "Предки выбранного человека",
-    "Descendants of the focus person": "Потомки выбранного человека",
+    "Ancestors of the focus person, with their partners": "Предки выбранного человека и их супруги",
+    "Descendants of the focus person, with their partners": "Потомки выбранного человека и их супруги",
     "All relatives of the focus person (blood relatives and partners)": "Все родственники выбранного человека (кровные и супруги)",
     "Generations from the focus person": "Поколений от выбранного человека", "unlimited": "без ограничения",
     "Names are always included.": "Имена включаются всегда.",

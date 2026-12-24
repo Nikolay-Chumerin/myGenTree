@@ -418,3 +418,17 @@ def test_env_file_lookup_and_relative_data_dir(tmp_path, monkeypatch):
     monkeypatch.delenv("DATA_DIR")
     (work / ".env").write_text("DATA_DIR=tree-data\n")  # the working directory wins
     assert cli.configure() == Path(".env") and os.environ["DATA_DIR"] == str(work / "tree-data")
+
+
+def test_report_includes_partners_of_ancestors_and_descendants():
+    tree, gp, p, c = make_tree()
+    wife = model.new_person(given_names="Wi", surname="Fe")
+    tree["people"][wife["id"]] = wife
+    family = tree_ops.families_as_child(tree, c["id"])[0]
+    family["partners"].append(wife["id"])
+    for scope in ("ancestors", "descendants"):
+        selected = report.select_people(tree, scope, p["id"])
+        assert selected[wife["id"]] == 0
+        rep = report.build_report(tree, scope, p["id"])
+        focus = rep.sections[[s.heading for s in rep.sections].index("Generation 0")].entries[0]
+        assert dict(focus.lines)["Partners"] == [report.Link("Wi Fe", "p3" if scope == "ancestors" else "p2")]

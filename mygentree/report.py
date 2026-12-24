@@ -46,13 +46,22 @@ class Report:
 
 
 def select_people(tree, scope, focus_id=None, depth=None):
-    """{person id: generation relative to the focus} for the scope; generation is None for "all"."""
+    """{person id: generation relative to the focus} for the scope; generation is None for "all".
+
+    Ancestors and descendants come with their partners (at the same generation), so every couple
+    in the report is complete; the partners' own relatives are not added.
+    """
     if scope == "all":
         return {pid: None for pid in tree["people"]}
     walk = {"ancestors": dict(down=False, partners=False),
             "descendants": dict(up=False, partners=False),
             "relatives": {}}[scope]
-    return tree_ops.generations(tree, focus_id, depth, **walk)
+    selected = tree_ops.generations(tree, focus_id, depth, **walk)
+    for pid, gen in list(selected.items()):
+        for partner, _fid in tree_ops.partners_of(tree, pid):
+            if partner in tree["people"]:
+                selected.setdefault(partner, gen)
+    return selected
 
 
 def build_report(tree, scope, focus_id=None, depth=None, fields=DEFAULT_FIELDS, t=None, native=False, words=None):

@@ -2,8 +2,8 @@
 {% from "_macros.html" import csrf, person_select %}
 {% block title %}{{ _("Report") }}{% endblock %}
 {% block content %}
-{% set scope_labels = {"all": _("Entire tree"), "ancestors": _("Ancestors of the focus person"),
-                       "descendants": _("Descendants of the focus person"),
+{% set scope_labels = {"all": _("Entire tree"), "ancestors": _("Ancestors of the focus person, with their partners"),
+                       "descendants": _("Descendants of the focus person, with their partners"),
                        "relatives": _("All relatives of the focus person (blood relatives and partners)")} %}
 {% set field_labels = {"dates": _("Birth and death dates"), "places": _("Birth and death places"),
                        "relatives": _("Parents, partners and children"), "siblings": _("Siblings"),
