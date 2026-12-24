@@ -649,6 +649,24 @@ def test_patronymic_suggested_from_father(app, client):
     assert "From father’s name: Юрьевна" in page
 
 
+
+def test_quick_add_relatives_takes_a_patronymic(app, client):
+    st = storage_of(app)
+    yuri = model.new_person(given_names="Юрий", surname="Орлов", sex="M")
+    tree = st.load(); tree["people"][yuri["id"]] = yuri; st.save(tree)
+    page = client.get(f"/people/{yuri['id']}").get_data(as_text=True)
+    assert page.count('name="new_patronymic"') == 3  # parent, partner, child (no unions yet)
+    assert 'name="new_patronymic" placeholder="Юрьевич / Юрьевна"' in page
+    for role, given, patronymic, sex in [("parent", "Пётр", "Иванович", "M"), ("partner", "Ольга", "Сергеевна", "F"),
+                                         ("child", "Олег", "Юрьевич-младший", "M")]:
+        assert post(client, f"/people/{yuri['id']}/relate", role=role, new_given=given, new_patronymic=patronymic,
+                    new_surname="Орлов", new_sex=sex, relation="birth").status_code == 302
+        added = next(p for p in st.load()["people"].values() if p["given_names"] == given)
+        assert added["patronymic"] == patronymic  # typed value wins over the suggestion
+    page = client.get(f"/people/{yuri['id']}").get_data(as_text=True)
+    assert page.count('placeholder="Юрьевич / Юрьевна"') == 3  # unions with Ольга and with Олег, plus a new union
+
+
 def test_files_are_served_with_a_relative_data_dir(tmp_path, monkeypatch):
     monkeypatch.chdir(tmp_path)  # the default DATA_DIR is "data", relative to the working directory
     app = create_app({"DATA_DIR": "data", "SECRET_KEY": "test", "TESTING": True,

@@ -167,12 +167,20 @@ def person_view(pid):
     tree = load()
     person = get_or_404(tree, "people", pid)
     parents = [(tree["people"][p], rel) for p, rel in tree_ops.parents_of(tree, pid) if p in tree["people"]]
+    def child_patronymic_hint(father):
+        """Placeholder for a new child's patronymic, e.g. "Юрьевич / Юрьевна"; '' without a known father."""
+        if not father or father["sex"] != "M" or not model.patronymic_from(father["given_names"], "M"):
+            return ""
+        return " / ".join(model.patronymic_from(father["given_names"], sex) for sex in ("M", "F"))
+
     unions = []
     for fam in tree_ops.families_as_partner(tree, pid):
         partner_ids = [x for x in fam["partners"] if x != pid and x in tree["people"]]
+        partner = tree["people"][partner_ids[0]] if partner_ids else None
         unions.append({
             "family": fam,
-            "partner": tree["people"][partner_ids[0]] if partner_ids else None,
+            "partner": partner,
+            "patronymic_hint": child_patronymic_hint(person if person["sex"] == "M" else partner),
             "children": [(tree["people"][c["person_id"]], c["relation"]) for c in fam["children"]
                          if c["person_id"] in tree["people"]],
         })
@@ -187,7 +195,8 @@ def person_view(pid):
     events = sorted(person["events"], key=lambda e: parse_date(e["date"]).sort_key())
     return render_template("person.html", person=person, tree=tree, parents=parents, unions=unions,
                            siblings=list(siblings.values()), media=media, missing_media=missing_media, others=others, events=events,
-                           child_families=tree_ops.families_as_child(tree, pid))
+                           child_families=tree_ops.families_as_child(tree, pid),
+                           child_patronymic_hint=child_patronymic_hint(person))
 
 
 @bp.route("/people/<pid>/edit", methods=["GET", "POST"])
@@ -304,7 +313,9 @@ def _target_person(tree, form):
     sex = forms.clean(form.get("new_sex"), 1)
     if sex not in model.SEX_VALUES:
         abort(400, "invalid sex value")
-    given, patronymic = model.split_patronymic(given)
+    patronymic = forms.clean(form.get("new_patronymic"), 200)
+    if not patronymic:
+        given, patronymic = model.split_patronymic(given)
     person = model.new_person(given_names=given, patronymic=patronymic, surname=surname, sex=sex,
                               living=bool(form.get("new_living")))
     birth = forms.clean(form.get("new_birth"), 100)

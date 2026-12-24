@@ -80,7 +80,7 @@
           {% if child_families %}<input type="hidden" name="family_id" value="{{ child_families[0].id }}">{% endif %}
           {{ person_select('existing_id', others) }}
           <p class="or">{{ _("or create") }}</p>
-          <div class="row"><label>{{ _("Given names") }} <input name="new_given"></label><label>{{ _("Surname") }} <input name="new_surname"></label></div>
+          <div class="row"><label>{{ _("Given names") }} <input name="new_given"></label><label>{{ _("Patronymic") }} <input name="new_patronymic"></label><label>{{ _("Surname") }} <input name="new_surname"></label></div>
           <div class="row"><label>{{ _("Sex") }} <select name="new_sex">{% for k, v in SEX_LABELS.items() %}<option value="{{ k }}">{{ _(v) }}</option>{% endfor %}</select></label>
             <label>{{ _("Born") }} <input name="new_birth" class="mono" placeholder="ABT 1900"></label></div>
           <label>{{ _("Relation") }} <select name="relation"><option value="birth">{{ _("biological") }}</option><option value="adopted">{{ _("adopted") }}</option><option value="foster">{{ _("foster") }}</option><option value="step">{{ _("step") }}</option></select></label>
@@ -110,7 +110,7 @@
               {{ csrf() }}<input type="hidden" name="role" value="child"><input type="hidden" name="family_id" value="{{ u.family.id }}">
               {{ person_select('existing_id', others) }}
               <p class="or">{{ _("or create") }}</p>
-              <div class="row"><label>{{ _("Given names") }} <input name="new_given"></label><label>{{ _("Surname") }} <input name="new_surname" value="{{ person.surname }}"></label></div>
+              <div class="row"><label>{{ _("Given names") }} <input name="new_given"></label><label>{{ _("Patronymic") }} <input name="new_patronymic" placeholder="{{ u.patronymic_hint }}"></label><label>{{ _("Surname") }} <input name="new_surname" value="{{ person.surname }}"></label></div>
               <div class="row"><label>{{ _("Sex") }} <select name="new_sex">{% for k, v in SEX_LABELS.items() %}<option value="{{ k }}">{{ _(v) }}</option>{% endfor %}</select></label>
                 <label>{{ _("Born") }} <input name="new_birth" class="mono"></label><label class="check"><input type="checkbox" name="new_living" checked> {{ _("living") }}</label></div>
               <label>{{ _("Relation") }} <select name="relation"><option value="birth">{{ _("biological") }}</option><option value="adopted">{{ _("adopted") }}</option><option value="foster">{{ _("foster") }}</option><option value="step">{{ _("step") }}</option></select></label>
@@ -124,7 +124,7 @@
           {{ csrf() }}<input type="hidden" name="role" value="partner">
           {{ person_select('existing_id', others) }}
           <p class="or">{{ _("or create") }}</p>
-          <div class="row"><label>{{ _("Given names") }} <input name="new_given"></label><label>{{ _("Surname") }} <input name="new_surname"></label></div>
+          <div class="row"><label>{{ _("Given names") }} <input name="new_given"></label><label>{{ _("Patronymic") }} <input name="new_patronymic"></label><label>{{ _("Surname") }} <input name="new_surname"></label></div>
           <div class="row"><label>{{ _("Sex") }} <select name="new_sex">{% for k, v in SEX_LABELS.items() %}<option value="{{ k }}">{{ _(v) }}</option>{% endfor %}</select></label>
             <label>{{ _("Born") }} <input name="new_birth" class="mono"></label><label class="check"><input type="checkbox" name="new_living"> {{ _("living") }}</label></div>
           <button class="btn btn-sm" type="submit">{{ _("Add partner") }}</button>
@@ -135,7 +135,7 @@
           {{ csrf() }}<input type="hidden" name="role" value="child">
           {{ person_select('existing_id', others) }}
           <p class="or">{{ _("or create") }}</p>
-          <div class="row"><label>{{ _("Given names") }} <input name="new_given"></label><label>{{ _("Surname") }} <input name="new_surname" value="{{ person.surname }}"></label></div>
+          <div class="row"><label>{{ _("Given names") }} <input name="new_given"></label><label>{{ _("Patronymic") }} <input name="new_patronymic" placeholder="{{ child_patronymic_hint }}"></label><label>{{ _("Surname") }} <input name="new_surname" value="{{ person.surname }}"></label></div>
           <div class="row"><label>{{ _("Sex") }} <select name="new_sex">{% for k, v in SEX_LABELS.items() %}<option value="{{ k }}">{{ _(v) }}</option>{% endfor %}</select></label>
             <label>{{ _("Born") }} <input name="new_birth" class="mono"></label><label class="check"><input type="checkbox" name="new_living" checked> {{ _("living") }}</label></div>
           <label>{{ _("Relation") }} <select name="relation"><option value="birth">{{ _("biological") }}</option><option value="adopted">{{ _("adopted") }}</option><option value="foster">{{ _("foster") }}</option><option value="step">{{ _("step") }}</option></select></label>
