@@ -11,6 +11,24 @@ Everything is in the data directory (`./data` locally, `/app/data` in the contai
 
 Copying that directory (e.g. with Synology Hyper Backup or a nightly `rsync`) is a complete backup.
 
+## Versioning the data in a private git repository
+
+The code repository ignores `data/`, so the data directory can be its own (private!) git
+repository, nested inside the checkout:
+
+```bash
+cd data
+git init -b main
+printf 'tmp/\nbackups/\n' > .gitignore    # git history replaces the JSON safety copies
+git add -A && git commit -m "Initial snapshot"
+git remote add origin git@github.com:<you>/<tree-data-repo>.git   # create it as PRIVATE first
+git push -u origin main
+```
+
+After editing the tree: `cd data && git add -A && git commit -m "Update tree" && git push`.
+On another machine, clone the code, then clone the data repository into `data/`.
+Share the data repository only with family members (GitHub → Settings → Collaborators).
+
 ## From the web UI (*Backup* page)
 
 - **Download JSON** — just `tree.json`.
