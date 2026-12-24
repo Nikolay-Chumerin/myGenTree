@@ -9,6 +9,7 @@ from flask import (Blueprint, abort, current_app, flash, jsonify, redirect, rend
 from . import forms, i18n, model, tree_ops
 from .auth import local_url
 from .i18n import _
+from .storage import extension
 from .dates import parse_date
 from .validation import errors, validate_tree
 
@@ -176,11 +177,10 @@ def person_view(pid):
     tree = load()
     person = get_or_404(tree, "people", pid)
     parents = [(tree["people"][p], rel) for p, rel in tree_ops.parents_of(tree, pid) if p in tree["people"]]
+
     def child_patronymic_hint(father):
         """Placeholder for a new child's patronymic, e.g. "Юрьевич / Юрьевна"; '' without a known father."""
-        if not father or father["sex"] != "M" or not model.patronymic_from(father["given_names"], "M"):
-            return ""
-        return " / ".join(model.patronymic_from(father["given_names"], sex) for sex in ("M", "F"))
+        return " / ".join(model.patronymic_hints(father).values())
 
     unions = []
     for fam in tree_ops.families_as_partner(tree, pid):
@@ -218,10 +218,8 @@ def person_edit(pid):
         save(tree)
         flash(_("Person saved."))
         return redirect(url_for("people.person_view", pid=pid))
-    father = tree_ops.father_of(tree, pid)
-    hint = {sex: model.patronymic_from(father["given_names"], sex) for sex in ("M", "F")} if father else {}
     return render_template("person_edit.html", person=person, tree=tree, is_new=False,
-                           patronymic_hint=hint if hint.get("M") else None)
+                           patronymic_hint=model.patronymic_hints(tree_ops.father_of(tree, pid)))
 
 
 @bp.route("/people/<pid>/delete", methods=["GET", "POST"])
@@ -246,14 +244,7 @@ def person_delete(pid):
 def portrait_upload(pid):
     tree = load()
     person = get_or_404(tree, "people", pid)
-    file = request.files.get("file")
-    if not file or not file.filename:
-        abort(400, _("No file selected."))
-    ext = file.filename.rsplit(".", 1)[-1].lower() if "." in file.filename else ""
-    if ext not in PORTRAIT_TYPES:
-        abort(400, _("File type not allowed. Allowed: {types}.", types=", ".join(sorted(PORTRAIT_TYPES))))
-    if file.mimetype and file.mimetype != PORTRAIT_TYPES[ext]:
-        abort(400, _("File content type {mime} does not match the .{ext} extension.", mime=file.mimetype, ext=ext))
+    file, ext = forms.uploaded_file(request.files, PORTRAIT_TYPES)
     remove_portrait_file(person)
     person["portrait"] = storage().free_portrait_name(model.portrait_stem(person), ext)
     file.save(storage().portrait_path(person["portrait"]))
@@ -290,7 +281,7 @@ def portrait_from_media(pid, mid):
     person = get_or_404(tree, "people", pid)
     media = get_or_404(tree, "media", mid)
     source = _media_file(media)
-    ext = media["path"].rsplit(".", 1)[-1].lower() if "." in media["path"] else ""
+    ext = extension(media["path"])
     if source is None or ext not in PORTRAIT_TYPES:
         abort(400, _("This attachment is not an image file stored on this server."))
     remove_portrait_file(person)
@@ -320,8 +311,8 @@ def portrait_file(pid):
         storage().portrait_path(person["portrait"])
     except ValueError:
         abort(404)
-    ext = person["portrait"].rsplit(".", 1)[-1].lower()
-    return send_from_directory(storage().portrait_dir, person["portrait"], mimetype=PORTRAIT_TYPES.get(ext))
+    return send_from_directory(storage().portrait_dir, person["portrait"],
+                               mimetype=PORTRAIT_TYPES.get(extension(person["portrait"])))
 
 
 @bp.post("/people/<pid>/portrait/delete")
@@ -493,9 +484,7 @@ def sources():
         save(tree)
         flash(_("Source added."))
         return redirect(url_for("people.sources"))
-    items = sorted(tree["sources"].values(), key=lambda s: s["title"].lower())
-    refs = {s["id"]: len(tree_ops.source_references(tree, s["id"])) for s in items}
-    return render_template("sources.html", sources=items, refs=refs, editing=None)
+    return _sources_page(tree, editing=None)
 
 
 @bp.route("/sources/<sid>/edit", methods=["GET", "POST"])
@@ -507,9 +496,14 @@ def source_edit(sid):
         save(tree)
         flash(_("Source saved."))
         return redirect(url_for("people.sources"))
+    return _sources_page(tree, editing=src)
+
+
+def _sources_page(tree, editing):
+    """Source list with citation counts, optionally with one source open in the edit form."""
     items = sorted(tree["sources"].values(), key=lambda s: s["title"].lower())
     refs = {s["id"]: len(tree_ops.source_references(tree, s["id"])) for s in items}
-    return render_template("sources.html", sources=items, refs=refs, editing=src)
+    return render_template("sources.html", sources=items, refs=refs, editing=editing)
 
 
 @bp.post("/sources/<sid>/delete")

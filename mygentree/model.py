@@ -8,6 +8,8 @@ import math
 import re
 import uuid
 
+from .dates import parse_date
+
 SCHEMA_VERSION = 1
 
 SEX_VALUES = ("M", "F", "X", "U", "")  # "" = not recorded, "U" = unknown
@@ -198,6 +200,13 @@ def patronymic_from(father_given, sex):
     return name + ("овна" if female else "ович")
 
 
+def patronymic_hints(father):
+    """``{"M": "Юрьевич", "F": "Юрьевна"}`` for children of ``father``; {} when no regular form exists."""
+    if not father or father["sex"] != "M" or not patronymic_from(father["given_names"], "M"):
+        return {}
+    return {sex: patronymic_from(father["given_names"], sex) for sex in ("M", "F")}
+
+
 def display_name(person, native=False, words=None, patronymic=True):
     """Primary (Latin) name, or the native-spelling name when ``native`` and one is recorded.
 
@@ -290,13 +299,17 @@ def event_of(record, type_):
     return None
 
 
+def event_year(record, type_):
+    """Year of the record's first ``type_`` event (e.g. "BIRT"), or None if absent or undated."""
+    event = event_of(record, type_)
+    return parse_date(event["date"]).year() if event else None
+
+
 _UNSAFE_FILENAME = re.compile(r"[^\w\-]+", re.UNICODE)
 
 
 def portrait_stem(person):
     """``Given_Surname_YYYY-MM-DD`` built from the primary name and birth date, safe as a file name."""
-    from .dates import parse_date
-
     name = _UNSAFE_FILENAME.sub("_", join_name(person, native=False) or join_name(person, native=True)).strip("_") or "unnamed"
     birth = event_of(person, "BIRT")
     parsed = parse_date(birth["date"]) if birth else None

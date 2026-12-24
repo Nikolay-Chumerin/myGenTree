@@ -10,7 +10,6 @@ import copy
 import re
 
 from . import model
-from .dates import parse_date
 
 # person fields resolved per matched pair, in display order; "BIRT.date" is the date of the birth event
 FIELDS = [
@@ -19,7 +18,6 @@ FIELDS = [
     ("sex", "Sex"), ("BIRT.date", "Birth date"), ("BIRT.place", "Birth place"),
     ("DEAT.date", "Death date"), ("DEAT.place", "Death place"), ("notes", "Notes"),
 ]
-FIELD_NAMES = {f for f, _ in FIELDS}
 SINGLE_EVENTS = ("BIRT", "DEAT")
 MIN_SCORE = 10  # name match without contradicting birth year or sex
 
@@ -50,11 +48,6 @@ def set_field(person, field, value):
         person[field] = value
 
 
-def _year(person, type_):
-    ev = model.event_of(person, type_)
-    return parse_date(ev["date"]).year() if ev else None
-
-
 def _name_keys(person):
     givens = {_norm(person.get(f)).split(" ")[0] for f in ("given_names", "native_given_names")} - {""} or {""}
     surnames = {_norm(person.get(f)) for f in ("surname", "birth_surname", "native_surname")} - {""} or {""}
@@ -68,7 +61,7 @@ def _score(a, b):
     if _norm(a["given_names"] + " " + a["patronymic"]) == _norm(b["given_names"] + " " + b["patronymic"]):
         score += 3  # full given names including the patronymic
     for type_ in SINGLE_EVENTS:
-        ya, yb = _year(a, type_), _year(b, type_)
+        ya, yb = model.event_year(a, type_), model.event_year(b, type_)
         if ya and yb:
             score += 5 if ya == yb else (0 if abs(ya - yb) <= 2 else -20)
     if a["sex"] in ("M", "F") and b["sex"] in ("M", "F") and a["sex"] != b["sex"]:

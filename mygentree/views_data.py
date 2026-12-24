@@ -15,7 +15,7 @@ from flask import (Blueprint, Response, abort, current_app, flash, redirect, ren
 
 from . import __version__, gedcom, merge, model, tree_ops
 from .auth import local_url
-from .forms import clean
+from .forms import clean, uploaded_file
 from .i18n import _
 from .storage import dumps, normalize_tree
 from .validation import errors, validate_tree
@@ -46,16 +46,8 @@ def media_upload():
     if not coll:
         abort(400, "unknown owner type")
     owner = get_or_404(tree, coll, owner_id)
-    file = request.files.get("file")
-    if not file or not file.filename:
-        abort(400, _("No file selected."))
-    ext = file.filename.rsplit(".", 1)[-1].lower() if "." in file.filename else ""
-    if ext not in ALLOWED_UPLOADS:
-        abort(400, _("File type not allowed. Allowed: {types}.", types=", ".join(sorted(ALLOWED_UPLOADS))))
-    expected = ALLOWED_UPLOADS[ext]
-    if file.mimetype and file.mimetype != expected:
-        abort(400, _("File content type {mime} does not match the .{ext} extension.", mime=file.mimetype, ext=ext))
-    media = model.new_media(path=f"{model.new_id()}.{ext}", mime_type=expected,
+    file, ext = uploaded_file(request.files, ALLOWED_UPLOADS)
+    media = model.new_media(path=f"{model.new_id()}.{ext}", mime_type=ALLOWED_UPLOADS[ext],
                             title=(request.form.get("title") or file.filename).strip()[:200])
     target = storage().media_path(media["path"])
     file.save(target)
@@ -138,14 +130,22 @@ def gedcom_apply(token):
         tree = gedcom.merge_into(load(), result.tree)
     problems = errors(validate_tree(tree))
     if problems:
-        return render_template("error.html", title=_("Import rejected"),
-                               message=_("The imported data is inconsistent: {problems}", problems="; ".join(p.message for p in problems[:10]))
-                               + " " + _("Nothing was changed.")), 400
+        return _import_rejected(problems)
     save(tree)
     path.unlink(missing_ok=True)
     log.info("GEDCOM import applied: mode=%s people=%d families=%d", mode, len(result.tree["people"]),
              len(result.tree["families"]))
     return render_template("gedcom_result.html", result=result, mode=mode)
+
+
+def _import_rejected(problems):
+    return render_template("error.html", title=_("Import rejected"),
+                           message=_("The imported data is inconsistent: {problems}", problems=_first_messages(problems))
+                           + " " + _("Nothing was changed.")), 400
+
+
+def _first_messages(problems):
+    return "; ".join(p.message for p in problems[:10])
 
 
 # ---------- merge an imported tree into the existing one ----------
@@ -221,9 +221,7 @@ def merge_apply(token):
     tree = merge.merge_trees(existing, state["imported"], state["matches"], values)
     problems = errors(validate_tree(tree))
     if problems:
-        return render_template("error.html", title=_("Import rejected"),
-                               message=_("The imported data is inconsistent: {problems}", problems="; ".join(p.message for p in problems[:10]))
-                               + " " + _("Nothing was changed.")), 400
+        return _import_rejected(problems)
     storage().backup("pre-merge")
     save(tree)
     _merge_state_path(token).unlink(missing_ok=True)
@@ -291,7 +289,7 @@ def _validated_tree(data):
         abort(400, _("Not a valid myGenTree JSON file: {err}", err=exc))
     problems = errors(validate_tree(tree))
     if problems:
-        abort(400, _("The file is inconsistent: {problems}", problems="; ".join(p.message for p in problems[:10])))
+        abort(400, _("The file is inconsistent: {problems}", problems=_first_messages(problems)))
     return tree
 
 

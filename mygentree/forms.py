@@ -3,10 +3,25 @@
 from flask import abort
 
 from . import i18n, model
+from .storage import extension
 
 
 def clean(value, limit=2000):
     return (value or "").strip()[:limit]
+
+
+def uploaded_file(files, allowed):
+    """The request's ``file`` upload and its extension; 400 unless the extension is in ``allowed``
+    (extension -> MIME type) and the browser-reported type agrees with it."""
+    file = files.get("file")
+    if not file or not file.filename:
+        abort(400, i18n._("No file selected."))
+    ext = extension(file.filename)
+    if ext not in allowed:
+        abort(400, i18n._("File type not allowed. Allowed: {types}.", types=", ".join(sorted(allowed))))
+    if file.mimetype and file.mimetype != allowed[ext]:
+        abort(400, i18n._("File content type {mime} does not match the .{ext} extension.", mime=file.mimetype, ext=ext))
+    return file, ext
 
 
 def parse_events(form, allowed_types, tree):

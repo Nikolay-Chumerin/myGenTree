@@ -5,7 +5,7 @@ import pytest
 
 from mygentree import model, tree_ops
 from mygentree.dates import parse_date
-from mygentree.storage import Storage, dumps
+from mygentree.storage import dumps
 from mygentree.validation import errors, validate_tree
 from tests.conftest import make_tree
 
@@ -30,8 +30,6 @@ def test_save_is_deterministic_and_roundtrips(storage):
 
 
 def test_save_replaces_atomically_under_concurrency(storage):
-    tree = model.empty_tree()
-
     def writer(n):
         t = model.empty_tree()
         t["people"] = {f"p{n}": model.new_person(id=f"p{n}")}

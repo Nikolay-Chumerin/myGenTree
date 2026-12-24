@@ -156,7 +156,3 @@ def to_gedcom(value):
 
 def display_date(value, words=None):
     return parse_date(value).display(words)
-
-
-def year_of(value):
-    return parse_date(value).year()

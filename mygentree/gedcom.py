@@ -13,6 +13,7 @@ from datetime import date, datetime, timezone
 
 from . import model
 from .dates import parse_date, to_gedcom
+from .storage import extension
 
 LINE_RE = re.compile(r"^(?P<level>\d{1,2})\s+(?:(?P<xref>@[^@\s]+@)\s+)?(?P<tag>[A-Za-z0-9_]+)(?:\s(?P<value>.*))?$")
 MAX_LINE_VALUE = 200
@@ -73,9 +74,6 @@ class ImportResult:
     duplicates: list = field(default_factory=list)  # (person_a_id, person_b_id, reason)
     version: str = ""
     lines: int = 0
-
-    def stats(self):
-        return {k: len(self.tree[k]) for k in ("people", "families", "sources", "media")}
 
 
 class GedcomError(ValueError):
@@ -185,8 +183,7 @@ class _Importer:
                 self.tree["gedcom_unknown_records"].append(rec.raw_lines())
 
         self.check_dangling()
-        result = ImportResult(self.tree, self.warnings, find_duplicates(self.tree), version)
-        return result
+        return ImportResult(self.tree, self.warnings, find_duplicates(self.tree), version)
 
     # -- helpers --
     def resolve(self, rec, xref, expected):
@@ -390,8 +387,7 @@ def _split_name(name_rec):
 def _guess_living(person, current_year):
     if model.event_of(person, "DEAT") or model.event_of(person, "BURI"):
         return False
-    birth = model.event_of(person, "BIRT")
-    year = parse_date(birth["date"]).year() if birth else None
+    year = model.event_year(person, "BIRT")
     return year is None or current_year - year < 110
 
 
@@ -402,9 +398,7 @@ def find_duplicates(tree, against=None):
     returns only pairs (tree person, against person).
     """
     def key(p):
-        birth = model.event_of(p, "BIRT")
-        year = parse_date(birth["date"]).year() if birth else None
-        return (p["given_names"].strip().lower(), p["surname"].strip().lower(), year)
+        return (p["given_names"].strip().lower(), p["surname"].strip().lower(), model.event_year(p, "BIRT"))
 
     out = []
     index = {}
@@ -486,8 +480,7 @@ def export_gedcom(tree, scope="all", focus_id=None, app_version="dev"):
         m = tree["media"][mid]
         out.append(f"0 {xref.get('M', m)} OBJE")
         out += _split_value(1, "FILE", m["path"])
-        ext = m["path"].rsplit(".", 1)[-1].lower() if "." in m["path"] else "unknown"
-        out.append(f"2 FORM {ext}")
+        out.append(f"2 FORM {extension(m['path']) or 'unknown'}")
         if m["title"]:
             out += _split_value(2, "TITL", m["title"])
     if scope == "all":

@@ -8,7 +8,7 @@ import pytest
 from werkzeug.security import generate_password_hash
 
 from mygentree import create_app, gedcom, model, tree_ops
-from mygentree.storage import Storage, dumps
+from mygentree.storage import dumps
 from tests.conftest import make_tree
 
 FIXTURES = Path(__file__).parent / "fixtures"
@@ -176,7 +176,7 @@ def test_start_page_shows_descendants_of_oldest_ancestor(app, client):
     html = client.get("/").get_data(as_text=True)
     assert 'id="tree-svg"' in html
     assert f'<option value="{gp["id"]}" selected>' in html
-    assert f'name="depth" min="0" max="8" value="8"' in html  # whole tree sent; the client folds it
+    assert 'name="depth" min="0" max="8" value="8"' in html  # whole tree sent; the client folds it
     assert "Register overview" in client.get("/overview").get_data(as_text=True)
 
 

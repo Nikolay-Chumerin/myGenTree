@@ -19,7 +19,8 @@ def by_gedcom_id(tree, coll, gid):
 def test_import_551_creates_expected_records():
     res = gedcom.import_gedcom(load("sample551.ged"), current_year=2026)
     t = res.tree
-    assert res.stats() == {"people": 5, "families": 1, "sources": 1, "media": 1}
+    assert {k: len(res.tree[k]) for k in ("people", "families", "sources", "media")} == \
+        {"people": 5, "families": 1, "sources": 1, "media": 1}
     assert res.version == "5.5.1"
 
     a = by_gedcom_id(t, "people", "@I1@")

@@ -86,10 +86,10 @@ def validate_tree(tree, media_dir=None, portrait_dir=None):
                 err(label, f"invalid child relation {c.get('relation')!r}")
         if not f["partners"] and not f["children"]:
             warn(label, "empty family")
-        parent_years = [_birth_year(people[p]) for p in f["partners"] if p in people]
+        parent_years = [model.event_year(people[p], "BIRT") for p in f["partners"] if p in people]
         for c in f["children"]:
             if c["person_id"] in people:
-                cy = _birth_year(people[c["person_id"]])
+                cy = model.event_year(people[c["person_id"]], "BIRT")
                 if cy is not None and any(py is not None and py > cy for py in parent_years):
                     warn(label, f"parent born after child {c['person_id']}")
         check_events(label, f["events"], model.FAMILY_EVENT_TYPES)
@@ -145,22 +145,14 @@ def _has_cycle(tree, start):
     return False
 
 
-def _birth_year(person):
-    birth = model.event_of(person, "BIRT")
-    return parse_date(birth["date"]).year() if birth else None
-
-
 def _check_lifespan(person, label, warn):
-    birth = model.event_of(person, "BIRT")
-    death = model.event_of(person, "DEAT")
-    by = parse_date(birth["date"]).year() if birth else None
-    dy = parse_date(death["date"]).year() if death else None
+    by, dy = model.event_year(person, "BIRT"), model.event_year(person, "DEAT")
     if by is not None and dy is not None:
         if dy < by:
             warn(label, "death before birth")
         elif dy - by > 110:
             warn(label, f"lifespan of {dy - by} years is unusually long")
-    if person["living"] and death:
+    if person["living"] and model.event_of(person, "DEAT"):
         warn(label, "marked living but has a death event")
 
 

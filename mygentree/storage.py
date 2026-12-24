@@ -81,6 +81,11 @@ class Storage:
         return candidate
 
 
+def extension(filename):
+    """Lower-case extension without the dot; '' when there is none."""
+    return filename.rsplit(".", 1)[-1].lower() if "." in filename else ""
+
+
 def _child_path(directory, relative):
     candidate = (directory / relative).resolve()
     if candidate.parent != directory.resolve() or not relative or os.sep in relative or "/" in relative:
