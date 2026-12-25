@@ -293,7 +293,8 @@ load if dangling and cleared when that person is deleted).
   `packaging/mygentree.spec` (one file, console, bundling templates, static and the sample), runs
   `packaging/smoke_test.py` (start, `/healthz`, desktop login) and uploads the artifact; on a tag a
   release job attaches `myGenTree-windows-x64.exe`, `myGenTree-linux-x64` and
-  `myGenTree-macos-arm64` with `gh release create`.
+  `myGenTree-macos-arm64` with `gh release create`. The release job runs even if one build fails and
+  uploads with `--clobber` into an existing release, so re-running a failed build completes it.
 - Dockerfile:
   - non-root uid 10001, `DATA_DIR=/app/data`, `VOLUME /app/data`, `EXPOSE 8080`;
   - HEALTHCHECK on `/healthz` using Python urllib;

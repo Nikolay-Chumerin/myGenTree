@@ -47,7 +47,9 @@ jobs:
           path: dist/${{ matrix.asset }}
 
   release:
-    if: startsWith(github.ref, 'refs/tags/v')
+    # publish whatever built: hosted macOS runners are sometimes never acquired. Re-running the
+    # failed build later adds its binary to the existing release.
+    if: always() && startsWith(github.ref, 'refs/tags/v')
     needs: build
     runs-on: ubuntu-latest
     permissions:
@@ -61,5 +63,9 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          chmod +x dist/myGenTree-linux-x64 dist/myGenTree-macos-arm64
-          gh release create "$GITHUB_REF_NAME" dist/* --repo "$GITHUB_REPOSITORY" --title "$GITHUB_REF_NAME" --generate-notes
+          chmod +x dist/myGenTree-linux-x64 dist/myGenTree-macos-arm64 2>/dev/null || true
+          if gh release view "$GITHUB_REF_NAME" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
+            gh release upload "$GITHUB_REF_NAME" dist/* --repo "$GITHUB_REPOSITORY" --clobber
+          else
+            gh release create "$GITHUB_REF_NAME" dist/* --repo "$GITHUB_REPOSITORY" --title "$GITHUB_REF_NAME" --generate-notes
+          fi

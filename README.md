@@ -79,7 +79,8 @@ an empty tree.
 
 Downloads are built by the [Desktop app workflow](.github/workflows/desktop.yml): pushing a tag such as
 `v0.1.0` builds, tests and smoke-tests `myGenTree-windows-x64.exe`, `myGenTree-linux-x64` and `myGenTree-macos-arm64` and attaches
-them to a GitHub Release; *Actions → Desktop app → Run workflow* builds them as artifacts only. Build
+them to a GitHub Release (a platform whose build fails or never gets a runner is skipped; *Re-run failed jobs* adds it
+later); *Actions → Desktop app → Run workflow* builds them as artifacts only. Build
 locally (for the current OS) with:
 
 ```bash
