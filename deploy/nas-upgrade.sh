@@ -44,7 +44,7 @@ else
 fi
 echo "data: $DATA  network: $NET"
 
-docker build -t "mygentree:$VERSION" -t mygentree:latest "$SRC"
+docker build --label org.mygentree.deploy=1 -t "mygentree:$VERSION" -t mygentree:latest "$SRC"
 
 echo "backing up data to $BACKUP_DIR/data-$STAMP.tar.gz"
 docker run --rm --user 0 --volumes-from "$OLD" -v "$BACKUP_DIR:/backups" --entrypoint tar "mygentree:$VERSION" \
@@ -78,3 +78,5 @@ until docker exec "$NAME" python -c "$HEALTH" 2>/dev/null | grep -q "\"version\"
 done
 echo "OK: $(docker exec "$NAME" python -c "$HEALTH")"
 echo "previous container kept stopped as $NAME-old (removed by the next deploy)"
+# images of earlier deploys that lost their tags to this build
+docker image prune -f --filter label=org.mygentree.deploy=1 >/dev/null || true

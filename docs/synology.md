@@ -78,17 +78,17 @@ Data is in the bind-mounted `data/` folder, never inside the container.
 
 ### Deploy from a Gitea repository on the NAS
 
-With [Gitea](https://about.gitea.com/) and a Gitea Actions runner on the NAS, pushing a `v*` tag (or
-*Actions → Deploy to NAS → Run workflow*) redeploys the app. `.gitea/workflows/deploy.yml` runs
-`deploy/nas-upgrade.sh`. It builds the image from the pushed commit and archives the data folder to
-`/volume1/docker/mygentree/backups/`. It then replaces the running container, keeping its environment,
-data mount and port, and restores the previous container if the new one does not answer `/healthz` with
-the new version. Requirements:
+With [Gitea](https://about.gitea.com/) (e.g. the SynoCommunity package, HTTP on port 8418) and a Gitea
+Actions runner on the NAS, every push to `main` (or *Actions → Deploy to NAS → Run workflow*) redeploys the
+app. `.gitea/workflows/deploy.yml` runs `deploy/nas-upgrade.sh`. It builds the image from the pushed commit and
+archives the data folder to `/volume1/docker/mygentree/backups/`. It then replaces the running container,
+keeping its environment, data mount and port, and restores the previous container if the new one does not
+answer `/healthz` with the new version. Requirements:
 
-- a Gitea container named `gitea` (HTTP on port 3000) and an `act_runner` on the same Docker network;
-- the runner registered with the label `nas:host`, the host's `/var/run/docker.sock` mounted, and a
-  Docker CLI in its image (DSM 7.1's Docker 20.10 needs a CLI of that age, e.g. the static
-  `docker-20.10.24.tgz` from download.docker.com);
+- an `act_runner` container on the host network (so Gitea is `http://127.0.0.1:8418`), registered with the
+  label `nas:host`, with the host's `/var/run/docker.sock` mounted and a Docker CLI in its image (DSM 7.1's
+  Docker 20.10 needs a CLI of that age, e.g. the static `docker-20.10.24.tgz` from download.docker.com);
+- Actions enabled for the repository (*Settings → Repository → Actions*);
 - an existing myGenTree container (the first deploy takes over whichever container runs a myGenTree image).
 
 The runner can control every container on the NAS, so only give push access to people you trust.
