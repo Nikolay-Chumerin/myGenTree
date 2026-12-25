@@ -96,7 +96,10 @@ the previous container is restored. Requirements:
   label `nas:host`, with the host's `/var/run/docker.sock` mounted and a Docker CLI in its image (DSM 7.1's
   Docker 20.10 needs a CLI of that age, e.g. the static `docker-20.10.24.tgz` from download.docker.com);
 - Actions enabled for the repository (*Settings → Repository → Actions*);
-- an existing myGenTree container (the first deploy takes over whichever container runs a myGenTree image).
+- an existing myGenTree container (the first deploy takes over whichever container runs a myGenTree image)
+  that publishes its port itself. Don't expose it through a Web Station web portal for the container: that
+  is tied to the old container and its internal IP and blocks the port. For a host name or HTTPS, point a
+  *Login Portal → Reverse Proxy* rule at `http://localhost:8080` instead.
 
 The runner can control every container on the NAS, so only give push access to people you trust.
 

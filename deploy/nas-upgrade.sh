@@ -70,6 +70,13 @@ if [ "$(docker inspect -f '{{.HostConfig.NetworkMode}}' "$OLD")" = host ]; then
 else
     HOSTPORT=$(docker inspect -f '{{with index .HostConfig.PortBindings "8080/tcp"}}{{(index . 0).HostPort}}{{end}}' "$OLD")
     NET="-p ${HOSTPORT:-8080}:8080"
+    # the old container does not hold the port itself, so something else must not (needs the host network)
+    if [ -z "$HOSTPORT" ] && awk -v p="$(printf ':%04X' 8080)" 'NR > 1 && $4 == "0A" && substr($2, length($2) - 4) == p {f = 1} END {exit !f}' \
+        /proc/net/tcp /proc/net/tcp6 2>/dev/null; then
+        echo "$OLD publishes no port and port 8080 is used by another service (e.g. a DSM Web Station web portal" >&2
+        echo "for the container); remove that so the new container can publish 8080 itself" >&2
+        exit 1
+    fi
 fi
 echo "mounts: $(tr '\n' ' ' < "$MOUNTS") network: $NET"
 
