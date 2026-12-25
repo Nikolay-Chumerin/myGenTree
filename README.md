@@ -114,6 +114,8 @@ All configuration is via environment variables (see `.env.example`):
 | `ADMIN_USERNAME` | `admin` | Login name. |
 | `ADMIN_PASSWORD_HASH` | – | Werkzeug password hash (`python -m mygentree hash-password`). Single-quote it in `.env` because of the `$` characters. |
 | `ADMIN_PASSWORD` | – | Plain password, hashed at startup. Development only. |
+| `DSM_URL` | – | Synology DSM address, e.g. `http://172.17.0.1:5000`: NAS accounts can then sign in, checked by DSM's login API (2-step codes supported). The admin account keeps working. |
+| `DSM_ALLOWED_USERS` | all NAS accounts | Comma-separated DSM user names allowed to sign in when `DSM_URL` is set. |
 | `SESSION_COOKIE_SECURE` | `false` | Set `true` when served over HTTPS. |
 | `MAX_UPLOAD_MB` | `64` | Max request body (media, GEDCOM, backups). |
 | `MAX_ZIP_UNCOMPRESSED_MB` | `1024` | Max total uncompressed size accepted when restoring a ZIP. |

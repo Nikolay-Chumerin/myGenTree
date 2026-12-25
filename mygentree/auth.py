@@ -1,8 +1,10 @@
-"""Single-administrator login, session handling and CSRF protection."""
+"""Login (administrator account or Synology DSM accounts), session handling and CSRF protection."""
 
+import json
 import logging
 import secrets
-from urllib.parse import urlsplit
+import urllib.request
+from urllib.parse import urlencode, urlsplit
 
 from flask import Blueprint, abort, current_app, flash, redirect, render_template, request, session, url_for
 from werkzeug.security import check_password_hash
@@ -48,6 +50,36 @@ def enforce_auth_and_csrf():
     return None
 
 
+def dsm_login(base_url, username, password, otp_code=""):
+    """Check credentials with the Synology DSM login API; returns True, False or "otp" (code needed)."""
+    endpoint = base_url.rstrip("/") + "/webapi/entry.cgi"
+
+    def call(**params):
+        data = urlencode({"api": "SYNO.API.Auth", "version": "6", "session": "myGenTree", **params}).encode()
+        with urllib.request.urlopen(endpoint, data=data, timeout=10) as resp:
+            return json.load(resp)
+
+    try:
+        reply = call(method="login", account=username, passwd=password, otp_code=otp_code, format="sid")
+    except (OSError, ValueError) as exc:
+        log.error("DSM login check at %s failed: %s", base_url, exc)
+        return False
+    if not reply.get("success"):
+        code = (reply.get("error") or {}).get("code")
+        log.info("DSM refused login for %r (error %s)", username, code)
+        return "otp" if code in (403, 404) else False
+    try:
+        call(method="logout", _sid=reply.get("data", {}).get("sid", ""))
+    except (OSError, ValueError):
+        pass
+    return True
+
+
+def dsm_user_allowed(username):
+    allowed = current_app.config.get("DSM_ALLOWED_USERS") or []
+    return not allowed or username.lower() in allowed
+
+
 @bp.route("/login", methods=["GET", "POST"])
 def login():
     if session.get("user"):
@@ -59,6 +91,12 @@ def login():
         expected_user = current_app.config["ADMIN_USERNAME"]
         pw_hash = current_app.config["ADMIN_PASSWORD_HASH"]
         ok = bool(pw_hash) and secrets.compare_digest(username, expected_user) and check_password_hash(pw_hash, password)
+        dsm_url = current_app.config.get("DSM_URL")
+        if not ok and dsm_url and username and password and dsm_user_allowed(username):
+            ok = dsm_login(dsm_url, username, password, request.form.get("otp_code", "").strip())
+            if ok == "otp":
+                error = i18n._("Enter the current 2-step verification code of your NAS account.")
+                ok = False
         if ok:
             session.clear()
             session["user"] = username
@@ -66,8 +104,9 @@ def login():
             log.info("login succeeded from %s", request.remote_addr)
             return redirect(local_url(request.form.get("next"), url_for("people.home")))
         log.warning("login failed from %s", request.remote_addr)
-        error = i18n._("Invalid username or password.")
-    return render_template("login.html", error=error, next=request.args.get("next", "")), (401 if error else 200)
+        error = error or i18n._("Invalid username or password.")
+    return (render_template("login.html", error=error, next=request.args.get("next", ""),
+                            dsm=bool(current_app.config.get("DSM_URL"))), (401 if error else 200))
 
 
 @bp.get("/desktop-login")

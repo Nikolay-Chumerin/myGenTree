@@ -104,6 +104,49 @@ def test_login_wrong_password_and_missing_csrf(anon):
     assert r.status_code == 400
 
 
+def test_login_with_dsm_account(app, anon, monkeypatch):
+    """With DSM_URL, NAS accounts are checked by the DSM login API; the admin account keeps working."""
+    from mygentree import auth
+    calls = []
+
+    class Reply(io.BytesIO):
+        def __enter__(self):
+            return self
+
+        def __exit__(self, *exc):
+            return False
+
+    def fake_urlopen(url, data, timeout):
+        form = dict(p.split("=", 1) for p in data.decode().split("&"))
+        calls.append((url, form))
+        if form["method"] == "logout":
+            return Reply(b'{"success":true}')
+        if form["passwd"] == "nas-pw" and form["otp_code"] in ("", "123456"):
+            return Reply(b'{"success":true,"data":{"sid":"s1"}}')
+        return Reply(json.dumps({"success": False, "error": {"code": 403 if form["passwd"] == "otp-pw" else 400}}).encode())
+
+    monkeypatch.setattr(auth.urllib.request, "urlopen", fake_urlopen)
+    app.config.update(DSM_URL="http://nas:5000/", DSM_ALLOWED_USERS=["anna"])
+    assert b'name="otp_code"' in anon.get("/login").data
+
+    def login(user, pw, **extra):
+        return anon.post("/login", data={"username": user, "password": pw, "csrf_token": csrf_of(anon), **extra})
+
+    assert login("anna", "wrong").status_code == 401
+    assert b"2-step verification" in login("anna", "otp-pw").data
+    calls.clear()
+    assert login("boris", "nas-pw").status_code == 401 and not calls  # not in DSM_ALLOWED_USERS
+    r = login("Anna", "nas-pw", otp_code="123456")
+    assert r.status_code == 302
+    assert calls[0][0] == "http://nas:5000/webapi/entry.cgi" and calls[0][1]["account"] == "Anna"
+    assert calls[1][1]["method"] == "logout" and calls[1][1]["_sid"] == "s1"
+    assert anon.get("/").status_code == 200
+
+    other = app.test_client()
+    tok = csrf_of(other)
+    assert other.post("/login", data={"username": "admin", "password": "pw", "csrf_token": tok}).status_code == 302
+
+
 def test_login_next_redirect_must_be_local(anon):
     tok = csrf_of(anon)
     r = anon.post("/login", data={"username": "admin", "password": "pw", "csrf_token": tok, "next": "//evil.example"})

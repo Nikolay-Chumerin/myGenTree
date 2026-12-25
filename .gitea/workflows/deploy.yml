@@ -1,4 +1,5 @@
-# Gitea Actions (the Gitea package on the NAS): every push to main rebuilds and restarts myGenTree.
+# Gitea Actions (the Gitea package on the NAS): pushing a version tag (v*) or running the workflow by hand
+# (Actions > Deploy to NAS > Run workflow, for any branch or tag) rebuilds and restarts myGenTree.
 # Needs a runner labelled "nas" in host mode, on the host network, with the Docker CLI and the host's
 # /var/run/docker.sock; Gitea must answer on http://127.0.0.1:8418 there. See docs/synology.md.
 # GitHub ignores this directory; Gitea uses it instead of .github/workflows.
@@ -6,7 +7,7 @@ name: Deploy to NAS
 
 on:
   push:
-    branches: [main]
+    tags: ['v*']
   workflow_dispatch:
 
 concurrency:
@@ -23,8 +24,10 @@ jobs:
             "http://deploy:${{ gitea.token }}@127.0.0.1:8418/${{ gitea.repository }}.git" src
           git -C src log -1 --format='%h %s'
       - name: Deploy
-        # optional repository secrets; when set they override the running container's settings
+        # optional repository secrets/variables; when set they override the running container's settings
         env:
+          MYGENTREE_DSM_URL: ${{ vars.DSM_URL }}
+          MYGENTREE_DSM_ALLOWED_USERS: ${{ vars.DSM_ALLOWED_USERS }}
           MYGENTREE_SECRET_KEY: ${{ secrets.SECRET_KEY }}
           MYGENTREE_ADMIN_USERNAME: ${{ secrets.ADMIN_USERNAME }}
           MYGENTREE_ADMIN_PASSWORD: ${{ secrets.ADMIN_PASSWORD }}

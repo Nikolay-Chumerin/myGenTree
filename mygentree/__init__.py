@@ -11,7 +11,7 @@ from . import i18n, model
 from .dates import display_date
 from .storage import Storage
 
-__version__ = "0.3.2"
+__version__ = "0.4.0"
 
 
 def _env_bool(name, default=False):
@@ -31,6 +31,8 @@ def config_from_env():
         "MAX_CONTENT_LENGTH": int(os.environ.get("MAX_UPLOAD_MB", "64")) * 1024 * 1024,
         "MAX_ZIP_UNCOMPRESSED": int(os.environ.get("MAX_ZIP_UNCOMPRESSED_MB", "1024")) * 1024 * 1024,
         "LOG_LEVEL": os.environ.get("LOG_LEVEL", "INFO"),
+        "DSM_URL": os.environ.get("DSM_URL", "").strip(),
+        "DSM_ALLOWED_USERS": [u.strip().lower() for u in os.environ.get("DSM_ALLOWED_USERS", "").split(",") if u.strip()],
     }
     plain = os.environ.get("ADMIN_PASSWORD")
     if plain and not cfg["ADMIN_PASSWORD_HASH"]:
@@ -54,8 +56,8 @@ def create_app(config=None):
     if not app.config["SECRET_KEY"]:
         app.config["SECRET_KEY"] = secrets.token_hex(32)
         log.warning("SECRET_KEY not set; using a random key, sessions will not survive a restart")
-    if not app.config["ADMIN_PASSWORD_HASH"] and not app.config.get("DESKTOP_TOKEN"):
-        log.error("No ADMIN_PASSWORD_HASH or ADMIN_PASSWORD configured; login is impossible")
+    if not (app.config["ADMIN_PASSWORD_HASH"] or app.config.get("DSM_URL") or app.config.get("DESKTOP_TOKEN")):
+        log.error("No ADMIN_PASSWORD_HASH, ADMIN_PASSWORD or DSM_URL configured; login is impossible")
 
     app.extensions["storage"] = Storage(app.config["DATA_DIR"])
 

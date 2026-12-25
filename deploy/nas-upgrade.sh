@@ -6,7 +6,9 @@
 #
 # usage: sh deploy/nas-upgrade.sh [SOURCE_DIR]
 # env:   MYGENTREE_CONTAINER (default mygentree); MYGENTREE_SECRET_KEY, MYGENTREE_ADMIN_USERNAME,
-#        MYGENTREE_ADMIN_PASSWORD, MYGENTREE_ADMIN_PASSWORD_HASH override the container's settings
+#        MYGENTREE_ADMIN_PASSWORD, MYGENTREE_ADMIN_PASSWORD_HASH, MYGENTREE_DSM_URL,
+#        MYGENTREE_DSM_ALLOWED_USERS override the container's settings. Without a DSM_URL, NAS accounts
+#        are checked by this NAS's DSM (port 5000) as seen from the container.
 #
 # Before switching, the data folder is archived to data/backups/deploy-<time>.tar.gz (last 5 kept). The previous
 # container is kept stopped as <name>-old until the next deploy; if the new one does not report the new
@@ -14,7 +16,7 @@
 set -eu
 SRC=${1:-.}
 NAME=${MYGENTREE_CONTAINER:-mygentree}
-APP_VARS='^(SECRET_KEY|ADMIN_USERNAME|ADMIN_PASSWORD|ADMIN_PASSWORD_HASH|SESSION_COOKIE_SECURE|MAX_UPLOAD_MB|MAX_ZIP_UNCOMPRESSED_MB|LOG_LEVEL|PDF_FONT|DATA_DIR|PORT|ENV_FILE)='
+APP_VARS='^(SECRET_KEY|ADMIN_USERNAME|ADMIN_PASSWORD|ADMIN_PASSWORD_HASH|SESSION_COOKIE_SECURE|MAX_UPLOAD_MB|MAX_ZIP_UNCOMPRESSED_MB|LOG_LEVEL|PDF_FONT|DATA_DIR|PORT|ENV_FILE|DSM_URL|DSM_ALLOWED_USERS)='
 VERSION=$(sed -n 's/^__version__ = "\(.*\)"/\1/p' "$SRC/mygentree/__init__.py")
 STAMP=$(date +%Y%m%d-%H%M%S)
 
@@ -42,10 +44,16 @@ override SECRET_KEY
 override ADMIN_USERNAME
 override ADMIN_PASSWORD 'ADMIN_PASSWORD|ADMIN_PASSWORD_HASH'
 override ADMIN_PASSWORD_HASH 'ADMIN_PASSWORD|ADMIN_PASSWORD_HASH'
-grep -qE '^ADMIN_PASSWORD(_HASH)?=.' "$ENVFILE" || grep -q '^ENV_FILE=' "$ENVFILE" || {
-    echo "$OLD has no admin password; set the ADMIN_PASSWORD repository secret (Settings > Actions > Secrets) and re-run" >&2
-    exit 1
-}
+override DSM_URL
+override DSM_ALLOWED_USERS
+if ! grep -q '^DSM_URL=.' "$ENVFILE"; then
+    if [ "$(docker inspect -f '{{.HostConfig.NetworkMode}}' "$OLD")" = host ]; then
+        DSM_HOST=127.0.0.1
+    else
+        DSM_HOST=$(docker network inspect -f '{{range .IPAM.Config}}{{.Gateway}}{{end}}' bridge)
+    fi
+    echo "DSM_URL=http://$DSM_HOST:5000" >> "$ENVFILE"
+fi
 if ! grep -q '^SECRET_KEY=' "$ENVFILE"; then
     # stored in the new container's environment, so later deploys carry it over
     echo "SECRET_KEY=$(head -c 32 /dev/urandom | od -An -tx1 | tr -d ' \n')" >> "$ENVFILE"
@@ -102,6 +110,15 @@ until docker exec "$NAME" python -c "$HEALTH" 2>/dev/null | grep -q "\"version\"
     [ $i -lt 30 ] || rollback
     sleep 2
 done
+DSM_CHECK="import os,urllib.request; urllib.request.urlopen(os.environ['DSM_URL'].rstrip('/') + '/webapi/query.cgi?api=SYNO.API.Info&version=1&method=query', timeout=5)"
+if docker exec "$NAME" python -c "$DSM_CHECK" 2>/dev/null; then
+    echo "NAS accounts can sign in (DSM at $(sed -n 's/^DSM_URL=//p' "$ENVFILE"))"
+elif grep -qE '^ADMIN_PASSWORD(_HASH)?=.' "$ENVFILE"; then
+    echo "WARNING: DSM is not reachable from the container; only the admin account can sign in" >&2
+else
+    echo "DSM is not reachable from the container and no admin password is set; nobody could sign in" >&2
+    rollback
+fi
 if docker logs "$NAME" 2>&1 | grep -q "login is impossible"; then
     echo "the new container has no admin password configured" >&2
     rollback

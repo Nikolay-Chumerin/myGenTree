@@ -79,14 +79,18 @@ Data is in the bind-mounted `data/` folder, never inside the container.
 ### Deploy from a Gitea repository on the NAS
 
 With [Gitea](https://about.gitea.com/) (e.g. the SynoCommunity package, HTTP on port 8418) and a Gitea
-Actions runner on the NAS, every push to `main` (or *Actions → Deploy to NAS → Run workflow*) redeploys the
-app. `.gitea/workflows/deploy.yml` runs `deploy/nas-upgrade.sh`. It builds the image from the pushed commit and
+Actions runner on the NAS, pushing a version tag (`git tag v0.4.0 && git push nas v0.4.0`) or *Actions →
+Deploy to NAS → Run workflow* (for any branch or tag) redeploys the app; plain pushes to `main` do not.
+`.gitea/workflows/deploy.yml` runs `deploy/nas-upgrade.sh`. It builds the image from that commit and
 archives the data folder to `data/backups/deploy-<time>.tar.gz` (the last 5 are kept). It then replaces the
 running container, keeping its environment, mounts and port (a missing `SECRET_KEY` is generated once and
 kept from then on). Repository secrets `ADMIN_PASSWORD` (or `ADMIN_PASSWORD_HASH`), `ADMIN_USERNAME` and
-`SECRET_KEY` (*Settings → Actions → Secrets*), when set, override those settings; the deploy stops before
-changing anything if no admin password is known. If the new container does not answer `/healthz` with the
-new version, or logs that no admin password is configured, the previous container is restored. Requirements:
+`SECRET_KEY` (*Settings → Actions → Secrets*) and variables `DSM_URL`, `DSM_ALLOWED_USERS` (*Settings →
+Actions → Variables*), when set, override those settings. Without a `DSM_URL` the deploy sets it to this NAS's
+DSM as seen from the container (`http://<docker bridge gateway>:5000`), so every NAS account can sign in;
+limit that with `DSM_ALLOWED_USERS`. Anyone who signs in can edit everything. If the new container does
+not answer `/healthz` with the new version, or nobody could sign in (DSM unreachable and no admin password),
+the previous container is restored. Requirements:
 
 - an `act_runner` container on the host network (so Gitea is `http://127.0.0.1:8418`), registered with the
   label `nas:host`, with the host's `/var/run/docker.sock` mounted and a Docker CLI in its image (DSM 7.1's

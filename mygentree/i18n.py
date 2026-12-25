@@ -137,6 +137,10 @@ TRANSLATIONS: dict[str, dict[str, str]] = {"ru": {
     "Sign in to open the register.": "Войдите, чтобы открыть реестр.",
     "Username": "Имя пользователя", "Password": "Пароль",
     "Invalid username or password.": "Неверное имя пользователя или пароль.",
+    "Enter the current 2-step verification code of your NAS account.":
+        "Введите текущий код двухэтапной проверки вашей учётной записи NAS.",
+    "2-step verification code (if enabled for your NAS account)":
+        "Код двухэтапной проверки (если включена для учётной записи NAS)",
     "You have been signed out.": "Вы вышли из системы.",
     "Invalid or missing CSRF token. Reload the page and try again.": "Неверный или отсутствующий CSRF-токен. Обновите страницу и попробуйте снова.",
     # dashboard

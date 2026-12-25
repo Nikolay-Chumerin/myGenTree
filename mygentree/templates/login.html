@@ -13,6 +13,7 @@
     <input type="hidden" name="next" value="{{ next }}">
     <label>{{ _("Username") }} <input name="username" autocomplete="username" required autofocus></label>
     <label>{{ _("Password") }} <input name="password" type="password" autocomplete="current-password" required></label>
+    {% if dsm %}<label>{{ _("2-step verification code (if enabled for your NAS account)") }} <input name="otp_code" inputmode="numeric" autocomplete="one-time-code"></label>{% endif %}
     <button class="btn btn-primary btn-block" type="submit">{{ _("Sign in") }}</button>
   </form>
 </section>
