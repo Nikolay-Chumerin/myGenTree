@@ -339,6 +339,13 @@ TRANSLATIONS: dict[str, dict[str, str]] = {"ru": {
     "Unsafe or unexpected entry in archive: {name}": "Небезопасная или неожиданная запись в архиве: {name}",
     "Archive does not contain tree.json.": "Архив не содержит tree.json.",
     "Restored {people} people, {families} families and {media} media files.": "Восстановлено: {people} чел., {families} семей, {media} медиафайлов.",
+    "Pulled {people} people, {families} families and {media} files from the data repository.":
+        "Загружено из репозитория данных: {people} чел., {families} семей, {media} файлов.",
+    "Could not pull from the data repository: {err}": "Не удалось загрузить данные из репозитория: {err}",
+    "The data repository does not contain tree.json.": "В репозитории данных нет файла tree.json.",
+    "Replace the current tree with the copy in the data repository?": "Заменить текущее древо копией из репозитория данных?",
+    "Data repository": "Репозиторий данных",
+    "Pull from data repository": "Загрузить из репозитория данных",
     "Sample tree loaded. Your previous tree was backed up.": "Пример дерева загружен. Прежнее дерево сохранено в резервной копии.",
     # labels
     "Male": "Мужской", "Female": "Женский", "Other": "Другой", "Unknown": "Неизвестно", "Not recorded": "Не указан",

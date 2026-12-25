@@ -203,6 +203,9 @@ load if dangling and cleared when that person is deleted).
 - **Backup**:
   - Download `tree.json` or a ZIP with tree, media and portraits.
   - Restore from JSON or ZIP, validated before applying, with a `pre-restore` backup.
+  - With `DATA_REPO_URL` set, "Pull from data repository": shallow `git clone` of a (private) repository
+    holding a copy of the data directory (SSH key file or https user/token), validated like a restore,
+    with a `pre-pull` backup; copies `portraits/`, `media/` and `settings.json` too.
   - ZIP restore accepts only `tree.json`, `media/<basename>` and `portraits/<basename>` entries.
     It rejects `..`, slashes, dot-files, total uncompressed size over the limit, and non-UTF-8
     `tree.json`.

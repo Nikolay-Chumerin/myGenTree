@@ -14,11 +14,11 @@ from pathlib import Path
 from flask import (Blueprint, Response, abort, current_app, flash, redirect, render_template, request,
                    send_file, send_from_directory, url_for)
 
-from . import __version__, family_dates, gedcom, merge, model, report, report_formats, tree_ops
+from . import __version__, data_repo, family_dates, gedcom, merge, model, report, report_formats, tree_ops
 from .auth import local_url
 from .forms import clean, uploaded_file
 from .i18n import _, current_lang, date_words, prefer_native
-from .storage import SETTINGS, dumps, normalize_tree
+from .storage import SETTINGS, Storage, dumps, normalize_tree
 from .validation import errors, validate_tree
 from .views_people import get_or_404, load, remove_media_file, save, storage
 
@@ -310,8 +310,11 @@ def backup_page():
     st = storage()
     backups = [(p.name, p.stat().st_size) for p in st.list_backups()]
     limit_mb = current_app.config["MAX_CONTENT_LENGTH"] // (1024 * 1024)
+    repo_url = current_app.config.get("DATA_REPO_URL")
     return render_template("backup.html", backups=backups, limit_mb=limit_mb,
-                           zip_limit_mb=current_app.config["MAX_ZIP_UNCOMPRESSED"] // (1024 * 1024))
+                           zip_limit_mb=current_app.config["MAX_ZIP_UNCOMPRESSED"] // (1024 * 1024),
+                           data_repo=data_repo.display_url(repo_url) if repo_url else "",
+                           data_repo_branch=current_app.config.get("DATA_REPO_BRANCH", ""))
 
 
 @bp.get("/backup/tree.json")
@@ -405,6 +408,44 @@ def restore_zip():
             shutil.copyfileobj(src, dst)
     save(tree)
     flash(_("Restored {people} people, {families} families and {media} media files.", people=len(tree["people"]), families=len(tree["families"]), media=len(media_members)))
+    return redirect(url_for("data.backup_page"))
+
+
+@bp.post("/backup/pull-repo")
+def pull_repo():
+    """Replace the tree (plus portraits, media and display settings) with the DATA_REPO_URL repository's copy."""
+    cfg = current_app.config
+    if not cfg.get("DATA_REPO_URL"):
+        abort(404)
+    st = storage()
+    with tempfile.TemporaryDirectory(dir=st.tmp_dir) as tmp:
+        repo = Path(tmp) / "repo"
+        try:
+            data_repo.clone(cfg["DATA_REPO_URL"], repo, cfg.get("DATA_REPO_BRANCH", ""), cfg.get("DATA_REPO_SSH_KEY", ""),
+                            cfg.get("DATA_REPO_USERNAME", ""), cfg.get("DATA_REPO_PASSWORD", ""))
+        except data_repo.DataRepoError as exc:
+            log.warning("pull from data repository failed: %s", exc)
+            abort(400, _("Could not pull from the data repository: {err}", err=exc))
+        tree_path = repo / "tree.json"
+        if not tree_path.is_file() or tree_path.is_symlink():
+            abort(400, _("The data repository does not contain tree.json."))
+        try:
+            tree = _validated_tree(tree_path.read_text(encoding="utf-8"))
+        except UnicodeDecodeError:
+            abort(400, _("The file is not UTF-8 encoded."))
+        files = [(folder, path) for folder in ("media", "portraits") if (repo / folder).is_dir()
+                 for path in sorted((repo / folder).iterdir())
+                 if path.is_file() and not path.is_symlink() and _safe_member_name(path.name)]
+        st.backup("pre-pull")
+        for folder, path in files:
+            shutil.copyfile(path, st.media_path(path.name) if folder == "media" else st.portrait_path(path.name))
+        settings_path = repo / "settings.json"
+        if settings_path.is_file() and not settings_path.is_symlink():
+            st.save_settings(Storage(repo).load_settings())
+        save(tree)
+    log.info("pulled the tree from the data repository %s", data_repo.display_url(cfg["DATA_REPO_URL"]))
+    flash(_("Pulled {people} people, {families} families and {media} files from the data repository.",
+            people=len(tree["people"]), families=len(tree["families"]), media=len(files)))
     return redirect(url_for("data.backup_page"))
 
 

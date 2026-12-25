@@ -21,7 +21,7 @@ as a single Docker container for a Synology NAS. `TASK.md` is the spec.
 
 - `mygentree/` – application package. `model.py`, `dates.py`, `storage.py`,
   `tree_ops.py`, `validation.py`, `gedcom.py`, `merge.py`, `kinship.py`
-  (relationship terms), `report.py` (readable report model), `report_formats.py` (HTML/MD/DOCX/PDF renderers) and `family_dates.py` (important dates as text/MD/CSV) are pure Python with no Flask
+  (relationship terms), `report.py` (readable report model), `report_formats.py` (HTML/MD/DOCX/PDF renderers) `family_dates.py` (important dates as text/MD/CSV) and `data_repo.py` (git clone of a data repository) are pure Python with no Flask
   dependency; `__init__.py` (`create_app`), `auth.py`, `forms.py`,
   `views_people.py`, `views_data.py` are the web layer. `desktop.py` is the
   desktop launcher (`mygentree desktop`), packaged by `packaging/mygentree.spec` (PyInstaller) and

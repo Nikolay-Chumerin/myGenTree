@@ -28,6 +28,14 @@
       <label>{{ _("Backup ZIP") }} <input type="file" name="file" accept=".zip,application/zip" required></label>
       <button class="btn btn-danger" type="submit">{{ _("Restore from ZIP") }}</button>
     </form>
+    {% if data_repo %}
+    <hr>
+    <form method="post" action="{{ url_for('data.pull_repo') }}" class="stack" onsubmit="return confirm({{ _('Replace the current tree with the copy in the data repository?')|tojson|forceescape }})">
+      {{ csrf() }}
+      <p class="hint">{{ _("Data repository") }}: <code>{{ data_repo }}</code>{% if data_repo_branch %} ({{ data_repo_branch }}){% endif %}</p>
+      <button class="btn btn-danger" type="submit">{{ _("Pull from data repository") }}</button>
+    </form>
+    {% endif %}
   </section>
 </div>
 {% endblock %}

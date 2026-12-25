@@ -114,6 +114,10 @@ All configuration is via environment variables (see `.env.example`):
 | `ADMIN_USERNAME` | `admin` | Login name. |
 | `ADMIN_PASSWORD_HASH` | – | Werkzeug password hash (`python -m mygentree hash-password`). Single-quote it in `.env` because of the `$` characters. |
 | `ADMIN_PASSWORD` | – | Plain password, hashed at startup. Development only. |
+| `DATA_REPO_URL` | – | Git repository holding a copy of the data directory (`tree.json`, `portraits/`, `media/`, `settings.json`), e.g. `git@github.com:<you>/<tree-data>.git` or an https URL. Enables *Backup → Pull from data repository* (needs `git`). |
+| `DATA_REPO_BRANCH` | the repository's default | Branch or tag to pull. |
+| `DATA_REPO_SSH_KEY` | – | Private key file for SSH URLs of a private repository (e.g. a read-only deploy key; mount it into the container, readable by uid 10001). |
+| `DATA_REPO_USERNAME` / `DATA_REPO_PASSWORD` | – | Credentials for https URLs of a private repository; for GitHub any user name and a fine-grained token with read access to its contents. |
 | `DSM_URL` | – | Synology DSM address, e.g. `http://172.17.0.1:5000`: NAS accounts can then sign in, checked by DSM's login API (2-step codes supported). The admin account keeps working. |
 | `DSM_ALLOWED_USERS` | all NAS accounts | Comma-separated DSM user names allowed to sign in when `DSM_URL` is set. |
 | `SESSION_COOKIE_SECURE` | `false` | Set `true` when served over HTTPS. |

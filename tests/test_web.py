@@ -978,3 +978,36 @@ def test_dates_export_rejects_bad_options(app, client, change):
 def test_export_page_has_dates_form(client):
     html = client.get("/export").get_data(as_text=True)
     assert 'action="/export/dates"' in html and 'name="types" value="MARR" checked' in html
+
+
+def test_pull_from_data_repo(app, client, tmp_path):
+    import subprocess
+    assert b"Pull from data repository" not in client.get("/backup").data
+    assert client.post("/backup/pull-repo", data={"csrf_token": client.tok}).status_code == 404
+
+    src = tmp_path / "data-repo"
+    (src / "portraits").mkdir(parents=True)
+    tree, gp, p, c = make_tree()
+    (src / "tree.json").write_text(dumps(tree), encoding="utf-8")
+    (src / "portraits" / "a.jpg").write_bytes(b"jpg")
+    (src / "portraits" / "link.jpg").symlink_to("/etc/passwd")
+    (src / "settings.json").write_text('{"life_status": "both"}', encoding="utf-8")
+    git = ["git", "-C", str(src), "-c", "user.name=t", "-c", "user.email=t@t"]
+    subprocess.run(["git", "init", "-q", "-b", "main", str(src)], check=True)
+    subprocess.run(git + ["add", "-A"], check=True)
+    subprocess.run(git + ["commit", "-qm", "data"], check=True)
+
+    st = app.extensions["storage"]
+    st.save(model.empty_tree())
+    app.config.update(DATA_REPO_URL=str(src))
+    assert b"Pull from data repository" in client.get("/backup").data
+    r = client.post("/backup/pull-repo", data={"csrf_token": client.tok}, follow_redirects=True)
+    assert r.status_code == 200 and b"Pulled 3 people" in r.data
+    assert set(st.load()["people"]) == set(tree["people"])
+    assert (st.portrait_dir / "a.jpg").read_bytes() == b"jpg" and not (st.portrait_dir / "link.jpg").exists()
+    assert st.load_settings()["life_status"] == "both"
+    assert any(b.name.endswith("-pre-pull.json") for b in st.list_backups())
+
+    app.config.update(DATA_REPO_URL=str(tmp_path / "missing"))
+    r = client.post("/backup/pull-repo", data={"csrf_token": client.tok})
+    assert r.status_code == 400 and b"Could not pull" in r.data

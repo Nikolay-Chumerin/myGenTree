@@ -11,7 +11,7 @@ from . import i18n, model
 from .dates import display_date
 from .storage import Storage
 
-__version__ = "0.4.0"
+__version__ = "0.5.0"
 
 
 def _env_bool(name, default=False):
@@ -32,6 +32,11 @@ def config_from_env():
         "MAX_ZIP_UNCOMPRESSED": int(os.environ.get("MAX_ZIP_UNCOMPRESSED_MB", "1024")) * 1024 * 1024,
         "LOG_LEVEL": os.environ.get("LOG_LEVEL", "INFO"),
         "DSM_URL": os.environ.get("DSM_URL", "").strip(),
+        "DATA_REPO_URL": os.environ.get("DATA_REPO_URL", "").strip(),
+        "DATA_REPO_BRANCH": os.environ.get("DATA_REPO_BRANCH", "").strip(),
+        "DATA_REPO_SSH_KEY": os.environ.get("DATA_REPO_SSH_KEY", "").strip(),
+        "DATA_REPO_USERNAME": os.environ.get("DATA_REPO_USERNAME", ""),
+        "DATA_REPO_PASSWORD": os.environ.get("DATA_REPO_PASSWORD", ""),
         "DSM_ALLOWED_USERS": [u.strip().lower() for u in os.environ.get("DSM_ALLOWED_USERS", "").split(",") if u.strip()],
     }
     plain = os.environ.get("ADMIN_PASSWORD")

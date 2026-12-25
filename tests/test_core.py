@@ -622,3 +622,21 @@ def test_family_dates_formats():
     assert "| 1 May 1900 | Birth | A \\| B | Town, Land |" in family_dates.render(dates, "md")
     out = family_dates.render(dates, "csv")
     assert out.startswith("\ufeffDate,Event,People,Place\r\n") and '"Town, Land"' in out
+
+
+def test_data_repo_credentials_stay_out_of_args_and_messages(monkeypatch):
+    import subprocess
+    from mygentree import data_repo
+    seen = {}
+
+    def fake_run(cmd, env, **kw):
+        seen.update(cmd=cmd, env=env)
+        return subprocess.CompletedProcess(cmd, 128, "", "fatal: could not read from https://u:tok@host/r.git\n")
+
+    monkeypatch.setattr(data_repo.subprocess, "run", fake_run)
+    with pytest.raises(data_repo.DataRepoError) as exc:
+        data_repo.clone("https://u:tok@host/r.git", "/tmp/x", branch="main", username="u", password="tok")
+    assert "tok" not in str(exc.value) and "https://u@host/r.git" in str(exc.value)
+    assert seen["env"]["GIT_CONFIG_VALUE_0"] == "Authorization: Basic dTp0b2s="
+    assert "tok" not in " ".join(seen["cmd"][:-2]) and "--branch" in seen["cmd"]
+    assert "BatchMode=yes" in seen["env"]["GIT_SSH_COMMAND"]

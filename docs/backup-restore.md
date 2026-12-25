@@ -31,6 +31,21 @@ After editing the tree: `cd data && git add -A && git commit -m "Update tree" &&
 On another machine, clone the code, then clone the data repository into `data/`.
 Share the data repository only with family members (GitHub → Settings → Collaborators).
 
+To load that repository into a running instance (e.g. the NAS) from the web UI, set `DATA_REPO_URL`
+(and `DATA_REPO_BRANCH` if not the default branch) and give the app read access:
+
+- **SSH URL** (`git@github.com:<you>/<tree-data-repo>.git`): create a key pair without passphrase
+  (`ssh-keygen -t ed25519 -N '' -f data-repo-key`), add the public key to the repository as a read-only
+  *deploy key* (GitHub → Settings → Deploy keys), mount the private key into the container and set
+  `DATA_REPO_SSH_KEY` to its path. The file must be readable by the app user (uid 10001 in Docker) and
+  not by others (`chmod 600`). The host key is accepted on first use.
+- **https URL**: set `DATA_REPO_USERNAME` and `DATA_REPO_PASSWORD`; for GitHub use a fine-grained
+  personal access token limited to that repository with *Contents: read-only* (any user name works).
+
+*Backup → Pull from data repository* then clones the repository, validates its `tree.json`, saves
+`backups/tree-<timestamp>-pre-pull.json` and replaces the tree with it, copying `portraits/`, `media/`
+and `settings.json` too. It only reads from the repository; local changes are not pushed back.
+
 ## From the web UI (*Backup* page)
 
 - **Download JSON** — just `tree.json`.
@@ -43,7 +58,7 @@ Share the data repository only with family members (GitHub → Settings → Coll
 ## Automatic safety copies
 
 `backups/tree-<UTC timestamp>-<label>.json` is written before every destructive operation:
-`pre-import` (replace-mode GEDCOM import), `pre-restore`, `pre-sample`. They are never deleted
+`pre-import` (replace-mode GEDCOM import), `pre-restore`, `pre-pull`, `pre-sample`. They are never deleted
 automatically; prune them by hand if the folder grows.
 
 ## Manual recovery
