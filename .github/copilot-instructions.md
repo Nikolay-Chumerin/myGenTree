@@ -30,6 +30,7 @@ as a single Docker container for a Synology NAS. `TASK.md` is the spec.
   `tree.js` (SVG tree renderer). No external/CDN assets.
 - `tests/` – pytest suite (`test_core.py`, `test_gedcom.py`, `test_web.py`,
   fixtures in `tests/fixtures/`). `mygentree/sample_tree.json` is fictional sample data.
+- `deploy/nas-upgrade.sh` + `.gitea/workflows/deploy.yml` – redeploy on the NAS from a Gitea repo.
 - `docs/` – schema, GEDCOM mapping, backup/restore, Synology, limitations.
 
 ## Commands

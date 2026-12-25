@@ -1,0 +1,22 @@
+# Gitea Actions (self-hosted Gitea on the NAS): deploy the tagged version to the NAS's Docker.
+# Needs a runner labelled "nas" in host mode with the Docker CLI and the host's /var/run/docker.sock, on
+# the same Docker network as the Gitea container (reachable as http://gitea:3000). See docs/synology.md.
+# GitHub ignores this directory; Gitea uses it instead of .github/workflows.
+name: Deploy to NAS
+
+on:
+  push:
+    tags: ["v*"]
+  workflow_dispatch:
+
+jobs:
+  deploy:
+    runs-on: nas
+    steps:
+      - name: Check out
+        run: |
+          rm -rf src
+          git clone --quiet --depth 1 --branch "${{ gitea.ref_name }}" \
+            "http://deploy:${{ gitea.token }}@gitea:3000/${{ gitea.repository }}.git" src
+      - name: Deploy
+        run: sh src/deploy/nas-upgrade.sh src
