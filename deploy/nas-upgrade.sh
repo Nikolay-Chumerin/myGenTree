@@ -1,19 +1,19 @@
 #!/bin/sh
 # Rebuild the myGenTree image from a source checkout and replace the running container, keeping its
-# settings (app environment variables), mounts and port; a missing SECRET_KEY is generated once. Used by .gitea/workflows/deploy.yml on a
-# self-hosted runner that talks to the host's Docker daemon; works the same when run by hand as root.
+# settings (app environment variables), mounts and port; a missing SECRET_KEY is generated once. Used by
+# .gitea/workflows/deploy.yml on a self-hosted runner that talks to the host's Docker daemon; works the
+# same when run by hand as root.
 #
 # usage: sh deploy/nas-upgrade.sh [SOURCE_DIR]
-# env:   MYGENTREE_CONTAINER (default mygentree), MYGENTREE_BACKUP_DIR (host path, default
-#        /volume1/docker/mygentree/backups)
+# env:   MYGENTREE_CONTAINER (default mygentree); MYGENTREE_SECRET_KEY, MYGENTREE_ADMIN_USERNAME,
+#        MYGENTREE_ADMIN_PASSWORD, MYGENTREE_ADMIN_PASSWORD_HASH override the container's settings
 #
-# Before switching, the data folder is archived to $MYGENTREE_BACKUP_DIR/data-<time>.tar.gz. The previous
+# Before switching, the data folder is archived to data/backups/deploy-<time>.tar.gz (last 5 kept). The previous
 # container is kept stopped as <name>-old until the next deploy; if the new one does not report the new
 # version within a minute, the previous one is restored.
 set -eu
 SRC=${1:-.}
 NAME=${MYGENTREE_CONTAINER:-mygentree}
-BACKUP_DIR=${MYGENTREE_BACKUP_DIR:-/volume1/docker/mygentree/backups}
 APP_VARS='^(SECRET_KEY|ADMIN_USERNAME|ADMIN_PASSWORD|ADMIN_PASSWORD_HASH|SESSION_COOKIE_SECURE|MAX_UPLOAD_MB|MAX_ZIP_UNCOMPRESSED_MB|LOG_LEVEL|PDF_FONT|DATA_DIR|PORT|ENV_FILE)='
 VERSION=$(sed -n 's/^__version__ = "\(.*\)"/\1/p' "$SRC/mygentree/__init__.py")
 STAMP=$(date +%Y%m%d-%H%M%S)
@@ -31,6 +31,21 @@ ENVFILE=$(mktemp)
 MOUNTS=$(mktemp)
 trap 'rm -f "$ENVFILE" "$MOUNTS"' EXIT
 docker inspect -f '{{range .Config.Env}}{{println .}}{{end}}' "$OLD" | grep -E "$APP_VARS" > "$ENVFILE" || true
+override() {  # override VAR [VARS_TO_DROP_REGEX]
+    eval "value=\${MYGENTREE_$1:-}"
+    [ -n "$value" ] || return 0
+    grep -vE "^(${2:-$1})=" "$ENVFILE" > "$ENVFILE.new" || true
+    mv "$ENVFILE.new" "$ENVFILE"
+    printf '%s=%s\n' "$1" "$value" >> "$ENVFILE"
+}
+override SECRET_KEY
+override ADMIN_USERNAME
+override ADMIN_PASSWORD 'ADMIN_PASSWORD|ADMIN_PASSWORD_HASH'
+override ADMIN_PASSWORD_HASH 'ADMIN_PASSWORD|ADMIN_PASSWORD_HASH'
+grep -qE '^ADMIN_PASSWORD(_HASH)?=.' "$ENVFILE" || grep -q '^ENV_FILE=' "$ENVFILE" || {
+    echo "$OLD has no admin password; set the ADMIN_PASSWORD repository secret (Settings > Actions > Secrets) and re-run" >&2
+    exit 1
+}
 if ! grep -q '^SECRET_KEY=' "$ENVFILE"; then
     # stored in the new container's environment, so later deploys carry it over
     echo "SECRET_KEY=$(head -c 32 /dev/urandom | od -An -tx1 | tr -d ' \n')" >> "$ENVFILE"
@@ -52,9 +67,12 @@ echo "mounts: $(tr '\n' ' ' < "$MOUNTS") network: $NET"
 
 docker build --label org.mygentree.deploy=1 -t "mygentree:$VERSION" -t mygentree:latest "$SRC"
 
-echo "backing up data to $BACKUP_DIR/data-$STAMP.tar.gz"
-docker run --rm --user 0 --volumes-from "$OLD" -v "$BACKUP_DIR:/backups" --entrypoint tar "mygentree:$VERSION" \
-    czf "/backups/data-$STAMP.tar.gz" -C /app data
+echo "backing up data to data/backups/deploy-$STAMP.tar.gz"
+docker run --rm --user 0 --volumes-from "$OLD" --entrypoint sh "mygentree:$VERSION" -c '
+    set -e; cd /app/data; mkdir -p backups
+    tar czf "backups/deploy-$1.tar.gz" --exclude=./backups .
+    chown -R "$(stat -c %u:%g .)" backups
+    ls -1t backups/deploy-*.tar.gz | tail -n +6 | xargs -r rm -f' sh "$STAMP"
 
 docker rm -f "$NAME-old" >/dev/null 2>&1 || true
 docker stop "$OLD" >/dev/null

@@ -23,4 +23,10 @@ jobs:
             "http://deploy:${{ gitea.token }}@127.0.0.1:8418/${{ gitea.repository }}.git" src
           git -C src log -1 --format='%h %s'
       - name: Deploy
+        # optional repository secrets; when set they override the running container's settings
+        env:
+          MYGENTREE_SECRET_KEY: ${{ secrets.SECRET_KEY }}
+          MYGENTREE_ADMIN_USERNAME: ${{ secrets.ADMIN_USERNAME }}
+          MYGENTREE_ADMIN_PASSWORD: ${{ secrets.ADMIN_PASSWORD }}
+          MYGENTREE_ADMIN_PASSWORD_HASH: ${{ secrets.ADMIN_PASSWORD_HASH }}
         run: sh src/deploy/nas-upgrade.sh src

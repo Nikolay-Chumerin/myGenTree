@@ -81,10 +81,12 @@ Data is in the bind-mounted `data/` folder, never inside the container.
 With [Gitea](https://about.gitea.com/) (e.g. the SynoCommunity package, HTTP on port 8418) and a Gitea
 Actions runner on the NAS, every push to `main` (or *Actions → Deploy to NAS → Run workflow*) redeploys the
 app. `.gitea/workflows/deploy.yml` runs `deploy/nas-upgrade.sh`. It builds the image from the pushed commit and
-archives the data folder to `/volume1/docker/mygentree/backups/`. It then replaces the running container,
-keeping its environment, mounts and port (a missing `SECRET_KEY` is generated once and kept from then
-on). If the new container does not answer `/healthz` with the new version, or logs that no admin password is
-configured, the previous container is restored. Requirements:
+archives the data folder to `data/backups/deploy-<time>.tar.gz` (the last 5 are kept). It then replaces the
+running container, keeping its environment, mounts and port (a missing `SECRET_KEY` is generated once and
+kept from then on). Repository secrets `ADMIN_PASSWORD` (or `ADMIN_PASSWORD_HASH`), `ADMIN_USERNAME` and
+`SECRET_KEY` (*Settings → Actions → Secrets*), when set, override those settings; the deploy stops before
+changing anything if no admin password is known. If the new container does not answer `/healthz` with the
+new version, or logs that no admin password is configured, the previous container is restored. Requirements:
 
 - an `act_runner` container on the host network (so Gitea is `http://127.0.0.1:8418`), registered with the
   label `nas:host`, with the host's `/var/run/docker.sock` mounted and a Docker CLI in its image (DSM 7.1's
