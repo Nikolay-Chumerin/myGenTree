@@ -41,7 +41,8 @@
     <button type="button" class="btn btn-sm" data-zoom="reset">{{ _("Fit") }}</button>
     <button type="button" class="btn btn-sm" id="tree-orient">⇅ {{ _("Vertical layout") }}</button>
     <button type="button" class="btn btn-sm" id="tree-names" aria-pressed="false">{{ _("Full names") }}</button>
-    <span class="hint">{{ _("Click a card to unfold · drag to pan · wheel to zoom · click a name to open") }}</span>
+    <span class="hint hint-mouse">{{ _("Click a card to unfold · drag to pan · wheel to zoom · click a name to open") }}</span>
+    <span class="hint hint-touch">{{ _("Tap a card to unfold · drag to pan · pinch to zoom · tap a name to open") }}</span>
   </div>
   <svg id="tree-svg" role="img" aria-label="{{ _('Family tree diagram') }}" tabindex="0"></svg>
 </section>

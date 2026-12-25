@@ -25,12 +25,20 @@
   function tr(key) { return T[key] !== undefined ? T[key] : key; }
 
   var CARD_W = 200, BASE_H = 56, CARD_H = BASE_H, NAME_LINE_H = 17, COL_GAP = 90, ROW_GAP = 18, UNION_H = 16, MIN_VIEW_W = 1100, TOP = 56; /* TOP clears the toolbar */
+  var PHONE_VIEW_W = 460;  /* on a phone, never zoom out further than ~2 cards across when framing */
   var V_ROW_GAP = 24, V_LEVEL_GAP = 64;
-  var reduceMotion = window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+  function mq(q) { return window.matchMedia ? window.matchMedia(q) : { matches: false }; }
+  var reduceMotion = mq("(prefers-reduced-motion: reduce)").matches;
+  var phone = mq("(max-width: 700px)"), coarse = mq("(pointer: coarse)");
+  function minViewW() { return phone.matches ? PHONE_VIEW_W : MIN_VIEW_W; }
   var NODE_MS = reduceMotion ? 0 : 450, CAMERA_MS = reduceMotion ? 0 : 500;
   var NS = "http://www.w3.org/2000/svg";
   var ORIENT_KEY = "mygentree.treeOrientation", vertical = false;
-  try { vertical = localStorage.getItem(ORIENT_KEY) === "vertical"; } catch (e) { /* storage unavailable */ }
+  try {
+    var savedOrient = localStorage.getItem(ORIENT_KEY);
+    /* without a saved choice, a phone held upright gets generations top-to-bottom */
+    vertical = savedOrient ? savedOrient === "vertical" : phone.matches && window.innerHeight > window.innerWidth;
+  } catch (e) { /* storage unavailable */ }
   var NAMES_KEY = "mygentree.treeFullNames", fullNames = false;
   try { fullNames = localStorage.getItem(NAMES_KEY) === "full"; } catch (e) { /* storage unavailable */ }
 
@@ -147,8 +155,8 @@
   /* ---- folding: how many cards fit side by side within one generation ---- */
   function rowBudget() {
     var box = stage.getBoundingClientRect();
-    if (vertical) return Math.max(4, Math.round(1.8 * MIN_VIEW_W / (CARD_W + V_ROW_GAP)));
-    var viewH = MIN_VIEW_W * Math.max(box.height, 1) / Math.max(box.width, 1);
+    if (vertical) return Math.max(4, Math.round(1.8 * minViewW() / (CARD_W + V_ROW_GAP)));
+    var viewH = minViewW() * Math.max(box.height, 1) / Math.max(box.width, 1);
     return Math.max(6, Math.round(1.6 * viewH / (CARD_H + ROW_GAP + UNION_H)));
   }
   /* breadth-first along the far direction: open shallow generations first, stop before the
@@ -371,6 +379,9 @@
       var b = {};
       b.g = el("g", { "class": "fold", tabindex: 0, role: "button" }, g);
       b.title = el("title", {}, b.g);
+      var pad = coarse.matches ? 9 : 0;  /* a fingertip needs a bigger target than the badge */
+      b.hit = el("rect", { x: -pad, y: -pad, height: 18 + 2 * pad, "class": "fold-hit" }, b.g);
+      b.pad = pad;
       b.bg = el("rect", { height: 18, rx: 9, "class": "fold-bg" }, b.g);
       b.text = el("text", { y: 13, "text-anchor": "middle", "class": "fold-text" }, b.g);
       b.g.addEventListener("click", function (e) { e.stopPropagation(); toggle(node, side); });
@@ -393,6 +404,7 @@
       var open = st.open, w = open ? 18 : Math.max(22, 10 + 7 * label.length);
       b.text.textContent = open ? "−" : label;
       b.bg.setAttribute("width", w);
+      b.hit.setAttribute("width", w + 2 * b.pad);
       b.text.setAttribute("x", w / 2);
       b.title.textContent = tr(open ? "fold" : "unfold");
       var x = vertical ? CARD_W / 2 - w / 2 : (side > 0 ? CARD_W + 4 : -4 - w);
@@ -532,19 +544,28 @@
       if (k < 1) camAnim = requestAnimationFrame(frame); else { camAnim = null; goal = null; }
     })(t0);
   }
-  function fit(animate) {
+  function fit(animate, whole) {
     var box = stage.getBoundingClientRect();
-    var ratio = box.width / Math.max(box.height, 1);
-    var w = Math.max(bounds.w, bounds.h * ratio, MIN_VIEW_W), h = w / ratio; /* never zoom closer than ~4 cards wide */
-    moveTo({ x: bounds.x + (bounds.w - w) / 2, y: bounds.y + (bounds.h - h) / 2, w: w, h: h }, animate ? CAMERA_MS : 0);
+    var ratio = box.width / Math.max(box.height, 1), min = minViewW();
+    var w = Math.max(bounds.w, bounds.h * ratio, min), h = w / ratio; /* never zoom closer than ~4 cards wide (~2 on a phone) */
+    var ms = animate ? CAMERA_MS : 0;
+    if (!whole && phone.matches && w > 1.8 * min) {
+      /* the whole tree would be unreadably small on a phone: frame the chosen card, pan for the rest */
+      var n = selected && selected.to ? selected : anchorNode;
+      h = min / ratio;
+      moveTo({ x: n.to.x + CARD_W / 2 - min / 2, y: n.to.y + n.h / 2 - h / 2, w: min, h: h }, ms);
+      return;
+    }
+    moveTo({ x: bounds.x + (bounds.w - w) / 2, y: bounds.y + (bounds.h - h) / 2, w: w, h: h }, ms);
   }
   function zoom(factor, fx, fy, ms) {
     var cur = goal || vb;
     fx = fx === undefined ? 0.5 : fx; fy = fy === undefined ? 0.5 : fy;
     var cx = cur.x + fx * cur.w, cy = cur.y + fy * cur.h;
-    var nw = Math.min(Math.max(cur.w * factor, 200), Math.max(bounds.w, MIN_VIEW_W) * 6), nh = nw * (cur.h / cur.w);
+    var nw = clampW(cur.w * factor), nh = nw * (cur.h / cur.w);
     moveTo({ x: cx - fx * nw, y: cy - fy * nh, w: nw, h: nh }, ms === undefined ? CAMERA_MS / 2 : ms);
   }
+  function clampW(w) { return Math.min(Math.max(w, 200), Math.max(bounds.w, MIN_VIEW_W) * 6); }
   function pan(dx, dy) {
     var cur = goal || vb;
     moveTo({ x: cur.x + dx, y: cur.y + dy, w: cur.w, h: cur.h }, CAMERA_MS / 2);
@@ -555,18 +576,46 @@
     zoom(e.deltaY > 0 ? 1.15 : 1 / 1.15, (e.clientX - box.left) / box.width, (e.clientY - box.top) / box.height, reduceMotion ? 0 : 160);
   }, { passive: false });
 
-  /* drag with the left or middle button; the middle button never triggers the browser's autoscroll */
-  var drag = null;
+  /* drag with the left or middle button or one finger; two fingers pinch-zoom around their midpoint.
+     A pan or pinch is followed by a click (or none at all, on touch): swallow clicks for a moment */
+  var drag = null, pinch = null, pointers = {}, noClickUntil = 0;
+  function startDrag(x, y, moved) {
+    drag = { x: x, y: y, vx: vb.x, vy: vb.y, moved: moved, lx: x, ly: y, lt: performance.now(), sx: 0, sy: 0 };
+  }
+  function startPinch() {
+    var ids = Object.keys(pointers), a = pointers[ids[0]], b = pointers[ids[1]], box = svg.getBoundingClientRect();
+    pinch = { d: Math.hypot(a.x - b.x, a.y - b.y) || 1, vb: { x: vb.x, y: vb.y, w: vb.w, h: vb.h },
+      mx: (a.x + b.x) / 2 - box.left, my: (a.y + b.y) / 2 - box.top };
+    drag = null;
+    svg.classList.add("panning");
+  }
   svg.addEventListener("mousedown", function (e) { if (e.button === 1) e.preventDefault(); });
   svg.addEventListener("pointerdown", function (e) {
     if (e.button !== 0 && e.button !== 1) return;
     if (e.button === 1) e.preventDefault();
     stopCamera();
+    if (e.pointerType === "touch") {
+      pointers[e.pointerId] = { x: e.clientX, y: e.clientY };
+      if (Object.keys(pointers).length === 2) { startPinch(); return; }
+      if (pinch) return;
+    }
     /* no pointer capture: capturing re-targets the click to the <svg>, which breaks the <a> links */
-    drag = { x: e.clientX, y: e.clientY, vx: vb.x, vy: vb.y, moved: false, lx: e.clientX, ly: e.clientY, lt: performance.now(), sx: 0, sy: 0 };
+    startDrag(e.clientX, e.clientY, false);
     if (e.button === 1) svg.classList.add("panning");
   });
   window.addEventListener("pointermove", function (e) {
+    if (pointers[e.pointerId]) pointers[e.pointerId] = { x: e.clientX, y: e.clientY };
+    if (pinch) {
+      var ids = Object.keys(pointers);
+      if (ids.length < 2) return;
+      var a = pointers[ids[0]], b = pointers[ids[1]], box = svg.getBoundingClientRect();
+      var s0 = pinch.vb.w / box.width, nw = clampW(pinch.vb.w * pinch.d / (Math.hypot(a.x - b.x, a.y - b.y) || 1));
+      var s1 = nw / box.width, mx = (a.x + b.x) / 2 - box.left, my = (a.y + b.y) / 2 - box.top;
+      /* the spot that was under the fingers stays under them while they spread and move */
+      vb = { x: pinch.vb.x + pinch.mx * s0 - mx * s1, y: pinch.vb.y + pinch.my * s0 - my * s1, w: nw, h: nw * pinch.vb.h / pinch.vb.w };
+      apply();
+      return;
+    }
     if (!drag) return;
     var box = svg.getBoundingClientRect(), scale = vb.w / box.width;
     if (Math.abs(e.clientX - drag.x) + Math.abs(e.clientY - drag.y) > 3) { drag.moved = true; svg.classList.add("panning"); }
@@ -577,13 +626,23 @@
     drag.sy = 0.7 * drag.sy + 0.3 * (-(e.clientY - drag.ly) * scale / dt);
     drag.lx = e.clientX; drag.ly = e.clientY; drag.lt = now;
   });
-  window.addEventListener("pointerup", function () {
+  function pointerUp(e) {
+    delete pointers[e.pointerId];
+    if (pinch) {
+      noClickUntil = performance.now() + 400;
+      var rest = Object.keys(pointers);
+      if (rest.length < 2) pinch = null;
+      /* one finger still down: keep panning with it, without a jump */
+      if (rest.length === 1) startDrag(pointers[rest[0]].x, pointers[rest[0]].y, true);
+      else svg.classList.remove("panning");
+      return;
+    }
     if (!drag) return;
     svg.classList.remove("panning");
-    if (drag.moved) svg.classList.add("dragged");
+    if (drag.moved) noClickUntil = performance.now() + 400;
     var vx = drag.sx, vy = drag.sy, idle = performance.now() - drag.lt;
     drag = null;
-    if (reduceMotion || idle > 80 || Math.abs(vx) + Math.abs(vy) < 0.02) return;
+    if (e.type === "pointercancel" || reduceMotion || idle > 80 || Math.abs(vx) + Math.abs(vy) < 0.02) return;
     var last = performance.now();
     (function frame(now) {
       var dt = now - last; last = now;
@@ -592,9 +651,11 @@
       vx *= decay; vy *= decay;
       glide = Math.abs(vx) + Math.abs(vy) > 0.005 ? requestAnimationFrame(frame) : null;
     })(last);
-  });
+  }
+  window.addEventListener("pointerup", pointerUp);
+  window.addEventListener("pointercancel", pointerUp);
   function swallowAfterDrag(e) {
-    if (svg.classList.contains("dragged")) { e.preventDefault(); e.stopPropagation(); svg.classList.remove("dragged"); }
+    if (performance.now() < noClickUntil) { e.preventDefault(); e.stopPropagation(); noClickUntil = 0; }
   }
   svg.addEventListener("click", swallowAfterDrag, true);
   svg.addEventListener("auxclick", swallowAfterDrag, true);  /* middle-drag must not open a link in a new tab */
@@ -607,20 +668,34 @@
     else if (e.key === "ArrowRight") pan(step, 0);
     else if (e.key === "ArrowUp") pan(0, -step);
     else if (e.key === "ArrowDown") pan(0, step);
-    else if (e.key === "0") fit(true);
+    else if (e.key === "0") fit(true, true);
     else return;
     e.preventDefault();
   });
   stage.querySelectorAll("[data-zoom]").forEach(function (btn) {
     btn.addEventListener("click", function () {
       var z = btn.dataset.zoom;
-      if (z === "in") zoom(1 / 1.25); else if (z === "out") zoom(1.25); else fit(true);
+      if (z === "in") zoom(1 / 1.25); else if (z === "out") zoom(1.25); else fit(true, true);
     });
   });
-  window.addEventListener("resize", function () { sizeStage(); fit(false); });
+  var stageW = stage.clientWidth;
+  window.addEventListener("resize", function () {
+    sizeStage();
+    if (stage.clientWidth !== stageW) { stageW = stage.clientWidth; syncOrientBtn(); syncNamesBtn(); fit(false); return; }
+    /* only the height changed (a phone browser's toolbar slid in or out while scrolling): keep the zoom */
+    var box = svg.getBoundingClientRect();
+    stopCamera();
+    vb.h = vb.w * box.height / Math.max(box.width, 1);
+    apply();
+  });
 
   var orientBtn = document.getElementById("tree-orient");
-  function syncOrientBtn() { if (orientBtn) orientBtn.textContent = vertical ? "⇄ " + tr("horizontal") : "⇅ " + tr("vertical"); }
+  /* on a phone the toolbar buttons keep just their symbol; the full label becomes the tooltip */
+  function label(btn, icon, text) {
+    btn.textContent = phone.matches ? icon : (icon ? icon + " " : "") + text;
+    btn.title = text; btn.setAttribute("aria-label", text);
+  }
+  function syncOrientBtn() { if (orientBtn) label(orientBtn, vertical ? "⇄" : "⇅", tr(vertical ? "horizontal" : "vertical")); }
   if (orientBtn) orientBtn.addEventListener("click", function () {
     vertical = !vertical;
     try { localStorage.setItem(ORIENT_KEY, vertical ? "vertical" : "horizontal"); } catch (e) { /* storage unavailable */ }
@@ -633,7 +708,7 @@
   var namesBtn = document.getElementById("tree-names");
   function syncNamesBtn() {
     if (!namesBtn) return;
-    namesBtn.textContent = tr(fullNames ? "short names" : "full names");
+    label(namesBtn, phone.matches ? "Aa" : "", tr(fullNames ? "short names" : "full names"));
     namesBtn.setAttribute("aria-pressed", fullNames ? "true" : "false");
   }
   if (namesBtn) namesBtn.addEventListener("click", function () {

@@ -113,6 +113,9 @@ load if dangling and cleared when that person is deleted).
   - Shows ancestors and descendants together, in a horizontal or vertical layout.
   - Large branches start folded and expand on click; transitions are animated.
   - Pan with the left or middle mouse button and the wheel; each card has an edit shortcut.
+  - Touch: one finger pans, two fingers pinch-zoom. On phones (≤ 700 px wide) the tree opens at a readable
+    zoom around the chosen card (*Fit* still shows everything), defaults to the vertical layout when upright,
+    and a height-only resize (the browser toolbar sliding away) keeps the zoom.
   - Partner links open the partner's tree. Deceased people get a black mourning ribbon, subject to
     the life-status setting.
   - Also render an accessible nested-list outline and a no-JS fallback.

@@ -290,6 +290,8 @@ TRANSLATIONS: dict[str, dict[str, str]] = {"ru": {
     "Interactive tree": "Интерактивное дерево", "Zoom": "Масштаб", "Zoom in": "Увеличить", "Zoom out": "Уменьшить", "Fit": "Вписать",
     "Click a card to unfold · drag to pan · wheel to zoom · click a name to open":
         "Клик по карточке раскрывает ветвь · перетаскивайте для сдвига · колесо — масштаб · клик по имени открывает профиль",
+    "Tap a card to unfold · drag to pan · pinch to zoom · tap a name to open":
+        "Касание карточки раскрывает ветвь · ведите пальцем для сдвига · сведите или разведите пальцы для масштаба · касание имени открывает профиль",
     "Unfold": "Раскрыть", "Fold": "Свернуть", "Family of": "Семья",
     "Vertical layout": "Вертикально", "Horizontal layout": "Горизонтально",
     "Full names": "Полные имена", "Short names": "Краткие имена",

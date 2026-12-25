@@ -317,11 +317,13 @@ dl.events { margin: 0; } .event { display: grid; grid-template-columns: 9rem 1fr
   background: rgba(255,255,255,.35) radial-gradient(circle, rgba(28,34,51,.12) 1px, transparent 1px) 0 0 / 22px 22px; overflow: hidden; }
 .tree-toolbar { position: absolute; top: .6rem; left: .6rem; z-index: 2; display: flex; gap: .3rem; align-items: center; }
 .tree-toolbar .hint { margin: 0 0 0 .6rem; }
+.tree-toolbar .hint-touch { display: none; }
 #tree-svg { width: 100%; height: 100%; display: block; cursor: grab; touch-action: none; }
 #tree-svg:active, #tree-svg.panning, #tree-svg.panning .node { cursor: grabbing; }
 #tree-svg .node { cursor: pointer; }
 #tree-svg .node.selected .card-bg { stroke: var(--oxblood); stroke-width: 2; }
 #tree-svg .fold { cursor: pointer; outline: none; }
+#tree-svg .fold-hit { fill: transparent; }
 #tree-svg .fold-bg { fill: var(--paper-2); stroke: var(--ink-3); stroke-width: 1; transition: fill .15s; }
 #tree-svg .fold-text { font-family: var(--mono); font-size: 11px; fill: var(--ink-2); pointer-events: none; }
 #tree-svg .fold:hover .fold-bg, #tree-svg .fold:focus-visible .fold-bg { fill: var(--ink); }
@@ -353,4 +355,31 @@ dl.events { margin: 0; } .event { display: grid; grid-template-columns: 9rem 1fr
 @media (max-width: 640px) {
   .masthead { gap: .6rem; } .quicksearch { order: 5; width: 100%; margin-left: 0; } .quicksearch input { width: 100%; }
   .event { grid-template-columns: 1fr; }
+}
+
+/* ---- touch screens: finger-sized controls; 16px fields stop iOS zooming the page on focus ---- */
+@media (pointer: coarse) {
+  input, select, textarea { font-size: 16px; }
+  .tree-toolbar .btn { min-width: 2.6rem; min-height: 2.6rem; font-size: 1rem; }
+  .tree-toolbar .hint-mouse { display: none; } .tree-toolbar .hint-touch { display: inline; }
+}
+
+/* ---- phones: one-line scrolling nav, compact tree header, the tree gets the screen ---- */
+@media (max-width: 700px) {
+  .masthead { padding: .45rem .7rem; row-gap: .4rem; }
+  .brand-name { font-size: 1.15rem; }
+  .prefs { margin-left: auto; }
+  .mainnav { order: 4; width: 100%; flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; -webkit-overflow-scrolling: touch; }
+  .mainnav::-webkit-scrollbar { display: none; }
+  .mainnav a { white-space: nowrap; flex: none; }
+  .page-wide { padding: .5rem .4rem 1rem; }
+  .tree-controls { gap: .4rem; margin-bottom: .4rem; }
+  .tree-controls h1 { font-size: 1.3rem; }
+  .tree-controls .eyebrow { display: none; }
+  .tree-controls .controls { width: 100%; flex-wrap: nowrap; }
+  .tree-controls .controls label:first-child { flex: 1; min-width: 0; }
+  .tree-controls select { width: 100%; }
+  .tree-stage { border-radius: calc(var(--radius) / 2); }
+  .tree-toolbar { top: .4rem; left: .4rem; right: .4rem; flex-wrap: wrap; }
+  .tree-toolbar .hint { display: none !important; }
 }
