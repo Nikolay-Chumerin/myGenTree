@@ -11,7 +11,7 @@ from . import i18n, model
 from .dates import display_date
 from .storage import Storage
 
-__version__ = "0.3.1"
+__version__ = "0.3.2"
 
 
 def _env_bool(name, default=False):

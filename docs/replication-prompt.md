@@ -280,10 +280,11 @@ load if dangling and cleared when that person is deleted).
 ## Deployment
 
 - Desktop executables: `.github/workflows/desktop.yml` runs on `v*` tags and manually; a matrix of
-  `windows-latest` and `ubuntu-22.04` installs requirements plus pinned PyInstaller, runs pytest, builds
+  `windows-latest`, `ubuntu-22.04` and `macos-latest` installs requirements plus pinned PyInstaller, runs pytest, builds
   `packaging/mygentree.spec` (one file, console, bundling templates, static and the sample), runs
   `packaging/smoke_test.py` (start, `/healthz`, desktop login) and uploads the artifact; on a tag a
-  release job attaches `myGenTree-windows-x64.exe` and `myGenTree-linux-x64` with `gh release create`.
+  release job attaches `myGenTree-windows-x64.exe`, `myGenTree-linux-x64` and
+  `myGenTree-macos-arm64` with `gh release create`.
 - Dockerfile:
   - non-root uid 10001, `DATA_DIR=/app/data`, `VOLUME /app/data`, `EXPOSE 8080`;
   - HEALTHCHECK on `/healthz` using Python urllib;

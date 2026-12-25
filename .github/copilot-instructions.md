@@ -25,7 +25,7 @@ as a single Docker container for a Synology NAS. `TASK.md` is the spec.
   dependency; `__init__.py` (`create_app`), `auth.py`, `forms.py`,
   `views_people.py`, `views_data.py` are the web layer. `desktop.py` is the
   desktop launcher (`mygentree desktop`), packaged by `packaging/mygentree.spec` (PyInstaller) and
-  built for Windows/Linux by `.github/workflows/desktop.yml`.
+  built for Windows/Linux/macOS by `.github/workflows/desktop.yml`.
 - `mygentree/templates/`, `mygentree/static/` – Jinja2 templates, `app.css`,
   `tree.js` (SVG tree renderer). No external/CDN assets.
 - `tests/` – pytest suite (`test_core.py`, `test_gedcom.py`, `test_web.py`,

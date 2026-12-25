@@ -21,6 +21,9 @@ jobs:
           - os: ubuntu-22.04
             asset: myGenTree-linux-x64
             exe: dist/myGenTree
+          - os: macos-latest
+            asset: myGenTree-macos-arm64
+            exe: dist/myGenTree
     runs-on: ${{ matrix.os }}
     steps:
       - uses: actions/checkout@v4
@@ -58,5 +61,5 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          chmod +x dist/myGenTree-linux-x64
+          chmod +x dist/myGenTree-linux-x64 dist/myGenTree-macos-arm64
           gh release create "$GITHUB_REF_NAME" dist/* --repo "$GITHUB_REPOSITORY" --title "$GITHUB_REF_NAME" --generate-notes
