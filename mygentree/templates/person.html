@@ -13,13 +13,14 @@
     <figcaption>
       <form method="post" action="{{ url_for('people.portrait_upload', pid=person.id) }}" enctype="multipart/form-data" class="portrait-form">
         {{ csrf() }}
-        <label class="btn btn-sm btn-ghost">{{ _("Replace portrait") if person.portrait else _("Add portrait") }}
+        {% set plabel = _("Replace portrait") if person.portrait else _("Add portrait") %}
+        <label class="btn btn-sm btn-ghost" title="{{ plabel }}"><span class="ico" aria-hidden="true">📷</span><span class="lbl">{{ plabel }}</span>
           <input type="file" id="portrait-file" name="file" accept=".jpg,.jpeg,.png,.gif,.webp" class="visually-hidden" onchange="this.form.submit()"></label>
       </form>
       {% if person.portrait %}
-      <button class="btn btn-sm btn-ghost" type="button" id="portrait-adjust">{{ _("Adjust") }}</button>
+      <button class="btn btn-sm btn-ghost" type="button" id="portrait-adjust" title="{{ _('Adjust') }}"><span class="ico" aria-hidden="true">✥</span><span class="lbl">{{ _("Adjust") }}</span></button>
       <form method="post" action="{{ url_for('people.portrait_delete', pid=person.id) }}" class="inline">{{ csrf() }}
-        <button class="btn btn-sm btn-danger-ghost" type="submit">{{ _("Remove") }}</button></form>
+        <button class="btn btn-sm btn-danger-ghost" type="submit" title="{{ _('Remove') }}"><span class="ico" aria-hidden="true">✕</span><span class="lbl">{{ _("Remove") }}</span></button></form>
       {% endif %}
     </figcaption>
   </figure>
@@ -51,8 +52,15 @@
   <div class="hero-actions">
     <a class="btn btn-primary" href="{{ url_for('people.tree_view', focus=person.id) }}">{{ _("Show in tree") }}</a>
     <a class="btn" href="{{ url_for('people.person_edit', pid=person.id) }}">{{ _("Edit") }}</a>
-    <a class="btn" href="{{ url_for('data.export_page', focus=person.id) }}">{{ _("Export") }}</a>
-    <a class="btn btn-danger-ghost" href="{{ url_for('people.person_delete', pid=person.id) }}">{{ _("Delete") }}</a>
+    <a class="btn wide-only" href="{{ url_for('data.export_page', focus=person.id) }}">{{ _("Export") }}</a>
+    <a class="btn btn-danger-ghost wide-only" href="{{ url_for('people.person_delete', pid=person.id) }}">{{ _("Delete") }}</a>
+    {# phones: the rarely used actions go into a menu so the bar stays one row #}
+    <details class="more-menu phone-only"><summary class="btn" title="{{ _('More actions') }}" aria-label="{{ _('More actions') }}">⋯</summary>
+      <div class="menu">
+        <a href="{{ url_for('data.export_page', focus=person.id) }}">{{ _("Export") }}</a>
+        <a class="danger" href="{{ url_for('people.person_delete', pid=person.id) }}">{{ _("Delete") }}</a>
+      </div>
+    </details>
   </div>
 </div>
 
@@ -89,10 +97,12 @@
       </ul>
       {% if siblings %}<h3>{{ _("Siblings") }}</h3><ul class="plain">{% for s in siblings %}<li>{{ person_link(s) }} {{ lifespan(s) }}</li>{% endfor %}</ul>{% endif %}
       {% for fam in child_families %}
+        <div class="actions">
         <form method="post" action="{{ url_for('people.family_unlink', fid=fam.id) }}" class="inline">{{ csrf() }}
           <input type="hidden" name="person_id" value="{{ person.id }}"><input type="hidden" name="as" value="child"><input type="hidden" name="back" value="{{ back }}">
           <button class="btn btn-sm btn-ghost" type="submit">{{ _("Unlink from parents") }}</button></form>
         <a class="btn btn-sm btn-ghost" href="{{ url_for('people.family_edit', fid=fam.id) }}">{{ _("Edit parents' union") }}</a>
+        </div>
       {% endfor %}
       <details class="add-rel"><summary>{{ _("Add parent") }}</summary>
         <form method="post" action="{{ url_for('people.person_relate', pid=person.id) }}" class="stack">

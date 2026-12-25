@@ -127,7 +127,7 @@ PLURALS_RU = {
 
 TRANSLATIONS: dict[str, dict[str, str]] = {"ru": {
     # base / navigation
-    "Tree": "Дерево", "People": "Люди", "Sources": "Источники", "Import": "Импорт", "Export": "Экспорт",
+    "Tree": "Дерево", "People": "Люди", "Sources": "Источники", "Import": "Импорт", "Export": "Экспорт", "More actions": "Ещё действия",
     "Backup": "Резервные копии", "Settings": "Настройки", "Main": "Основное",
     "Search people": "Поиск людей", "Search people…": "Поиск людей…", "Sign out": "Выйти",
     "Private family archive · runs entirely on your own hardware": "Частный семейный архив · работает только на вашем оборудовании",

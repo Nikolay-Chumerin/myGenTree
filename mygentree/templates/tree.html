@@ -2,6 +2,7 @@
 {% from "_macros.html" import person_select %}
 {% block title %}{{ _("Tree") }}{% endblock %}
 {% block pageclass %}page-wide{% endblock %}
+{% block bodyclass %}tree-body{% endblock %}
 
 {% macro outline_pedigree(node) %}
   <li><a href="{{ url_for('people.person_view', pid=node.id) }}">{{ node.name }}</a>

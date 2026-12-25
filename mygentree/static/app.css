@@ -248,6 +248,14 @@ details.add-rel .stack > * + * { margin-top: .6rem; }
 .btn-danger-ghost { border-color: var(--oxblood); color: var(--oxblood); background: transparent; }
 .btn-danger-ghost:hover { background: var(--oxblood); color: #fff; }
 .btn-sm { padding: .3rem .65rem; font-size: .82rem; }
+.ico, .phone-only { display: none; }
+.more-menu { position: relative; }
+.more-menu > summary { list-style: none; } .more-menu > summary::-webkit-details-marker { display: none; }
+.more-menu .menu { position: absolute; right: 0; top: calc(100% + .3rem); z-index: 10; min-width: 10rem; display: grid;
+  background: var(--paper); border: 1px solid var(--rule); border-radius: var(--radius); box-shadow: var(--shadow); padding: .3rem 0; }
+.more-menu .menu a { padding: .65rem 1rem; text-decoration: none; color: var(--ink); }
+.more-menu .menu a:hover { background: var(--paper-2); }
+.more-menu .menu a.danger { color: var(--oxblood); }
 .hint-btn { margin-top: .35rem; }
 .hint-btn[hidden] { display: none; }
 .btn-block { width: 100%; justify-content: center; }
@@ -382,4 +390,33 @@ dl.events { margin: 0; } .event { display: grid; grid-template-columns: 9rem 1fr
   .tree-stage { border-radius: calc(var(--radius) / 2); }
   .tree-toolbar { top: .4rem; left: .4rem; right: .4rem; flex-wrap: wrap; }
   .tree-toolbar .hint { display: none !important; }
+  /* the tree page gives the screen to the tree: no search row (People has it, the Focus picker jumps
+     to anyone), the name heading only for screen readers (Focus shows it), pickers on one unlabelled row */
+  .tree-body .quicksearch { display: none; }
+  .tree-body .tree-controls > div:first-child { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); }
+  .tree-body .tree-controls .controls label { font-size: 0; }
+  .tree-body .tree-controls .controls label > * { font-size: 1rem; }
+  .tree-body .tree-controls input[type=number] { width: 3.6rem; }
+  .tree-body .page-wide { padding-top: .35rem; }
+
+  /* profile: photo beside the name, every button group on a single row */
+  .wide-only { display: none !important; }
+  .phone-only { display: block; }
+  .profile-head { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: .5rem .9rem; align-items: start; margin-bottom: 1rem; }
+  .profile-head .portrait .photo, .profile-head .portrait .initials { width: 92px; height: 92px; }
+  .profile-head .portrait .initials { font-size: 1.8rem; }
+  .profile-head .portrait .initials small { display: none; }
+  .profile-head h1 { font-size: 1.45rem; }
+  .profile-head .lede { margin: 0; }
+  .portrait figcaption { flex-wrap: nowrap; gap: .25rem; }
+  .portrait figcaption .btn { padding: .3rem .5rem; min-width: 2.1rem; min-height: 2.1rem; justify-content: center; }
+  .portrait figcaption .ico { display: inline; }
+  .portrait figcaption .lbl { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+  .hero-actions { grid-column: 1 / -1; flex-wrap: nowrap; gap: .4rem; }
+  .hero-actions > .btn:first-child { flex: 1; justify-content: center; }
+  .hero-actions .btn { padding: .6rem .6rem; white-space: nowrap; }
+  .profile-grid > * { min-width: 0; }
+  .card .actions { flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; gap: .35rem; margin-top: .4rem; }
+  .card .actions::-webkit-scrollbar { display: none; }
+  .card .actions .btn { white-space: nowrap; flex: none; padding: .35rem .55rem; }
 }

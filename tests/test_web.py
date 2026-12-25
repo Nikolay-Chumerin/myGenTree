@@ -449,6 +449,7 @@ def test_portrait_lifecycle(app, client):
     r.close()
     html = client.get(f"/people/{c['id']}").get_data(as_text=True)
     assert f"/people/{c['id']}/portrait" in html and "Replace portrait" in html
+    assert 'class="more-menu phone-only"' in html  # phones: Export/Delete live in the ⋯ menu
     assert f"/people/{c['id']}/portrait" in client.get("/people").get_data(as_text=True)
     data = client.get(f"/api/tree.json?focus={c['id']}").get_json()
     assert data["portrait"] is True and data["deceased"] is False

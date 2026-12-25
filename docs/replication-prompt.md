@@ -115,12 +115,15 @@ load if dangling and cleared when that person is deleted).
   - Pan with the left or middle mouse button and the wheel; each card has an edit shortcut.
   - Touch: one finger pans, two fingers pinch-zoom. On phones (≤ 700 px wide) the tree opens at a readable
     zoom around the chosen card (*Fit* still shows everything), defaults to the vertical layout when upright,
-    and a height-only resize (the browser toolbar sliding away) keeps the zoom.
+    and a height-only resize (the browser toolbar sliding away) keeps the zoom. On phones the page header,
+    quick search and hints shrink so the tree stage gets most of the screen.
   - Partner links open the partner's tree. Deceased people get a black mourning ribbon, subject to
     the life-status setting.
   - Also render an accessible nested-list outline and a no-JS fallback.
   - Depth defaults to 3, maximum 8.
 - **People**: list with substring search (surname-first, sorted), profile, create/edit/delete.
+  - On phones the profile puts a smaller portrait beside the name, uses icon-only portrait buttons, moves
+    Export/Delete into a ⋯ menu and keeps each button group on one (swipeable) row.
   - Delete asks for confirmation, removes the person from every family and drops empty families.
     It also deletes media used only by that person, along with their files.
   - Quick relate form: add a new or existing parent, partner or child, with relation type. A new
