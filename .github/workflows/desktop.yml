@@ -15,14 +15,14 @@ jobs:
       matrix:
         include:
           - os: windows-latest
-            asset: myGenTree-windows-x64.exe
+            platform: windows-x64.exe
             exe: dist/myGenTree.exe
           # oldest available runner: the binary needs a glibc at least as new as the build machine's
           - os: ubuntu-22.04
-            asset: myGenTree-linux-x64
+            platform: linux-x64
             exe: dist/myGenTree
           - os: macos-latest
-            asset: myGenTree-macos-arm64
+            platform: macos-arm64
             exe: dist/myGenTree
     runs-on: ${{ matrix.os }}
     steps:
@@ -39,12 +39,17 @@ jobs:
       - name: Smoke test
         run: python packaging/smoke_test.py ${{ matrix.exe }}
       - name: Rename
+        id: rename
         shell: bash
-        run: mv ${{ matrix.exe }} dist/${{ matrix.asset }}
+        # myGenTree-<version>-<platform>, e.g. myGenTree-0.6.1-windows-x64.exe
+        run: |
+          asset="myGenTree-$(python -c 'import mygentree; print(mygentree.__version__)')-${{ matrix.platform }}"
+          mv ${{ matrix.exe }} "dist/$asset"
+          echo "asset=$asset" >> "$GITHUB_OUTPUT"
       - uses: actions/upload-artifact@v7
         with:
-          name: ${{ matrix.asset }}
-          path: dist/${{ matrix.asset }}
+          name: ${{ steps.rename.outputs.asset }}
+          path: dist/${{ steps.rename.outputs.asset }}
 
   release:
     # publish whatever built: hosted macOS runners are sometimes never acquired. Re-running the
@@ -63,7 +68,7 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          chmod +x dist/myGenTree-linux-x64 dist/myGenTree-macos-arm64 2>/dev/null || true
+          chmod +x dist/myGenTree-*-linux-x64 dist/myGenTree-*-macos-arm64 2>/dev/null || true
           if gh release view "$GITHUB_REF_NAME" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
             gh release upload "$GITHUB_REF_NAME" dist/* --repo "$GITHUB_REPOSITORY" --clobber
           else

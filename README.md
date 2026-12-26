@@ -67,8 +67,8 @@ Alternatively start the app once with the folder:
 
 ```bash
 myGenTree.exe "D:\Family\tree-data"      # Windows; or drop the folder onto myGenTree.exe
-./myGenTree-linux-x64 ~/Family/tree-data   # Linux
-./myGenTree-macos-arm64 ~/Family/tree-data # macOS (Apple Silicon)
+./myGenTree-*-linux-x64 ~/Family/tree-data      # Linux
+./myGenTree-*-macos-arm64 ~/Family/tree-data    # macOS (Apple Silicon)
 ```
 
 The choice is saved in `%APPDATA%\myGenTree\desktop.json` (Windows) or `~/.config/mygentree/desktop.json`
@@ -78,7 +78,7 @@ the saved folder is missing (e.g. an unplugged drive) the app stops with a messa
 an empty tree.
 
 Downloads are built by the [Desktop app workflow](.github/workflows/desktop.yml): pushing a tag such as
-`v0.1.0` builds, tests and smoke-tests `myGenTree-windows-x64.exe`, `myGenTree-linux-x64` and `myGenTree-macos-arm64` and attaches
+`v0.1.0` builds, tests and smoke-tests `myGenTree-<version>-windows-x64.exe`, `myGenTree-<version>-linux-x64` and `myGenTree-<version>-macos-arm64` (version from `mygentree.__version__`) and attaches
 them to a GitHub Release (a platform whose build fails or never gets a runner is skipped; *Re-run failed jobs* adds it
 later); *Actions → Desktop app → Run workflow* builds them as artifacts only. Build
 locally (for the current OS) with:
@@ -90,7 +90,7 @@ python packaging/smoke_test.py dist/myGenTree     # optional check
 ```
 
 The executables are unsigned, so Windows SmartScreen asks for confirmation on first start; on macOS
-run `chmod +x myGenTree-macos-arm64 && xattr -d com.apple.quarantine myGenTree-macos-arm64` once. PDF export
+run `chmod +x myGenTree-*-macos-arm64 && xattr -d com.apple.quarantine myGenTree-*-macos-arm64` once. PDF export
 uses Arial on Windows; on Linux install DejaVu fonts (or set `PDF_FONT`). The Linux binary needs glibc 2.35+.
 Don't run the desktop app and a server instance on the same data folder at the same time.
 
