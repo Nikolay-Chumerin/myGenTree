@@ -1,5 +1,5 @@
 {% extends "base.html" %}
-{% from "_macros.html" import csrf, person_link, lifespan, event_rows, citation_rows, media_block %}
+{% from "_macros.html" import csrf, person_link, lifespan, event_rows, media_block %}
 {% block title %}{{ _("Edit union") }}{% endblock %}
 {% block content %}
 {% set back = url_for('people.family_edit', fid=family.id) %}
@@ -14,7 +14,7 @@
     <input type="hidden" name="back" value="{{ back }}">
     <section class="card">
       <h2>{{ _("Events") }}</h2>
-      {{ event_rows(family.events, FAMILY_EVENT_TYPES, tree) }}
+      {{ event_rows(family.events, FAMILY_EVENT_TYPES) }}
     </section>
     <section class="card">
       <h2>{{ _("Children") }}</h2>
@@ -32,9 +32,8 @@
       {% else %}<p class="muted">{{ _("No children linked. Add children from a partner's profile.") }}</p>{% endif %}
     </section>
     <section class="card">
-      <h2>{{ _("Notes & sources") }}</h2>
+      <h2>{{ _("Notes") }}</h2>
       <label>{{ _("Notes") }} <textarea name="notes" rows="4">{{ family.notes }}</textarea></label>
-      {{ citation_rows(family.sources, tree) }}
     </section>
     <div class="actions"><button class="btn btn-primary" type="submit">{{ _("Save union") }}</button>
       {% if partners %}<a class="btn btn-ghost" href="{{ url_for('people.person_view', pid=partners[0].id) }}">{{ _("Back to {name}", name=display_name(partners[0])) }}</a>{% endif %}</div>

@@ -1,4 +1,4 @@
-"""Dashboard, tree, people, families, sources."""
+"""Dashboard (people register), tree, people, families."""
 
 import re
 import shutil
@@ -103,17 +103,14 @@ def default_focus(tree):
 
 @bp.get("/")
 def home():
-    """Start page: the tree of the start person (Settings), or the dashboard while the register is empty."""
-    return tree_view() if load()["people"] else dashboard()
+    """Start page: the tree of the start person (Settings), or the people register while it is empty."""
+    return tree_view() if load()["people"] else people_list()
 
 
 @bp.get("/overview")
 def dashboard():
-    tree = load()
-    people = tree_ops.search_people(tree, "")
-    issues = validate_tree(tree, storage().media_dir, storage().portrait_dir)
-    return render_template("dashboard.html", tree=tree, people=people, issue_count=len(issues),
-                           error_count=len(errors(issues)), focus_id=default_focus(tree) if people else None)
+    """The overview now lives on the people page."""
+    return redirect(url_for("people.people_list", **request.args))
 
 
 def tree_data(tree, focus_id, mode, depth):
@@ -154,11 +151,20 @@ def tree_json():
 
 @bp.get("/people")
 def people_list():
+    """The register: overview figures, search, the list of people and the most common surnames."""
     tree = load()
     q = request.args.get("q", "")
     people = tree_ops.search_people(tree, q)
     summaries = [tree_ops.person_summary(tree, p["id"], i18n.prefer_native(), i18n.date_words()) for p in people]
-    return render_template("people.html", people=summaries, q=q, total=len(tree["people"]))
+    issues = validate_tree(tree, storage().media_dir, storage().portrait_dir)
+    surnames = {}
+    for p in tree["people"].values():
+        if p["surname"]:
+            surnames[p["surname"]] = surnames.get(p["surname"], 0) + 1
+    return render_template("people.html", tree=tree, people=summaries, q=q, total=len(tree["people"]),
+                           issue_count=len(issues), error_count=len(errors(issues)),
+                           surnames=sorted(surnames.items(), key=lambda x: (-x[1], x[0]))[:30],
+                           focus_id=default_focus(tree) if tree["people"] else None)
 
 
 @bp.route("/people/new", methods=["GET", "POST"])
@@ -166,7 +172,7 @@ def person_new():
     tree = load()
     person = model.new_person()
     if request.method == "POST":
-        forms.apply_person_form(person, request.form, tree)
+        forms.apply_person_form(person, request.form)
         tree["people"][person["id"]] = person
         save(tree)
         flash(_("Person created."))
@@ -215,7 +221,7 @@ def person_edit(pid):
     tree = load()
     person = get_or_404(tree, "people", pid)
     if request.method == "POST":
-        forms.apply_person_form(person, request.form, tree)
+        forms.apply_person_form(person, request.form)
         sync_portrait_name(person)
         save(tree)
         flash(_("Person saved."))
@@ -411,7 +417,7 @@ def family_edit(fid):
     tree = load()
     family = get_or_404(tree, "families", fid)
     if request.method == "POST":
-        forms.apply_family_form(family, request.form, tree)
+        forms.apply_family_form(family, request.form)
         save(tree)
         flash(_("Family saved."))
         return redirect(local_url(request.form.get("back"), url_for("people.family_edit", fid=fid)))
@@ -473,56 +479,3 @@ def family_delete(fid):
                            details=_("Removes the union and its {n} event(s); the people stay in the register.", n=len(family["events"])),
                            back=url_for("people.family_edit", fid=fid))
 
-
-# ---------- sources ----------
-
-@bp.route("/sources", methods=["GET", "POST"])
-def sources():
-    tree = load()
-    if request.method == "POST":
-        src = model.new_source()
-        _apply_source(src, request.form)
-        tree["sources"][src["id"]] = src
-        save(tree)
-        flash(_("Source added."))
-        return redirect(url_for("people.sources"))
-    return _sources_page(tree, editing=None)
-
-
-@bp.route("/sources/<sid>/edit", methods=["GET", "POST"])
-def source_edit(sid):
-    tree = load()
-    src = get_or_404(tree, "sources", sid)
-    if request.method == "POST":
-        _apply_source(src, request.form)
-        save(tree)
-        flash(_("Source saved."))
-        return redirect(url_for("people.sources"))
-    return _sources_page(tree, editing=src)
-
-
-def _sources_page(tree, editing):
-    """Source list with citation counts, optionally with one source open in the edit form."""
-    items = sorted(tree["sources"].values(), key=lambda s: s["title"].lower())
-    refs = {s["id"]: len(tree_ops.source_references(tree, s["id"])) for s in items}
-    return render_template("sources.html", sources=items, refs=refs, editing=editing)
-
-
-@bp.post("/sources/<sid>/delete")
-def source_delete(sid):
-    tree = load()
-    get_or_404(tree, "sources", sid)
-    tree_ops.delete_source(tree, sid)
-    save(tree)
-    flash(_("Source deleted and citations removed."))
-    return redirect(url_for("people.sources"))
-
-
-def _apply_source(src, form):
-    src["title"] = forms.clean(form.get("title"), 500)
-    if not src["title"]:
-        abort(400, _("A source needs a title."))
-    src["citation"] = forms.clean(form.get("citation"), 5000)
-    src["repository"] = forms.clean(form.get("repository"), 500)
-    src["url"] = forms.clean(form.get("url"), 1000)
-    src["notes"] = forms.clean(form.get("notes"), 20000)

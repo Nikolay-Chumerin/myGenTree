@@ -2,7 +2,7 @@
 
 Imported people are matched to existing people (suggested by name, birth year and sex, confirmed
 by the user); for matched pairs the user picks or edits each differing field. Everything else is
-combined: other events, alternative names, citations and media are unioned, families with the same
+combined: other events, alternative names and media are unioned, families with the same
 (mapped) partners are joined, unmatched people and their families are added. Pure Python.
 """
 
@@ -130,10 +130,6 @@ def _union(items, key=lambda x: x):
     return out
 
 
-def _cite_key(c):
-    return (c["source_id"], _norm(c.get("page")))
-
-
 def _event_key(ev):
     return (ev["type"], _norm(ev["date"]), _norm(ev["place"]), _norm(ev["description"]))
 
@@ -143,7 +139,6 @@ def _merge_events(target, events):
     for ev in events:
         if ev["type"] in SINGLE_EVENTS and model.event_of(target, ev["type"]):
             mine = model.event_of(target, ev["type"])
-            mine["sources"] = _union(mine["sources"] + ev["sources"], _cite_key)
             for attr in ("notes", "description"):
                 mine[attr] = mine[attr] or ev[attr]
         elif _event_key(ev) not in {_event_key(e) for e in target["events"]}:
@@ -160,7 +155,6 @@ def _merge_person(target, other, values):
     for field, value in resolved.items():
         set_field(target, field, value)
     target["alternative_names"] = _union(target["alternative_names"] + other["alternative_names"], _norm)
-    target["sources"] = _union(target["sources"] + other["sources"], _cite_key)
     target["media"] = _union(target["media"] + other["media"])
     target["gedcom_id"] = target["gedcom_id"] or other["gedcom_id"]
     target["gedcom_extra"] = target["gedcom_extra"] or other["gedcom_extra"]
@@ -179,14 +173,6 @@ def _find_family(tree, partners, children):
     return None
 
 
-def _remap_citations(record, source_map):
-    for c in record["sources"]:
-        c["source_id"] = source_map.get(c["source_id"], c["source_id"])
-    for ev in record["events"]:
-        for c in ev["sources"]:
-            c["source_id"] = source_map.get(c["source_id"], c["source_id"])
-
-
 def merge_trees(existing, imported, matches, values=None):
     """Return a new tree: `imported` merged into `existing`.
 
@@ -197,18 +183,7 @@ def merge_trees(existing, imported, matches, values=None):
     values = values or {}
     tree, imp = copy.deepcopy(existing), copy.deepcopy(imported)
 
-    source_map = {}
-    by_title = {(_norm(s["title"]), _norm(s["citation"])): sid for sid, s in tree["sources"].items() if s["title"].strip()}
-    for sid, s in imp["sources"].items():
-        same = by_title.get((_norm(s["title"]), _norm(s["citation"])))
-        if same:
-            source_map[sid] = same
-        else:
-            tree["sources"][sid] = s
     tree["media"].update(imp["media"])
-    for coll in ("people", "families"):
-        for rec in imp[coll].values():
-            _remap_citations(rec, source_map)
 
     person_map = {}
     for pid, p in imp["people"].items():
@@ -234,7 +209,6 @@ def merge_trees(existing, imported, matches, values=None):
         target["children"] = _union(target["children"] + children, lambda c: c["person_id"])
         _merge_events(target, fam["events"])
         target["notes"] = _join_notes(target["notes"], fam["notes"])
-        target["sources"] = _union(target["sources"] + fam["sources"], _cite_key)
         target["media"] = _union(target["media"] + fam["media"])
         target["gedcom_id"] = target["gedcom_id"] or fam["gedcom_id"]
 

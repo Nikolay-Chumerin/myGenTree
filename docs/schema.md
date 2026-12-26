@@ -8,7 +8,6 @@ with `indent=2`, sorted keys and a trailing newline, so it diffs cleanly under v
   "schema_version": 1,
   "people":   { "<uuid>": { ...Person } },
   "families": { "<uuid>": { ...Family } },
-  "sources":  { "<uuid>": { ...Source } },
   "media":    { "<uuid>": { ...Media } },
   "gedcom_unknown_records": [ ["0 @X1@ _CUSTOM", "1 NOTE ..."] ],
   "start_person": "<uuid> or empty: the person the tree view opens on"
@@ -16,7 +15,8 @@ with `indent=2`, sorted keys and a trailing newline, so it diffs cleanly under v
 ```
 
 Files with a different `schema_version` are rejected on load. Missing keys in older files are
-filled with defaults.
+filled with defaults. Sources and citations are no longer part of the model: `sources` keys in
+older files (top level, people, families, events) are dropped on load.
 
 ## Person
 
@@ -34,7 +34,6 @@ filled with defaults.
 | `sex` | `"M"`, `"F"`, `"X"`, `"U"` or `""` | |
 | `events` | Event[] | Person events (`BIRT`, `DEAT`, `BURI`, `CHR`, `RESI`, `OCCU`, `EVEN`). |
 | `notes` | string | Free text. |
-| `sources` | Citation[] | Person-level citations. |
 | `media` | string[] | Media ids. |
 | `living` | bool | Controls the "living" badge; exported as `_LIVING`. |
 | `gedcom_id` | string | Xref from import (e.g. `@I12@`), reused on export. |
@@ -48,7 +47,7 @@ filled with defaults.
 | `partners` | string[] | 0–2 person ids; order is not significant. |
 | `children` | `{person_id, relation}[]` | `relation` ∈ `birth`, `adopted`, `foster`, `step`. |
 | `events` | Event[] | `MARR`, `DIV`, `ENGA`, `EVEN`. |
-| `notes`, `sources`, `media`, `gedcom_id`, `gedcom_extra` | | As for Person. |
+| `notes`, `media`, `gedcom_id`, `gedcom_extra` | | As for Person. |
 
 A person may belong to several families as partner (multiple marriages) and, rarely, to several
 families as child (birth and adoptive parents).
@@ -56,23 +55,13 @@ families as child (birth and adoptive parents).
 ## Event
 
 ```json
-{ "type": "BIRT", "description": "", "date": "ABT 1852", "place": "Vellmoor", "notes": "", "sources": [Citation] }
+{ "type": "BIRT", "description": "", "date": "ABT 1852", "place": "Vellmoor", "notes": "" }
 ```
 
 `date` is stored **verbatim** as entered. Supported forms for sorting/validation: exact
 (`12 MAR 1900`, `MAR 1900`, `1900`, or ISO `1900-03-12` / `1900-03`, written to GEDCOM as
 `12 MAR 1900`), `ABT`/`CAL`/`EST`, `BEF`/`AFT`, `BET … AND …`, `FROM … TO …`,
 and free-text phrases in parentheses. Unparseable dates are kept and reported as a warning.
-
-## Citation
-
-```json
-{ "source_id": "<uuid>", "page": "p. 12", "notes": "" }
-```
-
-## Source
-
-`id`, `title`, `citation` (author/publication), `repository`, `url`, `notes`.
 
 ## Media
 

@@ -101,17 +101,6 @@ def media_references(tree, media_id):
     return refs
 
 
-def source_references(tree, source_id):
-    def cites(record):
-        if any(c["source_id"] == source_id for c in record.get("sources", [])):
-            return True
-        return any(c["source_id"] == source_id for e in record.get("events", []) for c in e["sources"])
-
-    refs = [("person", p["id"]) for p in tree["people"].values() if cites(p)]
-    refs += [("family", f["id"]) for f in tree["families"].values() if cites(f)]
-    return refs
-
-
 def person_summary(tree, person_id, native=False, words=None):
     """Small dict used by templates and the tree JSON."""
     p = tree["people"][person_id]
@@ -299,7 +288,7 @@ def delete_family(tree, family_id):
 
 
 def merge_families(tree, source_id, target_id):
-    """Fold union ``source_id`` into ``target_id`` (partners, children, events, notes, citations, media)."""
+    """Fold union ``source_id`` into ``target_id`` (partners, children, events, notes, media)."""
     if source_id == target_id:
         raise ValueError("cannot merge a union with itself")
     src, dst = tree["families"][source_id], tree["families"][target_id]
@@ -314,20 +303,10 @@ def merge_families(tree, source_id, target_id):
     have = {c["person_id"] for c in dst["children"]}
     dst["children"] += [c for c in src["children"] if c["person_id"] not in have]
     dst["events"] += src["events"]
-    dst["sources"] += src["sources"]
     dst["media"] += [m for m in src["media"] if m not in dst["media"]]
     dst["gedcom_extra"] += src["gedcom_extra"]
     dst["notes"] = "\n\n".join(n for n in (dst["notes"], src["notes"]) if n)
     delete_family(tree, source_id)
-
-
-def delete_source(tree, source_id):
-    tree["sources"].pop(source_id)
-    for coll in ("people", "families"):
-        for rec in tree[coll].values():
-            rec["sources"] = [c for c in rec["sources"] if c["source_id"] != source_id]
-            for ev in rec["events"]:
-                ev["sources"] = [c for c in ev["sources"] if c["source_id"] != source_id]
 
 
 def delete_media(tree, media_id):

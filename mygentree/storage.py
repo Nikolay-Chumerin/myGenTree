@@ -134,8 +134,8 @@ def normalize_tree(tree):
         raise ValueError(f"unsupported schema_version {version!r}; expected {SCHEMA_VERSION}")
     from . import model
 
-    factories = {"people": model.new_person, "families": model.new_family,
-                 "sources": model.new_source, "media": model.new_media}
+    _drop_sources(tree)
+    factories = {"people": model.new_person, "families": model.new_family, "media": model.new_media}
     for coll, factory in factories.items():
         if not isinstance(tree[coll], dict):
             raise ValueError(f"{coll} must be an object keyed by ID")
@@ -153,3 +153,15 @@ def normalize_tree(tree):
     if not isinstance(tree["start_person"], str) or tree["start_person"] not in tree["people"]:
         tree["start_person"] = ""
     return tree
+
+
+def _drop_sources(tree):
+    """Sources and citations are no longer supported; strip them from trees saved by older versions."""
+    tree.pop("sources", None)
+    for coll in ("people", "families"):
+        for record in tree[coll].values() if isinstance(tree[coll], dict) else ():
+            if isinstance(record, dict):
+                record.pop("sources", None)
+                for ev in record.get("events", []):
+                    if isinstance(ev, dict):
+                        ev.pop("sources", None)

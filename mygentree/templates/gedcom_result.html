@@ -4,7 +4,7 @@
 <section class="card narrow">
   <p class="eyebrow">{{ _("Import complete") }}</p>
   <h1>{{ _('Tree replaced') if mode == 'replace' else _('Records added') }}</h1>
-  <p class="lede">{{ _n('person', 'people', result.tree.people|length) }}, {{ _n('family', 'families', result.tree.families|length) }}, {{ _n('source', 'sources', result.tree.sources|length) }}, {{ _n('media record', 'media records', result.tree.media|length) }} · {{ _n('warning', 'warnings', result.warnings|length) }}.</p>
+  <p class="lede">{{ _n('person', 'people', result.tree.people|length) }}, {{ _n('family', 'families', result.tree.families|length) }}, {{ _n('media record', 'media records', result.tree.media|length) }} · {{ _n('warning', 'warnings', result.warnings|length) }}.</p>
   {% if result.tree.media %}<p class="hint">{{ _("Media files referenced by the GEDCOM are not copied automatically. Place them in") }} <code>data/media/</code> {{ _("using the file names shown on each profile, or attach them through the interface.") }}</p>{% endif %}
   <p class="actions"><a class="btn btn-primary" href="{{ url_for('people.people_list') }}">{{ _("Browse people") }}</a> <a class="btn" href="{{ url_for('data.settings') }}">{{ _("Validation report") }}</a></p>
 </section>

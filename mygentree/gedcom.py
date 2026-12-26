@@ -134,8 +134,8 @@ class _Importer:
         self.current_year = current_year
         self.xref_map = {}  # gedcom xref -> our id
         self.notes = {}  # @N@ -> text
-        self.repos = {}  # @R@ -> (name, url)
         self.pedi = {}  # (indi xref, fam xref) -> relation
+        self.dropped_sources = 0  # SOUR/REPO records and citations skipped on import
 
     def warn(self, rec, message, label=None):
         self.warnings.append(Warning_(rec.lineno, label or rec.xref or rec.tag, message))
@@ -152,13 +152,11 @@ class _Importer:
         if char and char not in ("UTF-8", "UTF8", "ASCII", "ANSEL", "UNICODE"):
             self.warn(head, f"unexpected CHAR {char}; file decoded as UTF-8")
 
-        # first pass: notes, repositories, xref allocation
+        # first pass: notes, xref allocation
         for rec in roots:
             if rec.tag == "NOTE" and rec.xref:
                 self.notes[rec.xref] = rec.value
-            elif rec.tag == "REPO" and rec.xref:
-                self.repos[rec.xref] = (rec.value_of("NAME"), rec.value_of("WWW"))
-            elif rec.tag in ("INDI", "FAM", "SOUR", "OBJE") and rec.xref:
+            elif rec.tag in ("INDI", "FAM", "OBJE") and rec.xref:
                 if rec.xref in self.xref_map:
                     self.warn(rec, f"duplicate cross-reference {rec.xref}; second record kept separately")
                 self.xref_map[rec.xref] = model.new_id()
@@ -168,14 +166,14 @@ class _Importer:
                 self.pre_scan_pedi(rec)
 
         for rec in roots:
-            if rec.tag in ("HEAD", "TRLR", "SUBM", "SUBN") or (rec.tag in ("NOTE", "REPO") and rec.xref):
+            if rec.tag in ("HEAD", "TRLR", "SUBM", "SUBN") or (rec.tag == "NOTE" and rec.xref):
                 continue
             if rec.tag == "INDI":
                 self.indi(rec)
             elif rec.tag == "FAM":
                 self.fam(rec)
-            elif rec.tag == "SOUR":
-                self.sour(rec)
+            elif rec.tag in ("SOUR", "REPO"):
+                self.dropped_sources += 1
             elif rec.tag == "OBJE":
                 self.obje(rec)
             else:
@@ -183,6 +181,9 @@ class _Importer:
                 self.tree["gedcom_unknown_records"].append(rec.raw_lines())
 
         self.check_dangling()
+        if self.dropped_sources:
+            self.warnings.append(Warning_(0, "SOUR", f"sources are not supported; {self.dropped_sources} "
+                                                     "source/repository records and citations were ignored"))
         return ImportResult(self.tree, self.warnings, find_duplicates(self.tree), version)
 
     # -- helpers --
@@ -204,20 +205,8 @@ class _Importer:
                 parts.append(n.value)
         return "\n\n".join(p for p in parts if p)
 
-    def citations(self, parent, label):
-        out = []
-        for s in parent.all("SOUR"):
-            if s.value.startswith("@"):
-                sid = self.resolve(s, s.value, "SOUR")
-                if sid is None:
-                    continue
-            else:  # inline source text: create a source record
-                src = model.new_source(title=s.value[:80], citation=s.value)
-                self.tree["sources"][src["id"]] = src
-                sid = src["id"]
-                self.warn(s, "inline SOUR text converted to a source record", label)
-            out.append(model.new_citation(sid, s.value_of("PAGE"), self.note_text(s)))
-        return out
+    def skip_citations(self, parent):
+        self.dropped_sources += len(parent.all("SOUR"))
 
     def media_refs(self, parent, label):
         out = []
@@ -234,7 +223,7 @@ class _Importer:
 
     def event(self, rec, allowed):
         ev = model.new_event(rec.tag, rec.value_of("DATE"), rec.value_of("PLAC"), self.note_text(rec))
-        ev["sources"] = self.citations(rec, rec.tag)
+        self.skip_citations(rec)
         if rec.tag == "EVEN":
             ev["description"] = rec.value_of("TYPE")
         elif rec.value and rec.value != "Y":
@@ -286,7 +275,7 @@ class _Importer:
             if c.tag in PERSON_EVENT_TAGS:
                 p["events"].append(self.event(c, PERSON_EVENT_TAGS))
         p["notes"] = self.note_text(rec)
-        p["sources"] = self.citations(rec, rec.xref)
+        self.skip_citations(rec)
         p["media"] = self.media_refs(rec, rec.xref)
         living_tag = rec.value_of("_LIVING").upper()
         if living_tag:
@@ -322,29 +311,11 @@ class _Importer:
             if c.tag in FAMILY_EVENT_TAGS:
                 f["events"].append(self.event(c, FAMILY_EVENT_TAGS))
         f["notes"] = self.note_text(rec)
-        f["sources"] = self.citations(rec, rec.xref)
+        self.skip_citations(rec)
         f["media"] = self.media_refs(rec, rec.xref)
         handled = FAMILY_EVENT_TAGS | {"HUSB", "WIFE", "CHIL", "NOTE", "SOUR", "OBJE", "CHAN"}
         f["gedcom_extra"].extend(self.extras(rec, handled))
         self.tree["families"][fid] = f
-
-    def sour(self, rec):
-        sid = self.xref_map.get(rec.xref) or model.new_id()
-        s = model.new_source(id=sid, gedcom_id=rec.xref, title=rec.value_of("TITL"))
-        s["citation"] = rec.value_of("TEXT") or rec.value_of("PUBL")
-        repo = rec.first("REPO")
-        if repo:
-            if repo.value.startswith("@"):
-                name, url = self.repos.get(repo.value, ("", ""))
-                if repo.value not in self.repos:
-                    self.warn(repo, f"reference to missing REPO {repo.value}")
-                s["repository"], s["url"] = name, url
-            else:
-                s["repository"] = repo.value
-        s["url"] = s["url"] or rec.value_of("WWW")
-        s["notes"] = self.note_text(rec)
-        s["gedcom_extra"] = self.extras(rec, {"TITL", "TEXT", "PUBL", "REPO", "NOTE", "WWW", "CHAN"})
-        self.tree["sources"][sid] = s
 
     def obje(self, rec):
         mid = self.xref_map.get(rec.xref) or model.new_id()
@@ -421,7 +392,7 @@ def find_duplicates(tree, against=None):
 
 def merge_into(tree, imported):
     """Add every imported record to tree (IDs are fresh UUIDs so no collisions)."""
-    for coll in ("people", "families", "sources", "media"):
+    for coll in ("people", "families", "media"):
         tree[coll].update(imported[coll])
     tree["gedcom_unknown_records"].extend(imported["gedcom_unknown_records"])
     return tree
@@ -446,15 +417,9 @@ def export_gedcom(tree, scope="all", focus_id=None, app_version="dev"):
     fams = [f for f in fams if scope == "all" or _family_relevant(f, ids, scope)]
     xref = _XrefAllocator(tree)
 
-    used_sources, used_media = set(), set()
+    used_media = set()
     for rec in [people[i] for i in ids] + fams:
         used_media.update(rec["media"])
-        for c in rec["sources"]:
-            used_sources.add(c["source_id"])
-        for ev in rec["events"]:
-            for c in ev["sources"]:
-                used_sources.add(c["source_id"])
-    used_sources = {s for s in used_sources if s in tree["sources"]}
     used_media = {m for m in used_media if m in tree["media"]}
 
     out = []
@@ -468,14 +433,6 @@ def export_gedcom(tree, scope="all", focus_id=None, app_version="dev"):
         out += _export_person(tree, people[pid], xref, ids, fams)
     for f in sorted(fams, key=lambda f: xref.get("F", f)):
         out += _export_family(tree, f, xref, ids)
-    repos = {}
-    for sid in sorted(used_sources):
-        out += _export_source(tree["sources"][sid], xref, repos)
-    for rid, (name, url) in repos.items():
-        out.append(f"0 {rid} REPO")
-        out += _split_value(1, "NAME", name or url)
-        if url:
-            out += _split_value(1, "WWW", url)
     for mid in sorted(used_media):
         m = tree["media"][mid]
         out.append(f"0 {xref.get('M', m)} OBJE")
@@ -502,7 +459,7 @@ class _XrefAllocator:
     def __init__(self, tree):
         self.assigned = {}
         self.used = set()
-        for coll in ("people", "families", "sources", "media"):
+        for coll in ("people", "families", "media"):
             for rec in tree[coll].values():
                 gid = rec.get("gedcom_id", "")
                 if gid and gid not in self.used and gid != "@SUBM@":
@@ -540,21 +497,7 @@ def _split_value(level, tag, value):
     return out
 
 
-def _export_citations(level, citations, tree, xref):
-    out = []
-    for c in citations:
-        src = tree["sources"].get(c["source_id"])
-        if not src:
-            continue
-        out.append(f"{level} SOUR {xref.get('S', src)}")
-        if c.get("page"):
-            out += _split_value(level + 1, "PAGE", c["page"])
-        if c.get("notes"):
-            out += _split_value(level + 1, "NOTE", c["notes"])
-    return out
-
-
-def _export_event(ev, tree, xref):
+def _export_event(ev):
     out = []
     if ev["type"] == "EVEN":
         out.append("1 EVEN")
@@ -574,7 +517,6 @@ def _export_event(ev, tree, xref):
         out += _split_value(2, "PLAC", ev["place"])
     if ev["notes"]:
         out += _split_value(2, "NOTE", ev["notes"])
-    out += _export_citations(2, ev["sources"], tree, xref)
     return out
 
 
@@ -598,10 +540,9 @@ def _export_person(tree, p, xref, ids, fams):
     if p["sex"]:
         out.append(f"1 SEX {p['sex']}")
     for ev in p["events"]:
-        out += _export_event(ev, tree, xref)
+        out += _export_event(ev)
     if p["notes"]:
         out += _split_value(1, "NOTE", p["notes"])
-    out += _export_citations(1, p["sources"], tree, xref)
     for mid in p["media"]:
         if mid in tree["media"]:
             out.append(f"1 OBJE {xref.get('M', tree['media'][mid])}")
@@ -638,33 +579,13 @@ def _export_family(tree, f, xref, ids):
         if c["person_id"] in ids:
             out.append(f"1 CHIL {xref.get('I', tree['people'][c['person_id']])}")
     for ev in f["events"]:
-        out += _export_event(ev, tree, xref)
+        out += _export_event(ev)
     if f["notes"]:
         out += _split_value(1, "NOTE", f["notes"])
-    out += _export_citations(1, f["sources"], tree, xref)
     for mid in f["media"]:
         if mid in tree["media"]:
             out.append(f"1 OBJE {xref.get('M', tree['media'][mid])}")
     out += f["gedcom_extra"]
-    return out
-
-
-def _export_source(s, xref, repos):
-    out = [f"0 {xref.get('S', s)} SOUR"]
-    if s["title"]:
-        out += _split_value(1, "TITL", s["title"])
-    if s["citation"]:
-        out += _split_value(1, "TEXT", s["citation"])
-    if s["repository"] or s["url"]:
-        key = (s["repository"], s["url"])
-        rid = next((r for r, v in repos.items() if v == key), None)
-        if rid is None:
-            rid = f"@R{len(repos) + 1}@"
-            repos[rid] = key
-        out.append(f"1 REPO {rid}")
-    if s["notes"]:
-        out += _split_value(1, "NOTE", s["notes"])
-    out += s["gedcom_extra"]
     return out
 
 

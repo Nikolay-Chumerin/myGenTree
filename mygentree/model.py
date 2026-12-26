@@ -44,26 +44,20 @@ def empty_tree():
         "schema_version": SCHEMA_VERSION,
         "people": {},
         "families": {},
-        "sources": {},
         "media": {},
         "gedcom_unknown_records": [],
         "start_person": "",  # id of the person the tree view opens on; "" = oldest root ancestor
     }
 
 
-def new_event(type_, date="", place="", notes="", description="", sources=None):
+def new_event(type_, date="", place="", notes="", description=""):
     return {
         "type": type_,
         "description": description,
         "date": date,
         "place": place,
         "notes": notes,
-        "sources": list(sources or []),
     }
-
-
-def new_citation(source_id, page="", notes=""):
-    return {"source_id": source_id, "page": page, "notes": notes}
 
 
 def new_person(**fields):
@@ -79,7 +73,6 @@ def new_person(**fields):
         "sex": "",
         "events": [],
         "notes": "",
-        "sources": [],
         "media": [],
         "portrait": "",
         "portrait_crop": {},
@@ -98,28 +91,12 @@ def new_family(**fields):
         "children": [],
         "events": [],
         "notes": "",
-        "sources": [],
         "media": [],
         "gedcom_id": "",
         "gedcom_extra": [],
     }
     family.update(fields)
     return family
-
-
-def new_source(**fields):
-    source = {
-        "id": new_id(),
-        "title": "",
-        "citation": "",
-        "repository": "",
-        "url": "",
-        "notes": "",
-        "gedcom_id": "",
-        "gedcom_extra": [],
-    }
-    source.update(fields)
-    return source
 
 
 def new_media(**fields):

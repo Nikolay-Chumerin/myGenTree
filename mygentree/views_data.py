@@ -1,4 +1,4 @@
-"""Media, GEDCOM import/export, backup/restore, settings."""
+"""Media, the data page (GEDCOM import, exports, backup/restore), settings."""
 
 import io
 import json
@@ -56,7 +56,7 @@ def media_upload():
     owner["media"].append(media["id"])
     save(tree)
     flash(_("File attached."))
-    return redirect(local_url(request.form.get("back"), url_for("people.dashboard")))
+    return redirect(local_url(request.form.get("back"), url_for("people.people_list")))
 
 
 @bp.get("/media/<mid>/file")
@@ -78,7 +78,7 @@ def media_delete(mid):
     save(tree)
     remove_media_file(media)
     flash(_("File removed."))
-    return redirect(local_url(request.form.get("back"), url_for("people.dashboard")))
+    return redirect(local_url(request.form.get("back"), url_for("people.people_list")))
 
 
 # ---------- GEDCOM ----------
@@ -86,7 +86,7 @@ def media_delete(mid):
 @bp.route("/gedcom/import", methods=["GET", "POST"])
 def gedcom_import():
     if request.method == "GET":
-        return render_template("gedcom_import.html", preview=None)
+        return redirect(url_for("data.data_page", _anchor="import"))
     file = request.files.get("file")
     if not file or not file.filename:
         abort(400, _("No file selected."))
@@ -232,21 +232,33 @@ def merge_apply(token):
     return render_template("merge_result.html", merged=merged, added=added)
 
 
-# ---------- export: readable report and GEDCOM on one page ----------
+# ---------- data page: import, exports and backup/restore in one place ----------
 
-@bp.get("/export")
-def export_page():
-    return render_template("export.html", people=tree_ops.search_people(load(), ""),
+@bp.get("/data")
+def data_page():
+    st = storage()
+    backups = [(p.name, p.stat().st_size) for p in st.list_backups()]
+    repo_url = current_app.config.get("DATA_REPO_URL")
+    return render_template("data.html", people=tree_ops.search_people(load(), ""),
                            focus=request.args.get("focus", ""), scopes=report.SCOPES, fields=report.FIELDS,
                            default_fields=report.DEFAULT_FIELDS, formats=report_formats.FORMATS,
                            date_types=family_dates.EVENT_TYPES, default_date_types=family_dates.DEFAULT_EVENT_TYPES,
-                           date_orders=family_dates.ORDERS, date_formats=family_dates.FORMATS)
+                           date_orders=family_dates.ORDERS, date_formats=family_dates.FORMATS,
+                           backups=backups, limit_mb=current_app.config["MAX_CONTENT_LENGTH"] // (1024 * 1024),
+                           zip_limit_mb=current_app.config["MAX_ZIP_UNCOMPRESSED"] // (1024 * 1024),
+                           data_repo=data_repo.display_url(repo_url) if repo_url else "",
+                           data_repo_branch=current_app.config.get("DATA_REPO_BRANCH", ""))
+
+
+@bp.get("/export")
+def export_page():
+    return redirect(url_for("data.data_page", **request.args, _anchor="export"))
 
 
 @bp.route("/gedcom/export", methods=["GET", "POST"])
 def gedcom_export():
     if request.method == "GET":
-        return redirect(url_for("data.export_page", **request.args))
+        return redirect(url_for("data.data_page", **request.args, _anchor="export"))
     tree = load()
     scope = request.form.get("scope", "all")
     focus = request.form.get("focus", "")
@@ -262,7 +274,7 @@ def gedcom_export():
 @bp.route("/report", methods=["GET", "POST"])
 def report_export():
     if request.method == "GET":
-        return redirect(url_for("data.export_page", **request.args))
+        return redirect(url_for("data.data_page", **request.args, _anchor="export"))
     tree = load()
     form = request.form
     scope, fmt, focus = form.get("scope", "all"), form.get("format", "html"), form.get("focus", "")
@@ -307,14 +319,7 @@ def dates_export():
 
 @bp.get("/backup")
 def backup_page():
-    st = storage()
-    backups = [(p.name, p.stat().st_size) for p in st.list_backups()]
-    limit_mb = current_app.config["MAX_CONTENT_LENGTH"] // (1024 * 1024)
-    repo_url = current_app.config.get("DATA_REPO_URL")
-    return render_template("backup.html", backups=backups, limit_mb=limit_mb,
-                           zip_limit_mb=current_app.config["MAX_ZIP_UNCOMPRESSED"] // (1024 * 1024),
-                           data_repo=data_repo.display_url(repo_url) if repo_url else "",
-                           data_repo_branch=current_app.config.get("DATA_REPO_BRANCH", ""))
+    return redirect(url_for("data.data_page", _anchor="backup"))
 
 
 @bp.get("/backup/tree.json")
@@ -364,7 +369,7 @@ def restore_json():
     storage().backup("pre-restore")
     save(tree)
     flash(_("Restored {people} people and {families} families from JSON.", people=len(tree["people"]), families=len(tree["families"])))
-    return redirect(url_for("data.backup_page"))
+    return redirect(url_for("data.data_page", _anchor="backup"))
 
 
 @bp.post("/backup/restore-zip")
@@ -408,7 +413,7 @@ def restore_zip():
             shutil.copyfileobj(src, dst)
     save(tree)
     flash(_("Restored {people} people, {families} families and {media} media files.", people=len(tree["people"]), families=len(tree["families"]), media=len(media_members)))
-    return redirect(url_for("data.backup_page"))
+    return redirect(url_for("data.data_page", _anchor="backup"))
 
 
 @bp.post("/backup/pull-repo")
@@ -446,7 +451,7 @@ def pull_repo():
     log.info("pulled the tree from the data repository %s", data_repo.display_url(cfg["DATA_REPO_URL"]))
     flash(_("Pulled {people} people, {families} families and {media} files from the data repository.",
             people=len(tree["people"]), families=len(tree["families"]), media=len(files)))
-    return redirect(url_for("data.backup_page"))
+    return redirect(url_for("data.data_page", _anchor="backup"))
 
 
 def _safe_member_name(name):
@@ -521,4 +526,4 @@ def load_sample():
     storage().backup("pre-sample")
     save(tree)
     flash(_("Sample tree loaded. Your previous tree was backed up."))
-    return redirect(url_for("people.dashboard"))
+    return redirect(url_for("people.people_list"))

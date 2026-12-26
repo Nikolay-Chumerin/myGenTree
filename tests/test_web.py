@@ -227,11 +227,29 @@ def test_session_cookie_flags(app, anon):
 
 # ---------- pages render with empty and seeded data ----------
 
-@pytest.mark.parametrize("url", ["/", "/tree", "/people", "/people/new", "/sources", "/gedcom/import",
-                                 "/export", "/backup", "/settings"])
+@pytest.mark.parametrize("url", ["/", "/tree", "/people", "/people/new", "/data", "/settings"])
 def test_pages_render_on_empty_tree(client, url):
     r = client.get(url)
     assert r.status_code == 200, r.get_data(as_text=True)[:500]
+
+
+@pytest.mark.parametrize("old,new", [("/overview?q=x", "/people?q=x"), ("/gedcom/import", "/data#import"),
+                                     ("/export?focus=x", "/data?focus=x#export"), ("/backup", "/data#backup")])
+def test_merged_sections_redirect_old_urls(client, old, new):
+    r = client.get(old)
+    assert r.status_code == 302 and r.headers["Location"].endswith(new)
+    assert client.get("/sources").status_code == 404
+
+
+def test_navigation_has_merged_sections(app, client):
+    tree, gp, p, c = seeded(app)
+    html = client.get("/people").get_data(as_text=True)
+    nav = html.split('class="mainnav"', 1)[1].split("</nav>", 1)[0]
+    assert [a.split(">", 1)[1].split("<", 1)[0] for a in nav.split("<a ")[1:]] == ["Tree", "People", "Data", "Settings"]
+    assert "Register overview" in html and "Surnames" in html and "Grand Parent" in html  # overview + list
+    data = client.get("/data").get_data(as_text=True)
+    assert all(f'id="{s}"' in data for s in ("import", "export", "backup"))
+    assert 'action="/gedcom/import"' in data and 'action="/report"' in data and 'href="/backup/tree.json"' in data
 
 
 def test_pages_render_with_partial_data(app, client):
@@ -257,7 +275,7 @@ def test_start_page_shows_descendants_of_oldest_ancestor(app, client):
     assert 'id="tree-svg"' in html
     assert f'<option value="{gp["id"]}" selected>' in html
     assert 'name="depth" min="0" max="8" value="8"' in html  # whole tree sent; the client folds it
-    assert "Register overview" in client.get("/overview").get_data(as_text=True)
+    assert "Register overview" in client.get("/people").get_data(as_text=True)
 
 
 def test_tree_always_shows_ancestors_and_descendants(app, client):
@@ -360,29 +378,6 @@ def test_person_and_family_lifecycle(app, client):
     assert all(ada_id not in f["partners"] for f in tree["families"].values())
     assert post(client, f"/families/{fam['id']}/delete").status_code == 302
     assert fam["id"] not in st.load()["families"]
-
-
-def test_source_url_is_linked_only_when_http(client):
-    post(client, "/sources", title="Evil", url="javascript:alert(1)")
-    post(client, "/sources", title="Good", url="https://example.invalid/reg")
-    html = client.get("/sources").get_data(as_text=True)
-    assert 'href="javascript' not in html and "javascript:alert(1)" in html
-    assert 'href="https://example.invalid/reg"' in html
-
-
-def test_sources_crud(app, client):
-    st = storage_of(app)
-    assert post(client, "/sources", title="").status_code == 400
-    assert post(client, "/sources", title="Register", citation="p. 1", url="https://example.invalid").status_code == 302
-    sid = next(iter(st.load()["sources"]))
-    r = post(client, "/people/new", given_names="Cited", **{"cit-0-source_id": sid, "cit-0-page": "12"})
-    pid = r.headers["Location"].rsplit("/", 1)[-1]
-    assert st.load()["people"][pid]["sources"][0]["page"] == "12"
-    assert post(client, "/people/new", given_names="Bad", **{"cit-0-source_id": "nope"}).status_code == 400
-    assert client.get(f"/sources/{sid}/edit").status_code == 200
-    assert post(client, f"/sources/{sid}/edit", title="Register 2").status_code == 302
-    assert post(client, f"/sources/{sid}/delete").status_code == 302
-    assert st.load()["people"][pid]["sources"] == []
 
 
 # ---------- media ----------
@@ -862,7 +857,7 @@ def test_unknown_partner_can_be_specified_and_unions_merged(app, client):
 
 def test_export_page_preselects_focus_person(app, client):
     tree, gp, p, c = seeded(app)
-    html = client.get(f"/export?focus={p['id']}").get_data(as_text=True)
+    html = client.get(f"/data?focus={p['id']}").get_data(as_text=True)
     assert html.count(f'value="{p["id"]}" selected') == 3  # report, dates and GEDCOM forms
     assert 'action="/report"' in html and 'action="/gedcom/export"' in html
     assert 'name="fields" value="dates" checked' in html and 'name="fields" value="notes" >' in html
@@ -889,9 +884,9 @@ def test_report_rejects_bad_options(app, client, change):
 
 
 @pytest.mark.parametrize("old", ["/report", "/gedcom/export"])
-def test_old_export_urls_redirect_to_export_page(client, old):
+def test_old_export_urls_redirect_to_data_page(client, old):
     r = client.get(f"{old}?focus=x")
-    assert r.status_code == 302 and r.headers["Location"].endswith("/export?focus=x")
+    assert r.status_code == 302 and r.headers["Location"].endswith("/data?focus=x#export")
 
 
 # ---------- tree options: start person and life status ----------
@@ -937,13 +932,13 @@ def test_life_status_setting(app, client, mode, living_shown, deceased_shown, ri
 def test_validation_report_is_folded_and_grouped(app, client):
     tree, gp, p, c = seeded(app)
     gp["events"].append(model.new_event("BIRT", "sometime"))  # warning: unparseable date
-    p["sources"].append({"source_id": "missing", "page": ""})  # error: dangling citation
+    p["media"].append("missing")  # error: dangling media reference
     storage_of(app).save(tree)
     html = client.get("/settings").get_data(as_text=True)
     assert '<details class="card validation" id="validation" >' in html
     assert '<span class="pill pill-error">1 error</span>' in html and '<span class="pill pill-warning">1 warning</span>' in html
     assert '<details class="issue-group" open>' in html and '<details class="issue-group" >' in html
-    dashboard = client.get("/overview").get_data(as_text=True)
+    dashboard = client.get("/people").get_data(as_text=True)
     assert 'href="/settings?issues=1#validation"' in dashboard
     assert '<details class="card validation" id="validation" open>' in client.get("/settings?issues=1").get_data(as_text=True)
 
@@ -978,13 +973,13 @@ def test_dates_export_rejects_bad_options(app, client, change):
 
 
 def test_export_page_has_dates_form(client):
-    html = client.get("/export").get_data(as_text=True)
+    html = client.get("/data").get_data(as_text=True)
     assert 'action="/export/dates"' in html and 'name="types" value="MARR" checked' in html
 
 
 def test_pull_from_data_repo(app, client, tmp_path):
     import subprocess
-    assert b"Pull from data repository" not in client.get("/backup").data
+    assert b"Pull from data repository" not in client.get("/data").data
     assert client.post("/backup/pull-repo", data={"csrf_token": client.tok}).status_code == 404
 
     src = tmp_path / "data-repo"
@@ -1002,7 +997,7 @@ def test_pull_from_data_repo(app, client, tmp_path):
     st = app.extensions["storage"]
     st.save(model.empty_tree())
     app.config.update(DATA_REPO_URL=str(src))
-    assert b"Pull from data repository" in client.get("/backup").data
+    assert b"Pull from data repository" in client.get("/data").data
     r = client.post("/backup/pull-repo", data={"csrf_token": client.tok}, follow_redirects=True)
     assert r.status_code == 200 and b"Pulled 3 people" in r.data
     assert set(st.load()["people"]) == set(tree["people"])

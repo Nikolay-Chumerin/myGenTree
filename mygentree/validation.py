@@ -19,7 +19,7 @@ class Issue:
 
 def validate_tree(tree, media_dir=None, portrait_dir=None):
     issues = []
-    people, families, sources, media = tree["people"], tree["families"], tree["sources"], tree["media"]
+    people, families, media = tree["people"], tree["families"], tree["media"]
 
     def err(record, msg):
         issues.append(Issue("error", record, msg))
@@ -29,18 +29,13 @@ def validate_tree(tree, media_dir=None, portrait_dir=None):
 
     # duplicate IDs across collections
     seen_ids = {}
-    for coll in ("people", "families", "sources", "media"):
+    for coll in ("people", "families", "media"):
         for rid, rec in tree[coll].items():
             if rec.get("id") != rid:
                 err(f"{coll}:{rid}", "record id field does not match its key")
             if rid in seen_ids:
                 err(f"{coll}:{rid}", f"duplicate record id also used in {seen_ids[rid]}")
             seen_ids[rid] = coll
-
-    def check_citations(record_label, citations):
-        for c in citations:
-            if c.get("source_id") not in sources:
-                err(record_label, f"citation references missing source {c.get('source_id')!r}")
 
     def check_events(record_label, events, allowed):
         for ev in events:
@@ -50,7 +45,6 @@ def validate_tree(tree, media_dir=None, portrait_dir=None):
                 warn(record_label, f"unusual event type {ev['type']!r}")
             if not parse_date(ev.get("date", "")).valid:
                 warn(record_label, f"unparseable date {ev.get('date')!r} kept verbatim")
-            check_citations(record_label, ev.get("sources", []))
 
     for pid, p in people.items():
         label = f"person:{pid}"
@@ -59,7 +53,6 @@ def validate_tree(tree, media_dir=None, portrait_dir=None):
         if p["sex"] not in model.SEX_VALUES:
             err(label, f"invalid sex value {p['sex']!r}")
         check_events(label, p["events"], model.PERSON_EVENT_TYPES)
-        check_citations(label, p["sources"])
         for mid in p["media"]:
             if mid not in media:
                 err(label, f"references missing media {mid!r}")
@@ -93,7 +86,6 @@ def validate_tree(tree, media_dir=None, portrait_dir=None):
                 if cy is not None and any(py is not None and py > cy for py in parent_years):
                     warn(label, f"parent born after child {c['person_id']}")
         check_events(label, f["events"], model.FAMILY_EVENT_TYPES)
-        check_citations(label, f["sources"])
         for mid in f["media"]:
             if mid not in media:
                 err(label, f"references missing media {mid!r}")

@@ -1,17 +1,35 @@
 {% extends "base.html" %}
 {% from "_macros.html" import csrf, person_select %}
-{% block title %}{{ _("Export") }}{% endblock %}
+{% block title %}{{ _("Data") }}</div>
+{% endblock %}
 {% block content %}
+<div class="page-head"><div><p class="eyebrow">{{ _("Portability") }}</p><h1>{{ _("Data") }}</h1></div></div>
+<nav class="subnav" aria-label="{{ _('Data') }}">
+  <a href="#import">{{ _("Import") }}</a>
+  <a href="#export">{{ _("Export") }}</a>
+  <a href="#backup">{{ _("Backup & restore") }}</a>
+</nav>
+<div id="import" class="stack data-group">
+<h2 class="section-title">{{ _("Import GEDCOM") }}</h2>
+<section class="card narrow">
+  <form method="post" action="{{ url_for('data.gedcom_import') }}" enctype="multipart/form-data" class="stack">
+    {{ csrf() }}
+    <label>{{ _("GEDCOM file (.ged, UTF-8)") }} <input type="file" name="file" accept=".ged,text/plain" required></label>
+    <p class="hint">{{ _("GEDCOM 5.5.1 is fully supported; GEDCOM 7 files are read on a best-effort basis. You will see a preview with warnings and possible duplicates before anything is written.") }}</p>
+    <button class="btn btn-primary" type="submit">{{ _("Upload and preview") }}</button>
+  </form>
+</section>
+</div>
+<div id="export" class="stack data-group">
+<h2 class="section-title">{{ _("Export") }}</h2>
 {% set scope_labels = {"all": _("Entire tree"), "ancestors": _("Ancestors of the focus person, with their partners"),
                        "descendants": _("Descendants of the focus person, with their partners"),
                        "family": _("Immediate family (parents, siblings, partners) and descendants of the focus person"),
                        "relatives": _("All relatives of the focus person (blood relatives and partners)")} %}
 {% set field_labels = {"kinship": _("Relationship to the focus person (aunt, cousin…)"), "dates": _("Birth and death dates"), "places": _("Birth and death places"),
                        "relatives": _("Parents, partners and children"), "siblings": _("Siblings"),
-                       "events": _("Other events and unions"), "names": _("Other names"), "notes": _("Notes"),
-                       "sources": _("Sources")} %}
+                       "events": _("Other events and unions"), "names": _("Other names"), "notes": _("Notes")} %}
 {% set format_labels = {"html": "HTML", "md": "Markdown", "docx": _("Word (DOCX)"), "pdf": "PDF"} %}
-<div class="page-head"><div><h1>{{ _("Export") }}</h1></div></div>
 <section class="card narrow">
   <h2>{{ _("Readable report") }}</h2>
   <p class="hint">{{ _("A numbered list of people, grouped by generation, with links between relatives inside the document.") }}</p>
@@ -85,4 +103,43 @@
     <button class="btn btn-primary" type="submit">{{ _("Download .ged") }}</button>
   </form>
 </section>
+</div>
+<div id="backup" class="stack data-group">
+<h2 class="section-title">{{ _("Backup & restore") }}</h2>
+<div class="grid-2">
+  <section class="card">
+    <h2>{{ _("Download") }}</h2>
+    <p>{{ _("The canonical data is a single JSON file plus the media folder. Both downloads are complete and can be restored here.") }}</p>
+    <p class="actions"><a class="btn btn-primary" href="{{ url_for('data.download_json') }}">tree.json</a>
+      <a class="btn" href="{{ url_for('data.download_zip') }}">{{ _("Full ZIP (JSON + media)") }}</a></p>
+    <h3>{{ _("Automatic snapshots") }}</h3>
+    <p class="hint">{{ _("Written to") }} <code>data/backups/</code> {{ _("before destructive imports, restores and sample loading. They are never deleted automatically.") }}</p>
+    {% if backups %}<ul class="plain mono small">{% for name, size in backups[:15] %}<li>{{ name }} <span class="muted">({{ (size / 1024)|round(1) }} KB)</span></li>{% endfor %}</ul>
+    {% else %}<p class="muted">{{ _("No snapshots yet.") }}</p>{% endif %}
+  </section>
+  <section class="card danger-card">
+    <h2>{{ _("Restore") }}</h2>
+    <p class="hint">{{ _("Restoring replaces the current tree after validation. A snapshot of the current tree is written first. Upload limit: {mb} MB; ZIP contents limit: {zmb} MB uncompressed.", mb=limit_mb, zmb=zip_limit_mb) }}</p>
+    <form method="post" action="{{ url_for('data.restore_json') }}" enctype="multipart/form-data" class="stack" onsubmit="return confirm({{ _('Replace the current tree with this JSON file?')|tojson|forceescape }})">
+      {{ csrf() }}
+      <label>tree.json <input type="file" name="file" accept=".json,application/json" required></label>
+      <button class="btn btn-danger" type="submit">{{ _("Restore from JSON") }}</button>
+    </form>
+    <hr>
+    <form method="post" action="{{ url_for('data.restore_zip') }}" enctype="multipart/form-data" class="stack" onsubmit="return confirm({{ _('Replace the current tree and add media from this ZIP?')|tojson|forceescape }})">
+      {{ csrf() }}
+      <label>{{ _("Backup ZIP") }} <input type="file" name="file" accept=".zip,application/zip" required></label>
+      <button class="btn btn-danger" type="submit">{{ _("Restore from ZIP") }}</button>
+    </form>
+    {% if data_repo %}
+    <hr>
+    <form method="post" action="{{ url_for('data.pull_repo') }}" class="stack" onsubmit="return confirm({{ _('Replace the current tree with the copy in the data repository?')|tojson|forceescape }})">
+      {{ csrf() }}
+      <p class="hint">{{ _("Data repository") }}: <code>{{ data_repo }}</code>{% if data_repo_branch %} ({{ data_repo_branch }}){% endif %}</p>
+      <button class="btn btn-danger" type="submit">{{ _("Pull from data repository") }}</button>
+    </form>
+    {% endif %}
+  </section>
+</div>
+</div>
 {% endblock %}

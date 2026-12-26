@@ -140,6 +140,11 @@ small, .small { font-size: .85rem; }
 .form-error { background: var(--oxblood); color: #fff; padding: .6rem .9rem; border-radius: var(--radius); }
 
 /* ---- layout primitives ---- */
+.subnav { display: flex; gap: .4rem; flex-wrap: wrap; margin-bottom: 1.4rem; position: sticky; top: 0; z-index: 5; padding: .5rem 0; background: var(--paper); border-bottom: 1px solid var(--rule); }
+.subnav a { padding: .3rem .8rem; border: 1px solid var(--rule); border-radius: 999px; text-decoration: none; color: var(--ink-2); font-size: .9rem; }
+.subnav a:hover { background: var(--paper-2); color: var(--ink); }
+.data-group { scroll-margin-top: 3.5rem; }
+.data-group + .data-group { margin-top: 2.4rem; padding-top: 1.4rem; border-top: 2px solid var(--ink); }
 .page-head { display: flex; justify-content: space-between; align-items: flex-end; gap: 1rem; flex-wrap: wrap; margin-bottom: 1.4rem; }
 .hero { display: flex; justify-content: space-between; align-items: flex-end; gap: 1.5rem; flex-wrap: wrap; padding: 1.6rem 0 1.8rem; border-bottom: 2px solid var(--ink); margin-bottom: 1.6rem; }
 .hero h1 { font-size: clamp(2rem, 4.5vw, 3.4rem); font-style: italic; font-weight: 400; }

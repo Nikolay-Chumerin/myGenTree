@@ -4,6 +4,6 @@
 <section class="card narrow">
   <h1>{{ title }}</h1>
   <p>{{ message }}</p>
-  <p><a class="btn" href="javascript:history.back()">{{ _("Go back") }}</a> <a class="btn btn-ghost" href="{{ url_for('people.dashboard') }}">{{ _("Dashboard") }}</a></p>
+  <p><a class="btn" href="javascript:history.back()">{{ _("Go back") }}</a> <a class="btn btn-ghost" href="{{ url_for('people.people_list') }}">{{ _("People") }}</a></p>
 </section>
 {% endblock %}

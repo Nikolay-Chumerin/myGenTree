@@ -1,16 +1,44 @@
 {% extends "base.html" %}
 {% block title %}{{ _("People") }}{% endblock %}
 {% block content %}
-<div class="page-head">
-  <div><p class="eyebrow">{{ _("Index") }}</p><h1>{{ _("People") }} <small class="count">{{ people|length }}{% if q %} {{ _("of") }} {{ total }}{% endif %}</small></h1></div>
-  <a class="btn btn-primary" href="{{ url_for('people.person_new') }}">{{ _("Add a person") }}</a>
-</div>
+<section class="hero">
+  <div>
+    <p class="eyebrow">{{ _("Register overview") }}</p>
+    <h1>{{ _n('person', 'people', tree.people|length) }}, {{ _n('family', 'families', tree.families|length) }}</h1>
+    <p class="lede">{{ _n('media file', 'media files', tree.media|length) }} ·
+      {% if error_count %}<a href="{{ url_for('data.settings', issues=1, _anchor='validation') }}" class="warn-link">{{ _n('data error', 'data errors', error_count) }}</a>{% elif issue_count %}<a href="{{ url_for('data.settings', issues=1, _anchor='validation') }}">{{ _n('warning', 'warnings', issue_count) }}</a>{% else %}{{ _('no validation issues') }}{% endif %}</p>
+  </div>
+  <div class="hero-actions">
+    <a class="btn btn-primary" href="{{ url_for('people.person_new') }}">{{ _("Add a person") }}</a>
+    {% if focus_id %}<a class="btn" href="{{ url_for('people.tree_view', focus=focus_id) }}">{{ _("Open tree") }}</a>{% endif %}
+    <a class="btn btn-ghost" href="{{ url_for('data.data_page', _anchor='import') }}">{{ _("Import GEDCOM") }}</a>
+  </div>
+</section>
+
+{% if not tree.people %}
+<section class="card empty-state">
+  <h2>{{ _("The register is empty") }}</h2>
+  <p>{{ _("Start by adding a person, importing a GEDCOM file, or loading the fictional sample tree from") }}
+    <a href="{{ url_for('data.settings') }}">{{ _("Settings") }}</a>.</p>
+</section>
+{% else %}
 <form method="get" class="searchbar" role="search">
   <label class="visually-hidden" for="q2">{{ _("Search") }}</label>
-  <input id="q2" name="q" type="search" value="{{ q }}" placeholder="{{ _('Search by any name…') }}" autofocus>
+  <input id="q2" name="q" type="search" value="{{ q }}" placeholder="{{ _('Search by any name…') }}">
   <button class="btn" type="submit">{{ _("Search") }}</button>
   {% if q %}<a class="btn btn-ghost" href="{{ url_for('people.people_list') }}">{{ _("Clear") }}</a>{% endif %}
 </form>
+{% if surnames and not q %}
+<section class="card">
+  <h2>{{ _("Surnames") }}</h2>
+  <ul class="tag-cloud">
+    {% for name, count in surnames %}
+      <li><a href="{{ url_for('people.people_list', q=name) }}">{{ name }} <small>{{ count }}</small></a></li>
+    {% endfor %}
+  </ul>
+</section>
+{% endif %}
+<h2>{{ _("People") }} <small class="count">{{ people|length }}{% if q %} {{ _("of") }} {{ total }}{% endif %}</small></h2>
 {% if people %}
 <table class="ledger">
   <thead><tr><th>{{ _("Name") }}</th><th>{{ _("Sex") }}</th><th>{{ _("Born") }}</th><th>{{ _("Died") }}</th><th></th></tr></thead>
@@ -28,5 +56,6 @@
 </table>
 {% else %}
 <p class="muted">{{ _("No people match") }}{% if q %} “{{ q }}”{% endif %}.</p>
+{% endif %}
 {% endif %}
 {% endblock %}

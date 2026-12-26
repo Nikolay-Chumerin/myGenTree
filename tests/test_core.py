@@ -10,7 +10,7 @@ import pytest
 
 from mygentree import kinship, model, report, report_formats, tree_ops
 from mygentree.dates import parse_date
-from mygentree.storage import dumps
+from mygentree.storage import dumps, normalize_tree
 from mygentree.validation import errors, validate_tree
 from tests.conftest import make_tree
 
@@ -201,21 +201,26 @@ def test_delete_person_removes_references_and_empty_families():
     assert len(tree["families"]) == 1  # now-empty family dropped
 
 
-def test_delete_source_and_media_clean_references():
+def test_delete_media_cleans_references():
     tree, gp, p, c = make_tree()
-    src = model.new_source(title="Register")
-    tree["sources"][src["id"]] = src
     med = model.new_media(path="x.jpg", mime_type="image/jpeg")
     tree["media"][med["id"]] = med
-    p["sources"].append(model.new_citation(src["id"], "p. 3"))
-    p["events"][0]["sources"].append(model.new_citation(src["id"]))
     p["media"].append(med["id"])
-    assert tree_ops.source_references(tree, src["id"]) == [("person", p["id"])]
     assert tree_ops.media_references(tree, med["id"]) == [("person", p["id"])]
-    tree_ops.delete_source(tree, src["id"])
     tree_ops.delete_media(tree, med["id"])
     assert not errors(validate_tree(tree))
-    assert p["sources"] == [] and p["events"][0]["sources"] == [] and p["media"] == []
+    assert p["media"] == []
+
+
+def test_load_drops_sources_from_older_trees():
+    tree, gp, p, c = make_tree()
+    tree["sources"] = {"s1": {"id": "s1", "title": "Register"}}
+    p["sources"] = [{"source_id": "s1", "page": "p. 3", "notes": ""}]
+    p["events"][0]["sources"] = [{"source_id": "s1", "page": "", "notes": ""}]
+    tree = normalize_tree(json.loads(dumps(tree)))
+    assert "sources" not in tree
+    assert "sources" not in tree["people"][p["id"]] and "sources" not in tree["people"][p["id"]]["events"][0]
+    assert not errors(validate_tree(tree))
 
 
 def test_search_people():
@@ -245,7 +250,6 @@ def test_validation_detects_problems():
     fam["children"].append({"person_id": c["id"], "relation": "birth"})  # duplicate edge
     p["sex"] = "Q"
     p["events"].append(model.new_event("DEAT", "junk date"))
-    p["events"][0]["sources"].append(model.new_citation("nosrc"))
     tree["media"]["m1"] = model.new_media(id="m1", path="../etc/passwd")
     # forge a cycle directly
     gfam = tree_ops.families_as_partner(tree, gp["id"])[0]
@@ -256,7 +260,6 @@ def test_validation_detects_problems():
     assert any("same child listed twice" in m for m in msgs)
     assert any("invalid sex" in m for m in msgs)
     assert any("unparseable date" in m for m in msgs)
-    assert any("missing source" in m for m in msgs)
     assert any("unsafe media path" in m for m in msgs)
     assert any("ancestry cycle" in m for m in msgs)
     assert gfam  # silence unused

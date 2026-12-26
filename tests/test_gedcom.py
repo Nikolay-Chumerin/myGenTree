@@ -19,15 +19,15 @@ def by_gedcom_id(tree, coll, gid):
 def test_import_551_creates_expected_records():
     res = gedcom.import_gedcom(load("sample551.ged"), current_year=2026)
     t = res.tree
-    assert {k: len(res.tree[k]) for k in ("people", "families", "sources", "media")} == \
-        {"people": 5, "families": 1, "sources": 1, "media": 1}
+    assert {k: len(res.tree[k]) for k in ("people", "families", "media")} == {"people": 5, "families": 1, "media": 1}
+    assert "sources" not in t
     assert res.version == "5.5.1"
 
     a = by_gedcom_id(t, "people", "@I1@")
     assert (a["given_names"], a["surname"], a["sex"]) == ("Aurelio", "Vantablack", "M")
     birth = model.event_of(a, "BIRT")
     assert birth["date"] == "12 MAR 1901" and birth["place"] == "Nowhere-upon-Sea, Fictionland"
-    assert birth["sources"][0]["page"] == "p. 14"
+    assert "sources" not in birth
     assert model.event_of(a, "DEAT")["date"] == "ABT 1975"
     assert model.event_of(a, "OCCU")["description"] == "Lighthouse keeper"
     even = model.event_of(a, "EVEN")
@@ -52,20 +52,15 @@ def test_import_551_creates_expected_records():
     assert c["living"] is True
     assert model.event_of(c, "RESI")["date"] == "FROM 1950 TO 1960"
     marr = model.event_of(fam, "MARR")
-    assert marr["date"] == "2 FEB 1929" and marr["sources"]
+    assert marr["date"] == "2 FEB 1929"
     assert fam["notes"] == "Family note."
 
     d = by_gedcom_id(t, "people", "@I4@")
     assert model.event_of(d, "BIRT")["date"] == "(in the spring)"
 
-    s = by_gedcom_id(t, "sources", "@S1@")
-    assert s["title"] == "Parish register of Nowhere"
-    assert s["citation"] == "Baptisms 1890-1910"
-    assert s["repository"] == "Fictionland Archive"
-    assert s["url"] == "https://example.invalid/archive"
-
-    assert t["gedcom_unknown_records"] == [["0 @X1@ _VENDOR", "1 DATA opaque"]]
+    assert t["gedcom_unknown_records"] == [["0 @X1@ _VENDOR", "1 DATA opaque"]]  # SOUR/REPO are not kept
     assert any("_VENDOR" in w.message for w in res.warnings)
+    assert any(w.record == "SOUR" and "sources are not supported" in w.message for w in res.warnings)
 
 
 def test_import_drops_unknown_name_placeholders():
@@ -87,7 +82,6 @@ def test_import_reports_duplicates_but_does_not_merge():
 def test_import_warnings_have_line_context():
     res = gedcom.import_gedcom(load("dangling.ged"))
     msgs = {(w.lineno, w.message) for w in res.warnings}
-    assert (8, "reference to missing SOUR record @S9@") in msgs
     assert (11, "reference to missing INDI record @I99@") in msgs
     fam = next(iter(res.tree["families"].values()))
     assert len(fam["children"]) == 0 and len(fam["partners"]) == 1
@@ -197,27 +191,21 @@ def semantic(tree):
     def name(pid):
         return model.display_name(tree["people"][pid])
 
-    def cites(cs):
-        return sorted((tree["sources"][c["source_id"]]["title"], c["page"], c["notes"]) for c in cs)
-
     def events(evs):
-        return sorted((e["type"], e["description"], e["date"], e["place"], e["notes"], cites(e["sources"]))
-                      for e in evs)
+        return sorted((e["type"], e["description"], e["date"], e["place"], e["notes"]) for e in evs)
 
     people = sorted(
         (p["given_names"], p["surname"], p["birth_surname"], sorted(p["alternative_names"]), p["sex"],
-         events(p["events"]), p["notes"], cites(p["sources"]),
+         events(p["events"]), p["notes"],
          sorted(tree["media"][m]["path"] for m in p["media"]), p["living"], p["gedcom_extra"])
         for p in tree["people"].values())
     families = sorted(
         (sorted(name(x) for x in f["partners"]),
          sorted((name(c["person_id"]), c["relation"]) for c in f["children"]),
-         events(f["events"]), f["notes"], cites(f["sources"]))
+         events(f["events"]), f["notes"])
         for f in tree["families"].values())
-    sources = sorted((s["title"], s["citation"], s["repository"], s["url"], s["notes"])
-                     for s in tree["sources"].values())
     media = sorted((m["path"], m["title"], m["mime_type"]) for m in tree["media"].values())
-    return {"people": people, "families": families, "sources": sources, "media": media,
+    return {"people": people, "families": families, "media": media,
             "unknown": sorted(map(tuple, tree["gedcom_unknown_records"]))}
 
 

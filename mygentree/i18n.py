@@ -113,7 +113,6 @@ DATE_WORDS = {"ru": {
 PLURALS_RU = {
     "people": ("человек", "человека", "человек"),
     "families": ("семья", "семьи", "семей"),
-    "sources": ("источник", "источника", "источников"),
     "media files": ("медиафайл", "медиафайла", "медиафайлов"),
     "media records": ("медиазапись", "медиазаписи", "медиазаписей"),
     "warnings": ("предупреждение", "предупреждения", "предупреждений"),
@@ -121,14 +120,13 @@ PLURALS_RU = {
     "errors": ("ошибка", "ошибки", "ошибок"),
     "lines": ("строка", "строки", "строк"),
     "events": ("событие", "события", "событий"),
-    "citations": ("ссылка", "ссылки", "ссылок"),
     "unknown records": ("неизвестная запись", "неизвестные записи", "неизвестных записей"),
 }
 
 TRANSLATIONS: dict[str, dict[str, str]] = {"ru": {
     # base / navigation
-    "Tree": "Дерево", "People": "Люди", "Sources": "Источники", "Import": "Импорт", "Export": "Экспорт", "More actions": "Ещё действия",
-    "Backup": "Резервные копии", "Settings": "Настройки", "Main": "Основное",
+    "Tree": "Дерево", "People": "Люди", "Data": "Данные", "Import": "Импорт", "Export": "Экспорт", "More actions": "Ещё действия",
+    "Settings": "Настройки", "Main": "Основное",
     "Search people": "Поиск людей", "Search people…": "Поиск людей…", "Sign out": "Выйти",
     "Private family archive · runs entirely on your own hardware": "Частный семейный архив · работает только на вашем оборудовании",
     "Dark theme": "Тёмная тема", "Light theme": "Светлая тема", "Language": "Язык",
@@ -144,21 +142,21 @@ TRANSLATIONS: dict[str, dict[str, str]] = {"ru": {
     "You have been signed out.": "Вы вышли из системы.",
     "Invalid or missing CSRF token. Reload the page and try again.": "Неверный или отсутствующий CSRF-токен. Обновите страницу и попробуйте снова.",
     # dashboard
-    "Dashboard": "Обзор", "Register overview": "Обзор реестра",
+    "Register overview": "Обзор реестра",
     "no validation issues": "ошибок проверки нет",
     "Add a person": "Добавить человека", "Open tree": "Открыть дерево", "Import GEDCOM": "Импорт GEDCOM",
     "The register is empty": "Реестр пуст",
     "Start by adding a person, importing a GEDCOM file, or loading the fictional sample tree from": "Начните с добавления человека, импорта файла GEDCOM или загрузки вымышленного примера дерева в разделе",
-    "Recently listed": "Недавние записи", "All people →": "Все люди →", "Surnames": "Фамилии",
+    "Surnames": "Фамилии",
     # people list
-    "Index": "Указатель", "of": "из", "Search": "Поиск", "Search by any name…": "Поиск по любому имени…",
+    "of": "из", "Search": "Поиск", "Search by any name…": "Поиск по любому имени…",
     "Clear": "Сбросить", "Name": "Имя", "Sex": "Пол", "Born": "Родился", "Died": "Умер",
     "tree": "дерево", "edit": "изменить", "delete": "удалить", "living": "жив", "living (female)": "жива", "deceased": "умер", "deceased (female)": "умерла",
     "No people match": "Никто не найден",
     # person profile
     "Person": "Человек", "also": "также", "Show in tree": "Показать в дереве",
     "Edit": "Изменить", "Delete": "Удалить", "Events": "События", "Notes": "Заметки",
-    "No events recorded.": "События не записаны.", "Source:": "Источник:", "Media": "Медиа",
+    "No events recorded.": "События не записаны.", "Media": "Медиа",
     "Remove": "Убрать", "File": "Файл", "Title": "Название", "optional": "необязательно", "Attach": "Прикрепить",
     "GEDCOM details": "Сведения GEDCOM", "Original reference:": "Исходная ссылка:",
     "Preserved unsupported tags:": "Сохранённые неподдерживаемые теги:",
@@ -183,13 +181,12 @@ TRANSLATIONS: dict[str, dict[str, str]] = {"ru": {
     "Status": "Статус", "Living": "Жив(а)", "Living (male)": "Жив", "Living (female)": "Жива",
     "Deceased": "Умер(ла)", "Deceased (male)": "Умер", "Deceased (female)": "Умерла",
     "a death date is optional": "дата смерти необязательна", "Alternative names": "Другие имена",
-    "one per line": "по одному в строке", "Notes & sources": "Заметки и источники",
-    "Need a new source?": "Нужен новый источник?", "Manage sources": "Управление источниками",
-    "(opens in a new tab)": "(откроется в новой вкладке)", "Create person": "Создать", "Save changes": "Сохранить",
+    "one per line": "по одному в строке",
+    "Create person": "Создать", "Save changes": "Сохранить",
     "Cancel": "Отмена",
     # event editor
-    "Type": "Тип", "Date": "Дата", "Place": "Место", "Description": "Описание", "Source": "Источник",
-    "Page": "Страница", "Page / detail": "Страница / деталь", "Event type": "Тип события", "e.g. 1850-03-12 or ABT 1850": "напр. 1850-03-12 или ABT 1850",
+    "Type": "Тип", "Date": "Дата", "Place": "Место", "Description": "Описание",
+    "Event type": "Тип события", "e.g. 1850-03-12 or ABT 1850": "напр. 1850-03-12 или ABT 1850",
     "Dates use GEDCOM notation and are stored exactly as typed:": "Даты записываются в нотации GEDCOM и хранятся как введены:",
     "or": "или", "or a free phrase in parentheses.": "или произвольная фраза в скобках.",
     # family edit
@@ -199,11 +196,7 @@ TRANSLATIONS: dict[str, dict[str, str]] = {"ru": {
     "Save union": "Сохранить союз", "Back to {name}": "Назад к {name}", "Partners": "Партнёры",
     "Unlink": "Отвязать", "No partners linked.": "Партнёры не привязаны.", "Unlink a child": "Отвязать ребёнка",
     "Unlink {name}": "Отвязать {name}",
-    # sources
-    "Evidence": "Свидетельства", "Repository": "Хранилище", "Cited": "Цитирований", "No sources yet.": "Источников пока нет.",
-    "Delete this source and remove {n} citation(s)?": "Удалить этот источник и убрать {n} ссылок на него?",
-    "Edit source": "Изменить источник", "New source": "Новый источник", "Citation text": "Текст ссылки",
-    "URL": "URL", "Save": "Сохранить", "Add source": "Добавить источник",
+    "Save": "Сохранить",
     # gedcom import
     "Interoperability": "Совместимость", "File rejected": "Файл отклонён", "Nothing was changed.": "Ничего не изменено.",
     "GEDCOM file (.ged, UTF-8)": "Файл GEDCOM (.ged, UTF-8)",
@@ -236,9 +229,9 @@ TRANSLATIONS: dict[str, dict[str, str]] = {"ru": {
     "Apply merge": "Объединить", "Back": "Назад", "(empty)": "(пусто)", "Field": "Поле", "Your tree": "Ваше дерево",
     "Imported": "Импорт", "Merged value": "Итоговое значение", "No differences": "Без различий",
     "Matched:": "Сопоставлено:", "added as new:": "будут добавлены как новые:",
-    "For every field that differs, choose the version to keep or edit the merged value. Other events, alternative names, sources and families are combined automatically. A backup is written first.":
+    "For every field that differs, choose the version to keep or edit the merged value. Other events, alternative names and families are combined automatically. A backup is written first.":
         "Для каждого различающегося поля выберите, какую версию оставить, или исправьте итоговое значение. "
-        "Остальные события, другие имена, источники и семьи объединяются автоматически. Сначала будет сохранена резервная копия.",
+        "Остальные события, другие имена и семьи объединяются автоматически. Сначала будет сохранена резервная копия.",
     "Merge complete": "Объединение завершено", "Trees merged": "Деревья объединены", "Updated:": "Обновлено:", "Added:": "Добавлено:",
     "A backup of the tree as it was before the merge is listed on the backup page.":
         "Резервная копия дерева до объединения доступна на странице резервных копий.",
@@ -313,9 +306,7 @@ TRANSLATIONS: dict[str, dict[str, str]] = {"ru": {
     "Person created.": "Человек создан.", "Person saved.": "Изменения сохранены.", "Deleted {name}.": "Удалён(а) {name}.",
     "Added {role}: {name}.": "Добавлен {role}: {name}.", "parent": "родитель", "partner": "партнёр", "child": "ребёнок",
     "Family saved.": "Союз сохранён.", "Relationship removed.": "Связь удалена.",
-    "Family deleted; the people in it were kept.": "Союз удалён; люди сохранены.", "Source added.": "Источник добавлен.",
-    "Source saved.": "Источник сохранён.", "Source deleted and citations removed.": "Источник и ссылки на него удалены.",
-    "A source needs a title.": "У источника должно быть название.",
+    "Family deleted; the people in it were kept.": "Союз удалён; люди сохранены.",
     "A person needs at least a given name or a surname.": "Нужно указать хотя бы имя или фамилию.",
     "Choose an existing person or enter a name for a new one.": "Выберите существующего человека или введите имя нового.",
     "A person cannot be related to themselves.": "Нельзя связать человека с самим собой.",

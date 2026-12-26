@@ -11,7 +11,7 @@ from .dates import parse_date
 
 SCOPES = ("all", "ancestors", "descendants", "family", "relatives")
 # optional content per person, in display order; the name is always included
-FIELDS = ("kinship", "dates", "places", "relatives", "siblings", "events", "names", "notes", "sources")
+FIELDS = ("kinship", "dates", "places", "relatives", "siblings", "events", "names", "notes")
 DEFAULT_FIELDS = ("dates", "relatives")
 MAX_DEPTH = 99  # generations from the focus person; None = unlimited
 
@@ -180,13 +180,6 @@ class _EntryWriter:
             out += self.event_lines(person)
         if "notes" in f and person["notes"]:
             out.append((t("Notes"), [person["notes"]]))
-        if "sources" in f:
-            cited = [c for c in person["sources"] + [c for e in person["events"] for c in e["sources"]]
-                     if c["source_id"] in self.tree["sources"]]
-            titles = list(dict.fromkeys(
-                self.tree["sources"][c["source_id"]]["title"] + (f", {c['page']}" if c["page"] else "") for c in cited))
-            if titles:
-                out.append((t("Sources"), ["; ".join(titles)]))
         return out
 
     def event_lines(self, person):

@@ -17,7 +17,6 @@
           "description": "",
           "notes": "",
           "place": "Vellmoor, Ostrilia (fictional)",
-          "sources": [],
           "type": "MARR"
         }
       ],
@@ -29,13 +28,6 @@
       "partners": [
         "00000000-0000-0000-0000-000000000001",
         "00000000-0000-0000-0000-000000000002"
-      ],
-      "sources": [
-        {
-          "notes": "",
-          "page": "Marriages 1874, no. 3",
-          "source_id": "00000000-0000-0000-0000-0000000007d0"
-        }
       ]
     },
     "00000000-0000-0000-0000-0000000003ea": {
@@ -55,7 +47,6 @@
           "description": "",
           "notes": "",
           "place": "Vellmoor, Ostrilia (fictional)",
-          "sources": [],
           "type": "MARR"
         }
       ],
@@ -67,8 +58,7 @@
       "partners": [
         "00000000-0000-0000-0000-000000000003",
         "00000000-0000-0000-0000-000000000004"
-      ],
-      "sources": []
+      ]
     },
     "00000000-0000-0000-0000-0000000003eb": {
       "children": [
@@ -91,7 +81,6 @@
           "description": "",
           "notes": "",
           "place": "",
-          "sources": [],
           "type": "MARR"
         }
       ],
@@ -103,8 +92,7 @@
       "partners": [
         "00000000-0000-0000-0000-000000000006",
         "00000000-0000-0000-0000-000000000007"
-      ],
-      "sources": []
+      ]
     },
     "00000000-0000-0000-0000-0000000003ec": {
       "children": [
@@ -121,8 +109,7 @@
       "notes": "",
       "partners": [
         "00000000-0000-0000-0000-00000000000a"
-      ],
-      "sources": []
+      ]
     },
     "00000000-0000-0000-0000-0000000003ed": {
       "children": [
@@ -137,7 +124,6 @@
           "description": "",
           "notes": "",
           "place": "",
-          "sources": [],
           "type": "MARR"
         },
         {
@@ -145,7 +131,6 @@
           "description": "",
           "notes": "",
           "place": "",
-          "sources": [],
           "type": "DIV"
         }
       ],
@@ -157,8 +142,7 @@
       "partners": [
         "00000000-0000-0000-0000-000000000007",
         "00000000-0000-0000-0000-00000000000d"
-      ],
-      "sources": []
+      ]
     }
   },
   "gedcom_unknown_records": [],
@@ -173,7 +157,6 @@
           "description": "",
           "notes": "",
           "place": "Vellmoor, Ostrilia (fictional)",
-          "sources": [],
           "type": "BIRT"
         },
         {
@@ -181,7 +164,6 @@
           "description": "",
           "notes": "",
           "place": "Vellmoor, Ostrilia (fictional)",
-          "sources": [],
           "type": "DEAT"
         },
         {
@@ -189,7 +171,6 @@
           "description": "Millwright",
           "notes": "",
           "place": "",
-          "sources": [],
           "type": "OCCU"
         }
       ],
@@ -201,13 +182,6 @@
       "media": [],
       "notes": "Millwright. Said to have built the weir at Vellmoor.",
       "sex": "M",
-      "sources": [
-        {
-          "notes": "",
-          "page": "Burials 1911, no. 14",
-          "source_id": "00000000-0000-0000-0000-0000000007d0"
-        }
-      ],
       "surname": "Ashgrove"
     },
     "00000000-0000-0000-0000-000000000002": {
@@ -219,7 +193,6 @@
           "description": "",
           "notes": "",
           "place": "Hollowdale (fictional)",
-          "sources": [],
           "type": "BIRT"
         },
         {
@@ -227,7 +200,6 @@
           "description": "",
           "notes": "",
           "place": "",
-          "sources": [],
           "type": "DEAT"
         }
       ],
@@ -239,7 +211,6 @@
       "media": [],
       "notes": "",
       "sex": "F",
-      "sources": [],
       "surname": "Ashgrove"
     },
     "00000000-0000-0000-0000-000000000003": {
@@ -251,7 +222,6 @@
           "description": "",
           "notes": "",
           "place": "Vellmoor, Ostrilia (fictional)",
-          "sources": [],
           "type": "BIRT"
         },
         {
@@ -259,7 +229,6 @@
           "description": "",
           "notes": "",
           "place": "Vellmoor, Ostrilia (fictional)",
-          "sources": [],
           "type": "DEAT"
         },
         {
@@ -267,7 +236,6 @@
           "description": "",
           "notes": "",
           "place": "Vellmoor churchyard",
-          "sources": [],
           "type": "BURI"
         }
       ],
@@ -279,7 +247,6 @@
       "media": [],
       "notes": "",
       "sex": "M",
-      "sources": [],
       "surname": "Ashgrove"
     },
     "00000000-0000-0000-0000-000000000004": {
@@ -293,7 +260,6 @@
           "description": "",
           "notes": "",
           "place": "",
-          "sources": [],
           "type": "BIRT"
         },
         {
@@ -301,7 +267,6 @@
           "description": "",
           "notes": "",
           "place": "",
-          "sources": [],
           "type": "DEAT"
         }
       ],
@@ -313,7 +278,6 @@
       "media": [],
       "notes": "",
       "sex": "F",
-      "sources": [],
       "surname": "Ashgrove"
     },
     "00000000-0000-0000-0000-000000000005": {
@@ -325,7 +289,6 @@
           "description": "",
           "notes": "",
           "place": "Vellmoor, Ostrilia (fictional)",
-          "sources": [],
           "type": "BIRT"
         },
         {
@@ -333,7 +296,6 @@
           "description": "",
           "notes": "",
           "place": "Vellmoor, Ostrilia (fictional)",
-          "sources": [],
           "type": "DEAT"
         }
       ],
@@ -345,7 +307,6 @@
       "media": [],
       "notes": "Died in childhood.",
       "sex": "F",
-      "sources": [],
       "surname": "Ashgrove"
     },
     "00000000-0000-0000-0000-000000000006": {
@@ -357,7 +318,6 @@
           "description": "",
           "notes": "",
           "place": "Vellmoor, Ostrilia (fictional)",
-          "sources": [],
           "type": "BIRT"
         },
         {
@@ -365,7 +325,6 @@
           "description": "",
           "notes": "",
           "place": "Port Sable (fictional)",
-          "sources": [],
           "type": "DEAT"
         }
       ],
@@ -377,7 +336,6 @@
       "media": [],
       "notes": "",
       "sex": "M",
-      "sources": [],
       "surname": "Ashgrove"
     },
     "00000000-0000-0000-0000-000000000007": {
@@ -389,7 +347,6 @@
           "description": "",
           "notes": "",
           "place": "",
-          "sources": [],
           "type": "BIRT"
         },
         {
@@ -397,7 +354,6 @@
           "description": "",
           "notes": "",
           "place": "",
-          "sources": [],
           "type": "DEAT"
         }
       ],
@@ -409,7 +365,6 @@
       "media": [],
       "notes": "",
       "sex": "F",
-      "sources": [],
       "surname": "Ashgrove"
     },
     "00000000-0000-0000-0000-000000000008": {
@@ -421,7 +376,6 @@
           "description": "",
           "notes": "",
           "place": "Vellmoor, Ostrilia (fictional)",
-          "sources": [],
           "type": "BIRT"
         },
         {
@@ -429,7 +383,6 @@
           "description": "",
           "notes": "",
           "place": "",
-          "sources": [],
           "type": "DEAT"
         },
         {
@@ -437,7 +390,6 @@
           "description": "",
           "notes": "",
           "place": "Port Sable (fictional)",
-          "sources": [],
           "type": "RESI"
         }
       ],
@@ -449,7 +401,6 @@
       "media": [],
       "notes": "",
       "sex": "F",
-      "sources": [],
       "surname": "Ashgrove"
     },
     "00000000-0000-0000-0000-000000000009": {
@@ -461,7 +412,6 @@
           "description": "",
           "notes": "",
           "place": "",
-          "sources": [],
           "type": "BIRT"
         }
       ],
@@ -473,7 +423,6 @@
       "media": [],
       "notes": "Tessa's son from her first marriage; raised by Halvard.",
       "sex": "M",
-      "sources": [],
       "surname": "Marlow"
     },
     "00000000-0000-0000-0000-00000000000a": {
@@ -485,7 +434,6 @@
           "description": "",
           "notes": "",
           "place": "",
-          "sources": [],
           "type": "BIRT"
         }
       ],
@@ -497,7 +445,6 @@
       "media": [],
       "notes": "",
       "sex": "X",
-      "sources": [],
       "surname": "Ashgrove"
     },
     "00000000-0000-0000-0000-00000000000b": {
@@ -509,7 +456,6 @@
           "description": "",
           "notes": "",
           "place": "",
-          "sources": [],
           "type": "BIRT"
         }
       ],
@@ -521,7 +467,6 @@
       "media": [],
       "notes": "",
       "sex": "F",
-      "sources": [],
       "surname": "Ashgrove"
     },
     "00000000-0000-0000-0000-00000000000c": {
@@ -533,7 +478,6 @@
           "description": "",
           "notes": "",
           "place": "",
-          "sources": [],
           "type": "BIRT"
         }
       ],
@@ -545,7 +489,6 @@
       "media": [],
       "notes": "",
       "sex": "M",
-      "sources": [],
       "surname": "Ashgrove"
     },
     "00000000-0000-0000-0000-00000000000d": {
@@ -560,31 +503,8 @@
       "media": [],
       "notes": "Placeholder for an unidentified partner.",
       "sex": "U",
-      "sources": [],
       "surname": ""
     }
   },
-  "schema_version": 1,
-  "sources": {
-    "00000000-0000-0000-0000-0000000007d0": {
-      "citation": "Baptisms, marriages and burials 1840–1920",
-      "gedcom_extra": [],
-      "gedcom_id": "",
-      "id": "00000000-0000-0000-0000-0000000007d0",
-      "notes": "",
-      "repository": "Vellmoor County Archive (fictional)",
-      "title": "Parish register of Vellmoor (fictional)",
-      "url": ""
-    },
-    "00000000-0000-0000-0000-0000000007d1": {
-      "citation": "Handwritten flyleaf entries",
-      "gedcom_extra": [],
-      "gedcom_id": "",
-      "id": "00000000-0000-0000-0000-0000000007d1",
-      "notes": "",
-      "repository": "",
-      "title": "Family bible of the Ashgrove household (fictional)",
-      "url": ""
-    }
-  }
+  "schema_version": 1
 }

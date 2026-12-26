@@ -17,7 +17,7 @@
 <form method="post" action="{{ url_for('data.merge_apply', token=token) }}" class="stack" id="merge-form">
   {{ csrf() }}
   <p class="lede">{{ _("Matched:") }} {{ _n('person', 'people', pairs|length) }} · {{ _("added as new:") }} {{ _n('person', 'people', added) }}.
-    {{ _("For every field that differs, choose the version to keep or edit the merged value. Other events, alternative names, sources and families are combined automatically. A backup is written first.") }}</p>
+    {{ _("For every field that differs, choose the version to keep or edit the merged value. Other events, alternative names and families are combined automatically. A backup is written first.") }}</p>
   {% set ns = namespace(identical=[]) %}
   {% for imp, mine, diffs in pairs %}
     {% if diffs %}

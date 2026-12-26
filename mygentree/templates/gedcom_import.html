@@ -18,7 +18,7 @@
   <h2>{{ _("Preview of") }} <code>{{ filename }}</code></h2>
   <p class="lede">GEDCOM {{ preview.version or _('unknown version') }} · {{ _n('line', 'lines', preview.lines) }} ·
     <strong>{{ _n('person', 'people', tree.people|length) }}</strong>, <strong>{{ _n('family', 'families', tree.families|length) }}</strong>,
-    <strong>{{ _n('source', 'sources', tree.sources|length) }}</strong>, <strong>{{ _n('media record', 'media records', tree.media|length) }}</strong>,
+    <strong>{{ _n('media record', 'media records', tree.media|length) }}</strong>,
     {{ _n('unknown record', 'unknown records', tree.gedcom_unknown_records|length) }} {{ _('preserved') }}.</p>
   <form method="post" action="{{ url_for('data.gedcom_apply', token=token) }}" class="stack">
     {{ csrf() }}

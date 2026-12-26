@@ -68,16 +68,9 @@
   <div class="stack">
     <section class="card">
       <h2>{{ _("Events") }}</h2>
-      {{ event_list(events, tree) }}
+      {{ event_list(events) }}
     </section>
     {% if person.notes %}<section class="card"><h2>{{ _("Notes") }}</h2><p class="prose">{{ person.notes }}</p></section>{% endif %}
-    {% if person.sources %}
-    <section class="card"><h2>{{ _("Sources") }}</h2>
-      <ul class="plain">{% for c in person.sources %}{% set s = tree.sources.get(c.source_id) %}{% if s %}
-        <li><a href="{{ url_for('people.source_edit', sid=s.id) }}">{{ s.title }}</a>{% if c.page %}, {{ c.page }}{% endif %}{% if c.notes %} <span class="muted">— {{ c.notes }}</span>{% endif %}</li>
-      {% endif %}{% endfor %}</ul>
-    </section>
-    {% endif %}
     {{ media_block(media, 'person', person.id, back, missing_media) }}
     {% if person.gedcom_extra or person.gedcom_id %}
     <details class="card subtle"><summary>{{ _("GEDCOM details") }}</summary>

@@ -24,7 +24,7 @@ def uploaded_file(files, allowed):
     return file, ext
 
 
-def parse_events(form, allowed_types, tree):
+def parse_events(form, allowed_types):
     """Rows are indexed: ev-N-type, ev-N-date, ... Rows without type or with ev-N-remove are dropped."""
     events = []
     indexes = sorted({int(k.split("-")[1]) for k in form if k.startswith("ev-") and k.split("-")[1].isdigit()})
@@ -35,37 +35,13 @@ def parse_events(form, allowed_types, tree):
             continue
         if type_ not in allowed_types:
             abort(400, f"unknown event type {type_}")
-        if not any(g(n) for n in ("date", "place", "description", "notes", "source_id")):
+        if not any(g(n) for n in ("date", "place", "description", "notes")):
             continue
-        ev = model.new_event(type_, g("date"), g("place"), g("notes"), g("description"))
-        ev["sources"] = parse_citation(g("source_id"), g("page"), tree)
-        events.append(ev)
+        events.append(model.new_event(type_, g("date"), g("place"), g("notes"), g("description")))
     return events
 
 
-def parse_citation(source_id, page, tree):
-    if not source_id:
-        return []
-    if source_id not in tree["sources"]:
-        abort(400, "unknown source")
-    return [model.new_citation(source_id, page)]
-
-
-def parse_citations(form, tree):
-    out = []
-    indexes = sorted({int(k.split("-")[1]) for k in form if k.startswith("cit-") and k.split("-")[1].isdigit()})
-    for i in indexes:
-        if form.get(f"cit-{i}-remove"):
-            continue
-        sid = clean(form.get(f"cit-{i}-source_id"))
-        if sid:
-            cit = parse_citation(sid, clean(form.get(f"cit-{i}-page")), tree)[0]
-            cit["notes"] = clean(form.get(f"cit-{i}-notes"))
-            out.append(cit)
-    return out
-
-
-def apply_person_form(person, form, tree):
+def apply_person_form(person, form):
     person["given_names"] = clean(form.get("given_names"), 200)
     person["patronymic"] = clean(form.get("patronymic"), 200)
     person["surname"] = clean(form.get("surname"), 200)
@@ -81,20 +57,18 @@ def apply_person_form(person, form, tree):
     if status not in ("living", "deceased", "unknown"):
         abort(400, "invalid status value")
     person["notes"] = clean(form.get("notes"), 20000)
-    person["events"] = parse_events(form, model.PERSON_EVENT_TYPES, tree)
+    person["events"] = parse_events(form, model.PERSON_EVENT_TYPES)
     has_death = any(ev["type"] == "DEAT" for ev in person["events"])
     if status == "deceased" and not has_death:
         person["events"].append(model.new_event("DEAT"))  # died, date unknown
     person["living"] = status == "living" and not has_death
-    person["sources"] = parse_citations(form, tree)
     if not person["given_names"] and not person["surname"]:
         abort(400, i18n._("A person needs at least a given name or a surname."))
 
 
-def apply_family_form(family, form, tree):
+def apply_family_form(family, form):
     family["notes"] = clean(form.get("notes"), 20000)
-    family["events"] = parse_events(form, model.FAMILY_EVENT_TYPES, tree)
-    family["sources"] = parse_citations(form, tree)
+    family["events"] = parse_events(form, model.FAMILY_EVENT_TYPES)
     for child in family["children"]:
         relation = form.get(f"rel-{child['person_id']}")
         if relation:

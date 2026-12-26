@@ -34,7 +34,7 @@
       <dt>{{ _("Data directory") }}</dt><dd class="mono">{{ data_dir }}</dd>
       <dt>{{ _("Upload limit") }}</dt><dd class="mono">{{ config.MAX_CONTENT_LENGTH // 1048576 }} MB</dd>
       <dt>{{ _("Secure cookies") }}</dt><dd class="mono">{{ _('on') if config.SESSION_COOKIE_SECURE else _('off (HTTP development mode)') }}</dd>
-      <dt>{{ _("Records") }}</dt><dd>{{ _n('person', 'people', tree.people|length) }} · {{ _n('family', 'families', tree.families|length) }} · {{ _n('source', 'sources', tree.sources|length) }} · {{ _n('media file', 'media files', tree.media|length) }}</dd>
+      <dt>{{ _("Records") }}</dt><dd>{{ _n('person', 'people', tree.people|length) }} · {{ _n('family', 'families', tree.families|length) }} · {{ _n('media file', 'media files', tree.media|length) }}</dd>
       <dt>{{ _("Appearance") }}</dt><dd>{{ _('Dark theme') if theme == 'dark' else _('Light theme') }} · {{ LANGUAGES[lang] }}</dd>
     </dl>
     {% if config.DESKTOP_TOKEN %}

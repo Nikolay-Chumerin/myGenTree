@@ -17,16 +17,12 @@
     <span class="brand-name">my<em>Gen</em>Tree</span>
   </a>
   <nav class="mainnav" aria-label="{{ _('Main') }}">
-    {% for href, label in [
-        (url_for('people.tree_view'), _('Tree')),
-        (url_for('people.dashboard'), _('Dashboard')),
-        (url_for('people.people_list'), _('People')),
-        (url_for('people.sources'), _('Sources')),
-        (url_for('data.gedcom_import'), _('Import')),
-        (url_for('data.export_page'), _('Export')),
-        (url_for('data.backup_page'), _('Backup')),
-        (url_for('data.settings'), _('Settings'))] %}
-      <a href="{{ href }}" {% if request_path.startswith(href) %}aria-current="page"{% endif %}>{{ label }}</a>
+    {% for href, label, prefixes in [
+        (url_for('people.tree_view'), _('Tree'), ()),
+        (url_for('people.people_list'), _('People'), ()),
+        (url_for('data.data_page'), _('Data'), ('/gedcom', '/merge')),
+        (url_for('data.settings'), _('Settings'), ())] %}
+      <a href="{{ href }}" {% if request_path.startswith(href) or request_path.startswith(prefixes) %}aria-current="page"{% endif %}>{{ label }}</a>
     {% endfor %}
   </nav>
   <form class="quicksearch" action="{{ url_for('people.people_list') }}" method="get" role="search">

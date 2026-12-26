@@ -74,7 +74,6 @@ The model must represent at least:
   - birth and death events;
   - arbitrary additional events;
   - notes;
-  - source citations;
   - media references;
   - privacy/living-person flag.
 - Family or union:
@@ -82,18 +81,11 @@ The model must represent at least:
   - zero, one, or two partners;
   - children;
   - marriage, divorce, and other relevant events;
-  - notes and sources.
+  - notes.
 - Event:
   - type;
   - date expressed without inventing precision;
   - place;
-  - notes;
-  - sources.
-- Source:
-  - ID;
-  - title;
-  - citation text;
-  - repository or URL when present;
   - notes.
 - Media metadata:
   - ID;
@@ -131,7 +123,7 @@ Implement:
 3. Family and event management
    - create and edit unions/families;
    - record birth, death, marriage, divorce, burial, residence, and custom events;
-   - attach notes, sources, and local media.
+   - attach notes and local media.
 
 4. GEDCOM interoperability
    - import GEDCOM 5.5.1;
@@ -183,15 +175,13 @@ Create a restrained, responsive interface usable on desktop and tablet.
 Required pages:
 
 - login;
-- dashboard/tree overview;
 - interactive tree;
-- people list and search;
+- people: register overview plus list and search on one page;
 - person profile;
 - person edit form;
 - family/relationship edit form;
 - GEDCOM import preview and result;
-- GEDCOM export;
-- backup/restore;
+- data: GEDCOM import, export and backup/restore on one page;
 - settings/about page showing application and schema versions.
 
 Prioritize clarity and accessibility over visual effects. Use semantic HTML, proper labels, keyboard-accessible controls, and adequate contrast.
@@ -271,7 +261,7 @@ The implementation is complete only when all of these are verified:
 3. The sample tree can be loaded and browsed.
 4. A person and family can be created, edited, linked, and deleted without corrupting references.
 5. Tree and list views handle missing and partial data.
-6. GEDCOM 5.5.1 import creates the expected people, families, events, notes, and sources.
+6. GEDCOM 5.5.1 import creates the expected people, families, events, and notes (sources are not supported and are skipped with a warning).
 7. GEDCOM export passes the implemented syntax validation.
 8. Export followed by re-import preserves supported semantic data.
 9. Invalid imports do not modify existing data.

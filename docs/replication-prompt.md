@@ -44,7 +44,7 @@ mygentree/
   kinship.py       relationship of each person to the focus person, English/Russian terms
   auth.py          login/logout/prefs, CSRF, login_required, local_url(), web_url()
   forms.py         form parsing/cleaning, uploaded_file(); i18n.py: _(), _n(), TRANSLATIONS["ru"]
-  views_people.py  people, families, sources, tree, portraits; views_data.py: media, GEDCOM,
+  views_people.py  people, families, tree, portraits; views_data.py: media, GEDCOM,
                    report, backup/restore, settings
   templates/  static/ (app.css, tree.js, favicon.svg)  sample_tree.json (fictional)
 tests/ (test_core.py, test_gedcom.py, test_web.py, conftest.py, fixtures/*.ged)
@@ -60,23 +60,22 @@ The modules model, dates, storage, tree_ops, validation, gedcom, merge, kinship,
 One UTF-8 JSON document with `indent=2`, sorted keys and a trailing newline. It is written to a temp
 file, fsynced, then moved into place with `os.replace` under a process-wide `threading.Lock`. On load,
 missing keys get defaults and other schema versions are rejected. Top level: `people`, `families`,
-`sources` and `media` (each a dict keyed by UUID4), plus `gedcom_unknown_records` (raw line lists)
+`media` (each a dict keyed by UUID4), plus `gedcom_unknown_records` (raw line lists)
 and `start_person` (one person id or "": the tree-wide start node, not a per-person flag; dropped on
 load if dangling and cleared when that person is deleted).
 
 - **Person**:
   - `id`, `given_names`, `patronymic`, `surname`, `birth_surname`, `native_given_names`,
     `native_surname`
-  - `alternative_names[]`, `sex` (`M|F|X|U|""`), `events[]`, `notes`, `sources[]` (citations),
+  - `alternative_names[]`, `sex` (`M|F|X|U|""`), `events[]`, `notes`,
     `media[]` (ids)
   - `living` (bool), `portrait` (basename), `portrait_crop` ({x, y, zoom, ratio} or {})
   - `gedcom_id`, `gedcom_extra[]` (raw unknown sub-lines)
 - **Family**: `id`, `partners[]` (0–2), `children[]` of `{person_id, relation: birth|adopted|foster|step}`,
-  `events[]`, `notes`, `sources[]`, `media[]`, `gedcom_id`, `gedcom_extra[]`.
-- **Event**: `{type, description, date, place, notes, sources[]}`.
+  `events[]`, `notes`, `media[]`, `gedcom_id`, `gedcom_extra[]`.
+- **Event**: `{type, description, date, place, notes}`.
   - Person types: BIRT DEAT BURI CHR RESI OCCU EVEN.
   - Family types: MARR DIV ENGA EVEN.
-- **Citation** `{source_id, page, notes}`. **Source** `{id, title, citation, repository, url, notes}`.
 - **Media** `{id, path (basename in data/media), title, mime_type}`. Allowed media types: jpg, png,
   gif, webp, pdf. Check both the extension and the MIME type.
 - Data dir: `tree.json`, `media/<uuid>.<ext>`, `portraits/<Given_Surname>_<birth date>.<ext>` (with a
@@ -106,8 +105,8 @@ load if dangling and cleared when that person is deleted).
 
 ## Features and pages (all require login except /login and /healthz)
 
-- `/` opens the interactive tree for `start_person`, else the oldest named root ancestor. `/overview` is the dashboard (counts,
-  validation summary, link to the tree).
+- `/` opens the interactive tree for `start_person`, else the oldest named root ancestor. `/overview` redirects to People.
+- Navigation: Tree, People, Data, Settings.
 - **Tree** (`/tree?focus=&depth=`):
   - Data comes from `tree_ops.family_graph`; `tree.js` renders SVG.
   - Shows ancestors and descendants together, in a horizontal or vertical layout.
@@ -121,24 +120,27 @@ load if dangling and cleared when that person is deleted).
     the life-status setting.
   - Also render an accessible nested-list outline and a no-JS fallback.
   - Depth defaults to 3, maximum 8.
-- **People**: list with substring search (surname-first, sorted), profile, create/edit/delete.
+- **People** (`/people`): the register overview (counts, validation summary, surnames, recent
+  activity) on top of the list with substring search (surname-first, sorted), profile, create/edit/delete.
   - On phones the profile puts a smaller portrait beside the name, uses icon-only portrait buttons, moves
     Export/Delete into a ⋯ menu and keeps each button group on one (swipeable) row.
   - Delete asks for confirmation, removes the person from every family and drops empty families.
     It also deletes media used only by that person, along with their files.
   - Quick relate form: add a new or existing parent, partner or child, with relation type. A new
     child gets the patronymic filled in.
-  - Event table editor with sources and pages.
+  - Event table editor.
 - **Portraits**: one per person.
   - Upload, use an attached image as the portrait, delete.
   - The profile has an *Adjust* dialog: drag the focal point and zoom, stored as `portrait_crop`.
   - Shown on the profile, in lists and on tree cards.
 - **Families**: edit partners, children (with relation), events and notes; unlink a member; merge
   one of a person's unions into another of their unions; delete with confirmation.
-- **Sources**: list, create, edit and delete; citations referencing a deleted source are removed.
-  - A source URL is rendered as a link **only if** its scheme is http or https.
+- **No sources**: sources and citations are not supported. `sources` keys in older files are dropped
+  on load; GEDCOM `SOUR`/`REPO` records and citations are skipped with one warning.
 - **Media**: upload attached to a person or family, served only through an authenticated route,
   delete (removes references and the file).
+- **Data** (`/data`): one page with Import, Export and Backup & restore sections (anchors `#import`,
+  `#export`, `#backup`); `/gedcom/import` (GET), `/export` and `/backup` redirect there.
 - **GEDCOM import** (5.5/5.5.1; GEDCOM 7 best effort with a warning):
   - Upload → preview: counts, warnings with line numbers, likely duplicates by normalized name
     plus birth year.
@@ -156,20 +158,19 @@ load if dangling and cleared when that person is deleted).
      - Preselect the best match; offer "add as new".
   2. Resolve differing fields per matched pair (both values shown, or type a merged value).
      - Notes default to both texts joined.
-  - Everything else is unioned: events, alternative names, citations and media; sources are
-    deduplicated by title.
+  - Everything else is unioned: events, alternative names and media.
   - Families are joined by the same partners, or a subset of them plus a shared child.
   - Write a `pre-merge` backup first.
 - **GEDCOM export**:
   - Scope: all, ancestors of X, or descendants of X (partners included).
   - Output: UTF-8 5.5.1 with HEAD (GEDC 5.5.1, CHAR UTF-8, a SUBM), TRLR, and CONC/CONT at 200
     characters.
-  - Reuse original xrefs, otherwise `@I1@/@F1@/@S1@/@M1@`. Emit `_LIVING` and `_PEDI` (for step).
+  - Reuse original xrefs, otherwise `@I1@/@F1@/@M1@`. Emit `_LIVING` and `_PEDI` (for step).
   - Write preserved extras only in a full export.
   - Include a syntax validator for tests. Import → export → import must preserve every mapped field.
-- **Export page** (`/export`, linked from each profile with `?focus=`, which preselects the person): one
+- **Export section** (`/data#export`, linked from each profile with `?focus=`, which preselects the person): one
   page with three forms: a readable report (POST `/report`), important dates (POST `/export/dates`) and
-  GEDCOM (POST `/gedcom/export`). GET on `/report` and `/gedcom/export` redirects to `/export`.
+  GEDCOM (POST `/gedcom/export`). GET on `/report` and `/gedcom/export` redirects to `/data#export`.
 - **Important dates** (`family_dates.py`, pure):
   - Uses the same scopes and people selection as the report.
   - Event types: birth, death, burial, christening, engagement, marriage, divorce. Birth, death and
@@ -188,7 +189,7 @@ load if dangling and cleared when that person is deleted).
     everyone included, at the same generation.
   - Optional generation limit (blank means unlimited, maximum 99).
   - Fields: dates and relatives (parents, partners, children) by default. Optional: relationship
-    to the focus person, places, siblings, other events and unions, other names, notes, sources.
+    to the focus person, places, siblings, other events and unions, other names, notes.
     Names are always included.
   - Relationship (`kinship.py`, pure): blood kin via the nearest common ancestor (generations up
     and down), else spouse, else the shortest relative's-partner / partner's-relative path. English
@@ -221,7 +222,7 @@ load if dangling and cleared when that person is deleted).
     only error and warning count pills.
   - Inside, errors (open) and warnings (folded) are listed in a fixed-layout two-column table
     (record link | message) that wraps long values.
-  - The dashboard's issue link goes to `/settings?issues=1#validation`, which opens it.
+  - The People page's issue link goes to `/settings?issues=1#validation`, which opens it.
 - **Tree options** (form on Settings, POST `/settings`):
   - Start person (select; empty = automatic), saved in `tree.json`.
   - Life status: `none` | `deceased` (default) | `both`, saved in `DATA_DIR/settings.json`
@@ -315,7 +316,7 @@ load if dangling and cleared when that person is deleted).
   - merge matching and resolution;
   - report scopes, links pointing only to existing anchors in every format, the PDF font error;
   - web flows through the Flask test client with the `lang=en` cookie;
-  - auth, CSRF, open redirects, XSS via source URL, path traversal, upload limits, unsafe ZIPs,
+  - auth, CSRF, open redirects, XSS, path traversal, upload limits, unsafe ZIPs,
     restore of invalid data leaving the tree untouched;
   - `.env` discovery.
 - Done means all of the following hold:

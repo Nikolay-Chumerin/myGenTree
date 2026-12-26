@@ -22,17 +22,10 @@
   </label>
 {% endmacro %}
 
-{% macro source_options(tree, selected="") %}
-  <option value="">—</option>
-  {% for s in tree.sources.values()|sort(attribute='title') %}
-    <option value="{{ s.id }}" {% if s.id == selected %}selected{% endif %}>{{ s.title }}</option>
-  {% endfor %}
-{% endmacro %}
-
-{% macro event_rows(events, types, tree, blank=2) %}
+{% macro event_rows(events, types, blank=2) %}
 <div class="event-editor">
   <table class="editor-table">
-    <thead><tr><th>{{ _("Type") }}</th><th>{{ _("Date") }}</th><th>{{ _("Place") }}</th><th>{{ _("Description") }}</th><th>{{ _("Notes") }}</th><th>{{ _("Source") }}</th><th>{{ _("Page") }}</th><th><span class="visually-hidden">{{ _("Remove") }}</span></th></tr></thead>
+    <thead><tr><th>{{ _("Type") }}</th><th>{{ _("Date") }}</th><th>{{ _("Place") }}</th><th>{{ _("Description") }}</th><th>{{ _("Notes") }}</th><th><span class="visually-hidden">{{ _("Remove") }}</span></th></tr></thead>
     <tbody>
     {% set rows = events|list + ([none] * blank) %}
     {% for ev in rows %}{% set i = loop.index0 %}
@@ -45,8 +38,6 @@
         <td><input name="ev-{{ i }}-place" value="{{ ev.place if ev else '' }}" aria-label="{{ _('Place') }}"></td>
         <td><input name="ev-{{ i }}-description" value="{{ ev.description if ev else '' }}" aria-label="{{ _('Description') }}"></td>
         <td><input name="ev-{{ i }}-notes" value="{{ ev.notes if ev else '' }}" aria-label="{{ _('Notes') }}"></td>
-        <td><select name="ev-{{ i }}-source_id" aria-label="{{ _('Source') }}">{{ source_options(tree, ev.sources[0].source_id if ev and ev.sources else '') }}</select></td>
-        <td><input name="ev-{{ i }}-page" value="{{ ev.sources[0].page if ev and ev.sources else '' }}" aria-label="{{ _('Page') }}" size="8"></td>
         <td>{% if ev %}<label class="check-inline"><input type="checkbox" name="ev-{{ i }}-remove"> <span class="visually-hidden">{{ _("Remove") }}</span>✕</label>{% endif %}</td>
       </tr>
     {% endfor %}
@@ -56,23 +47,7 @@
 </div>
 {% endmacro %}
 
-{% macro citation_rows(citations, tree, blank=1) %}
-<table class="editor-table">
-  <thead><tr><th>{{ _("Source") }}</th><th>{{ _("Page / detail") }}</th><th>{{ _("Notes") }}</th><th><span class="visually-hidden">{{ _("Remove") }}</span></th></tr></thead>
-  <tbody>
-  {% for c in citations|list + ([none] * blank) %}{% set i = loop.index0 %}
-    <tr>
-      <td><select name="cit-{{ i }}-source_id" aria-label="{{ _('Source') }}">{{ source_options(tree, c.source_id if c else '') }}</select></td>
-      <td><input name="cit-{{ i }}-page" value="{{ c.page if c else '' }}" aria-label="{{ _('Page') }}"></td>
-      <td><input name="cit-{{ i }}-notes" value="{{ c.notes if c else '' }}" aria-label="{{ _('Notes') }}"></td>
-      <td>{% if c %}<label class="check-inline"><input type="checkbox" name="cit-{{ i }}-remove"> <span class="visually-hidden">{{ _("Remove") }}</span>✕</label>{% endif %}</td>
-    </tr>
-  {% endfor %}
-  </tbody>
-</table>
-{% endmacro %}
-
-{% macro event_list(events, tree) %}
+{% macro event_list(events) %}
 <dl class="events">
   {% for ev in events %}
     <div class="event">
@@ -81,9 +56,6 @@
         {% if ev.date %}<span class="mono">{{ display_date(ev.date) }}</span>{% endif %}
         {% if ev.place %}<span class="place">{{ ev.place }}</span>{% endif %}
         {% if ev.notes %}<p class="note">{{ ev.notes }}</p>{% endif %}
-        {% for c in ev.sources %}{% set s = tree.sources.get(c.source_id) %}{% if s %}
-          <p class="cite">{{ _("Source:") }} <a href="{{ url_for('people.source_edit', sid=s.id) }}">{{ s.title }}</a>{% if c.page %}, {{ c.page }}{% endif %}</p>
-        {% endif %}{% endfor %}
       </dd>
     </div>
   {% else %}
