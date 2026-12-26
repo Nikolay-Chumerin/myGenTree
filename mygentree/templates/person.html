@@ -1,5 +1,5 @@
 {% extends "base.html" %}
-{% from "_macros.html" import csrf, person_link, lifespan, sex_badge, person_select, event_list, media_block %}
+{% from "_macros.html" import csrf, person_link, lifespan, sex_badge, relate_fields, event_list, media_block %}
 {% block title %}{{ display_name(person) }}{% endblock %}
 {% block content %}
 {% set back = url_for('people.person_view', pid=person.id) %}
@@ -101,25 +101,20 @@
         <form method="post" action="{{ url_for('people.person_relate', pid=person.id) }}" class="stack">
           {{ csrf() }}<input type="hidden" name="role" value="parent">
           {% if child_families %}<input type="hidden" name="family_id" value="{{ child_families[0].id }}">{% endif %}
-          {{ person_select('existing_id', others) }}
-          <p class="or">{{ _("or create") }}</p>
-          <div class="row"><label>{{ _("Given names") }} <input name="new_given"></label><label>{{ _("Patronymic") }} <input name="new_patronymic"></label><label>{{ _("Surname") }} <input name="new_surname"></label></div>
-          <div class="row"><label>{{ _("Sex") }} <select name="new_sex">{% for k, v in SEX_LABELS.items() %}<option value="{{ k }}">{{ _(v) }}</option>{% endfor %}</select></label>
-            <label>{{ _("Born") }} <input name="new_birth" class="mono" placeholder="ABT 1900"></label></div>
-          <label>{{ _("Relation") }} <select name="relation"><option value="birth">{{ _("biological") }}</option><option value="adopted">{{ _("adopted") }}</option><option value="foster">{{ _("foster") }}</option><option value="step">{{ _("step") }}</option></select></label>
+          {{ relate_fields(others, born_hint="ABT 1900") }}
           <button class="btn btn-sm" type="submit">{{ _("Add parent") }}</button>
+        </form>
+      </details>
+      <details class="add-rel"><summary>{{ _("Add sibling") }}</summary>
+        <form method="post" action="{{ url_for('people.person_relate', pid=person.id) }}" class="stack">
+          {{ csrf() }}<input type="hidden" name="role" value="sibling">
+          {{ relate_fields(others, surname=person.surname, living=true) }}
+          <button class="btn btn-sm" type="submit">{{ _("Add sibling") }}</button>
         </form>
       </details>
     </section>
 
     {% set partner_sex = {'M': 'F', 'F': 'M'}.get(person.sex, '') %}
-    {% macro partner_fields() %}
-          {{ person_select('existing_id', others) }}
-          <p class="or">{{ _("or create") }}</p>
-          <div class="row"><label>{{ _("Given names") }} <input name="new_given"></label><label>{{ _("Patronymic") }} <input name="new_patronymic"></label><label>{{ _("Surname") }} <input name="new_surname"></label></div>
-          <div class="row"><label>{{ _("Sex") }} <select name="new_sex">{% for k, v in SEX_LABELS.items() %}<option value="{{ k }}" {% if k == partner_sex %}selected{% endif %}>{{ _(v) }}</option>{% endfor %}</select></label>
-            <label>{{ _("Born") }} <input name="new_birth" class="mono"></label><label class="check"><input type="checkbox" name="new_living"> {{ _("living") }}</label></div>
-    {% endmacro %}
     <section class="card">
       <h2>{{ _("Partners & children") }}</h2>
       {% for u in unions %}
@@ -140,7 +135,7 @@
           <details class="add-rel" {% if u.children %}open{% endif %}><summary>{{ _("Specify partner") }}</summary>
             <form method="post" action="{{ url_for('people.person_relate', pid=person.id) }}" class="stack">
               {{ csrf() }}<input type="hidden" name="role" value="partner"><input type="hidden" name="family_id" value="{{ u.family.id }}">
-              {{ partner_fields() }}
+              {{ relate_fields(others, sex=partner_sex, living=false, relation=false) }}
               <p class="muted small">{{ _("The children of this union stay linked; they get the new partner as their other parent.") }}</p>
               <button class="btn btn-sm" type="submit">{{ _("Specify partner") }}</button>
             </form>
@@ -158,12 +153,7 @@
           <details class="add-rel"><summary>{{ _("Add child to this union") }}</summary>
             <form method="post" action="{{ url_for('people.person_relate', pid=person.id) }}" class="stack">
               {{ csrf() }}<input type="hidden" name="role" value="child"><input type="hidden" name="family_id" value="{{ u.family.id }}">
-              {{ person_select('existing_id', others) }}
-              <p class="or">{{ _("or create") }}</p>
-              <div class="row"><label>{{ _("Given names") }} <input name="new_given"></label><label>{{ _("Patronymic") }} <input name="new_patronymic" placeholder="{{ u.patronymic_hint }}"></label><label>{{ _("Surname") }} <input name="new_surname" value="{{ person.surname }}"></label></div>
-              <div class="row"><label>{{ _("Sex") }} <select name="new_sex">{% for k, v in SEX_LABELS.items() %}<option value="{{ k }}">{{ _(v) }}</option>{% endfor %}</select></label>
-                <label>{{ _("Born") }} <input name="new_birth" class="mono"></label><label class="check"><input type="checkbox" name="new_living" checked> {{ _("living") }}</label></div>
-              <label>{{ _("Relation") }} <select name="relation"><option value="birth">{{ _("biological") }}</option><option value="adopted">{{ _("adopted") }}</option><option value="foster">{{ _("foster") }}</option><option value="step">{{ _("step") }}</option></select></label>
+              {{ relate_fields(others, surname=person.surname, patronymic_hint=u.patronymic_hint, living=true) }}
               <button class="btn btn-sm" type="submit">{{ _("Add child") }}</button>
             </form>
           </details>
@@ -172,7 +162,7 @@
       <details class="add-rel"><summary>{{ _("Add partner") }}</summary>
         <form method="post" action="{{ url_for('people.person_relate', pid=person.id) }}" class="stack">
           {{ csrf() }}<input type="hidden" name="role" value="partner">
-          {{ partner_fields() }}
+          {{ relate_fields(others, sex=partner_sex, living=false, relation=false) }}
           {% set open_unions = unions|rejectattr('partner')|list %}
           {% if open_unions %}
           <label>{{ _("Union") }} <select name="family_id">
@@ -186,12 +176,7 @@
       <details class="add-rel"><summary>{{ _("Add child (new union)") }}</summary>
         <form method="post" action="{{ url_for('people.person_relate', pid=person.id) }}" class="stack">
           {{ csrf() }}<input type="hidden" name="role" value="child">
-          {{ person_select('existing_id', others) }}
-          <p class="or">{{ _("or create") }}</p>
-          <div class="row"><label>{{ _("Given names") }} <input name="new_given"></label><label>{{ _("Patronymic") }} <input name="new_patronymic" placeholder="{{ child_patronymic_hint }}"></label><label>{{ _("Surname") }} <input name="new_surname" value="{{ person.surname }}"></label></div>
-          <div class="row"><label>{{ _("Sex") }} <select name="new_sex">{% for k, v in SEX_LABELS.items() %}<option value="{{ k }}">{{ _(v) }}</option>{% endfor %}</select></label>
-            <label>{{ _("Born") }} <input name="new_birth" class="mono"></label><label class="check"><input type="checkbox" name="new_living" checked> {{ _("living") }}</label></div>
-          <label>{{ _("Relation") }} <select name="relation"><option value="birth">{{ _("biological") }}</option><option value="adopted">{{ _("adopted") }}</option><option value="foster">{{ _("foster") }}</option><option value="step">{{ _("step") }}</option></select></label>
+          {{ relate_fields(others, surname=person.surname, patronymic_hint=child_patronymic_hint, living=true) }}
           <button class="btn btn-sm" type="submit">{{ _("Add child") }}</button>
         </form>
       </details>

@@ -225,9 +225,10 @@ def person_edit(pid):
         sync_portrait_name(person)
         save(tree)
         flash(_("Person saved."))
-        return redirect(url_for("people.person_view", pid=pid))
+        return redirect(local_url(request.form.get("back"), url_for("people.person_view", pid=pid)))
     return render_template("person_edit.html", person=person, tree=tree, is_new=False,
-                           patronymic_hint=model.patronymic_hints(tree_ops.father_of(tree, pid)))
+                           patronymic_hint=model.patronymic_hints(tree_ops.father_of(tree, pid)),
+                           back=local_url(request.args.get("back"), ""))
 
 
 @bp.route("/people/<pid>/delete", methods=["GET", "POST"])
@@ -241,11 +242,11 @@ def person_delete(pid):
         for media in orphaned_media:
             remove_media_file(media)
         flash(_("Deleted {name}.", name=name(person)))
-        return redirect(url_for("people.people_list"))
+        return redirect(local_url(request.args.get("back"), url_for("people.people_list")))
     affected = len(tree_ops.families_as_partner(tree, pid)) + len(tree_ops.families_as_child(tree, pid))
     return render_template("confirm_delete.html", title=_("Delete {name}?", name=name(person)),
                            details=_("This removes the person and their links in {n} families. Events, notes and media attached to the person are deleted too.", n=affected),
-                           back=url_for("people.person_view", pid=pid))
+                           back=local_url(request.args.get("back"), url_for("people.person_view", pid=pid)))
 
 
 @bp.post("/people/<pid>/portrait")
@@ -369,7 +370,10 @@ def person_relate(pid):
         abort(400, _("A person cannot be related to themselves."))
     try:
         if role == "parent":
-            fam_id = request.form.get("family_id")
+            # without a chosen family, join the person's parents' union that still lacks a partner;
+            # any other value (e.g. "new") that is not such a union starts a new one
+            fam_id = request.form.get("family_id") or next(
+                (f["id"] for f in tree_ops.families_as_child(tree, pid) if len(f["partners"]) < 2), "")
             if fam_id and fam_id in tree["families"] and len(tree["families"][fam_id]["partners"]) < 2 \
                     and any(c["person_id"] == pid for c in tree["families"][fam_id]["children"]):
                 tree_ops.add_partner(tree, fam_id, other["id"])
@@ -397,17 +401,29 @@ def person_relate(pid):
             else:
                 fam = tree_ops.find_or_create_family(tree, [pid])
             tree_ops.add_child(tree, fam["id"], other["id"], relation)
-            if created and not other["patronymic"] and other["sex"] in ("M", "F"):
-                father = tree_ops.father_of(tree, other["id"])
-                if father:
-                    other["patronymic"] = model.patronymic_from(father["given_names"], other["sex"])
+        elif role == "sibling":
+            # a child of the person's own parents (their birth family first); without parents, a new
+            # union with no known partners holds the two siblings
+            fams = sorted(tree_ops.families_as_child(tree, pid), key=lambda f: next(
+                c["relation"] != "birth" for c in f["children"] if c["person_id"] == pid))
+            if fams:
+                fam = fams[0]
+            else:
+                fam = model.new_family()
+                tree["families"][fam["id"]] = fam
+                tree_ops.add_child(tree, fam["id"], pid)
+            tree_ops.add_child(tree, fam["id"], other["id"], relation)
         else:
             abort(400, "unknown role")
+        if role in ("child", "sibling") and created and not other["patronymic"] and other["sex"] in ("M", "F"):
+            father = tree_ops.father_of(tree, other["id"])
+            if father:
+                other["patronymic"] = model.patronymic_from(father["given_names"], other["sex"])
     except ValueError as exc:
         abort(400, str(exc))
     save(tree)
     flash(_("Added {role}: {name}.", role=_(role), name=name(other)))
-    return redirect(url_for("people.person_view", pid=pid))
+    return redirect(local_url(request.form.get("back"), url_for("people.person_view", pid=pid)))
 
 
 # ---------- families ----------

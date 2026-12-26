@@ -72,7 +72,8 @@ def test_person_selects_list_surname_first_sorted(app, client):
     options = re.findall(r'<option value="[0-9a-f-]{36}">([^<·]+)', html)
     assert [o.strip() for o in options[:3]] == ["Ent Par", "Ld Chi", "Aaron"]
     tree_html = client.get(f"/tree?focus={gp['id']}").get_data(as_text=True)
-    assert re.findall(r'<option value="[0-9a-f-]{36}"[^>]*>([^<]+)', tree_html) == ["Ent Par", "Ld Chi", "Parent Grand", "Aaron"]
+    focus_select = re.search(r'<select name="focus">.*?</select>', tree_html, re.S).group(0)
+    assert re.findall(r'<option value="[0-9a-f-]{36}"[^>]*>([^<]+)', focus_select) == ["Ent Par", "Ld Chi", "Parent Grand", "Aaron"]
 
 # ---------- auth / csrf ----------
 
@@ -290,7 +291,7 @@ def test_tree_layout_switch_is_rendered_and_assets_are_versioned(app, client):
     html = client.get(f"/tree?focus={p['id']}").get_data(as_text=True)
     assert 'id="tree-orient">⇅ Vertical layout</button>' in html
     assert 'id="tree-names" aria-pressed="false">Full names</button>' in html
-    assert 'class="hint hint-touch">Tap a card to unfold · drag to pan · pinch to zoom' in html
+    assert 'class="hint hint-touch">Tap a card to unfold · hold it for actions · drag to pan · pinch to zoom' in html
     assert "/static/tree.js?v=" in html and "/static/app.css?v=" in html
     data = client.get(f"/api/tree.json?focus={p['id']}&mode=both").get_json()
     assert [x["id"] for x in data["parents"]] == [gp["id"]]
@@ -769,7 +770,7 @@ def test_quick_add_relatives_takes_a_patronymic(app, client):
     yuri = model.new_person(given_names="Юрий", surname="Орлов", sex="M")
     tree = st.load(); tree["people"][yuri["id"]] = yuri; st.save(tree)
     page = client.get(f"/people/{yuri['id']}").get_data(as_text=True)
-    assert page.count('name="new_patronymic"') == 3  # parent, partner, child (no unions yet)
+    assert page.count('name="new_patronymic"') == 4  # parent, sibling, partner, child (no unions yet)
     assert 'name="new_patronymic" placeholder="Юрьевич / Юрьевна"' in page
     for role, given, patronymic, sex in [("parent", "Пётр", "Иванович", "M"), ("partner", "Ольга", "Сергеевна", "F"),
                                          ("child", "Олег", "Юрьевич-младший", "M")]:
@@ -1010,6 +1011,24 @@ def test_pull_from_data_repo(app, client, tmp_path):
     assert r.status_code == 400 and b"Could not pull" in r.data
 
 
+def test_sync_token_is_kept_outside_the_data_folder(app, client, credentials_dir):
+    import os
+    st = storage_of(app)
+    # saved by an older version: in the data folder, or inside the address
+    st.save_sync("config", {"url": "https://github.com/you/tree.git", "branch": "", "username": "", "token": "old-tok"})
+    assert b"saved" in client.get("/data").data
+    assert st.load_sync("config") == {"url": "https://github.com/you/tree.git", "branch": "", "username": ""}
+    store = app.extensions["credentials"]
+    assert store.path == credentials_dir / "credentials.json" and store.get("https://github.com/you/tree") == "old-tok"
+    if os.name != "nt":
+        assert credentials_dir.stat().st_mode & 0o777 == 0o700 and store.path.stat().st_mode & 0o777 == 0o600
+
+    post(client, "/sync/settings", url="https://bob:pasted-tok@git.example/bob/tree.git")
+    assert st.load_sync("config") == {"url": "https://git.example/bob/tree.git", "branch": "", "username": "bob"}
+    assert store.get("https://git.example/bob/tree.git") == "pasted-tok" and store.get("https://github.com/you/tree") == ""
+    assert "tok" not in (st.sync_dir / "config.json").read_text()
+
+
 def test_two_way_sync_with_data_repo(app, client, tmp_path):
     import subprocess
     bare = tmp_path / "remote.git"
@@ -1037,7 +1056,10 @@ def test_two_way_sync_with_data_repo(app, client, tmp_path):
     page = client.get("/data").get_data(as_text=True)
     assert 'action="/sync"' in page and "secret-token" not in page
     post(client, "/sync/settings", url=str(bare), branch="")  # token left empty: the saved one is kept
-    assert st.load_sync("config")["token"] == "secret-token"
+    assert "token" not in st.load_sync("config") and "secret-token" not in "".join(
+        f.read_text(errors="replace") for f in st.data_dir.rglob("*") if f.is_file())
+    store = app.extensions["credentials"]
+    assert store.get(str(bare)) == "secret-token"
 
     # first sync into the empty repository uploads this tree and its portrait
     r = client.post("/sync", data={"csrf_token": client.tok}, follow_redirects=True)
@@ -1079,6 +1101,59 @@ def test_two_way_sync_with_data_repo(app, client, tmp_path):
     assert b"Synchronized" in r.data and st.load()["people"][c["id"]]["given_names"] == "Theirs"
 
     post(client, "/sync/settings", url="https://elsewhere.example/r.git")  # another server never gets the token
-    assert st.load_sync("config")["token"] == ""
+    assert store.get("https://elsewhere.example/r.git") == "" and store.get(str(bare)) == ""
+    post(client, "/sync/settings", url="https://elsewhere.example/r.git", token="other-token")
+    assert store.get("https://ELSEWHERE.example/r/") == "other-token"
     assert post(client, "/sync/disconnect").status_code == 302
+    assert store.get("https://elsewhere.example/r.git") == ""
     assert not (st.sync_dir / "config.json").exists() and b'action="/sync"' not in client.get("/data").data
+
+
+def test_tree_page_has_the_card_menu_and_relate_dialog(app, client):
+    tree, gp, p, c = seeded(app)
+    page = client.get(f"/tree?focus={p['id']}").get_data(as_text=True)
+    for act in ("open", "edit", "focus", "parent", "partner", "child", "sibling", "delete"):
+        assert f'data-act="{act}"' in page
+    assert 'id="relate-dialog"' in page and 'data-action="/people/PID/relate"' in page and 'name="existing_id"' in page
+    assert 'data-delete-url="/people/PID/delete"' in page and "right-click it for actions" in page
+    graph = json.loads(re.search(r'id="tree-data">(.*?)</script>', page, re.S).group(1))["graph"]
+    assert graph["people"][c["id"]]["surname"] == "Ld"  # prefilled for a new child or sibling
+
+
+def test_relatives_added_from_the_tree_menu(app, client):
+    tree, gp, p, c = seeded(app)
+    st = storage_of(app)
+    back = f"/tree?focus={p['id']}#sel={c['id']}"
+    r = post(client, f"/people/{c['id']}/relate", role="sibling", new_given="Sib", new_sex="F", back=back)
+    assert r.status_code == 302 and r.headers["Location"] == back
+    t = st.load()
+    sib = next(x for x in t["people"].values() if x["given_names"] == "Sib")
+    assert tree_ops.parents_of(t, sib["id"]) == [(p["id"], "birth")]
+
+    # no parents yet: a union without partners holds the two siblings; a foreign back is ignored
+    r = post(client, f"/people/{gp['id']}/relate", role="sibling", new_given="Great", back="https://evil.example/")
+    assert r.headers["Location"] == f"/people/{gp['id']}"
+    fam = tree_ops.families_as_child(st.load(), gp["id"])[0]
+    assert fam["partners"] == [] and len(fam["children"]) == 2
+
+    # a second parent joins the union that has one; "new" starts a separate one
+    post(client, f"/people/{p['id']}/relate", role="parent", new_given="Second", new_sex="F")
+    fams = tree_ops.families_as_child(st.load(), p["id"])
+    assert len(fams) == 1 and len(fams[0]["partners"]) == 2
+    post(client, f"/people/{c['id']}/relate", role="parent", family_id="new", new_given="Birth", new_sex="M")
+    assert len(tree_ops.families_as_child(st.load(), c["id"])) == 2
+
+
+def test_edit_and_delete_started_in_the_tree_return_there(app, client):
+    from urllib.parse import quote
+    tree, gp, p, c = seeded(app)
+    back = f"/tree?focus={p['id']}#sel={c['id']}"
+    page = client.get(f"/people/{c['id']}/edit?back={quote(back)}").get_data(as_text=True)
+    assert f'name="back" value="{back}"' in page
+    r = post(client, f"/people/{c['id']}/edit", given_names="Chi", surname="Ld", sex="M", back=back)
+    assert r.headers["Location"] == back
+    tree_url = f"/tree?focus={p['id']}"
+    page = client.get(f"/people/{c['id']}/delete?back={quote(tree_url)}").get_data(as_text=True)
+    assert f'href="{tree_url}"' in page
+    r = post(client, f"/people/{c['id']}/delete?back={quote(tree_url)}")
+    assert r.headers["Location"] == tree_url and c["id"] not in storage_of(app).load()["people"]

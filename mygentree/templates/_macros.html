@@ -22,6 +22,17 @@
   </label>
 {% endmacro %}
 
+{# fields of a quick relate form (POST /people/<pid>/relate): pick an existing person or describe a new one;
+   living=none leaves out the "living" box, relation=false the relation type #}
+{% macro relate_fields(people, sex=none, surname="", patronymic_hint="", born_hint="", living=none, relation=true) %}
+  {{ person_select('existing_id', people) }}
+  <p class="or">{{ _("or create") }}</p>
+  <div class="row"><label>{{ _("Given names") }} <input name="new_given"></label><label>{{ _("Patronymic") }} <input name="new_patronymic"{% if patronymic_hint %} placeholder="{{ patronymic_hint }}"{% endif %}></label><label>{{ _("Surname") }} <input name="new_surname"{% if surname %} value="{{ surname }}"{% endif %}></label></div>
+  <div class="row"><label>{{ _("Sex") }} <select name="new_sex">{% for k, v in SEX_LABELS.items() %}<option value="{{ k }}"{% if sex is not none and k == sex %} selected{% endif %}>{{ _(v) }}</option>{% endfor %}</select></label>
+    <label>{{ _("Born") }} <input name="new_birth" class="mono"{% if born_hint %} placeholder="{{ born_hint }}"{% endif %}></label>{% if living is not none %}<label class="check"><input type="checkbox" name="new_living"{% if living %} checked{% endif %}> {{ _("living") }}</label>{% endif %}</div>
+  {% if relation %}<label class="relation">{{ _("Relation") }} <select name="relation"><option value="birth">{{ _("biological") }}</option><option value="adopted">{{ _("adopted") }}</option><option value="foster">{{ _("foster") }}</option><option value="step">{{ _("step") }}</option></select></label>{% endif %}
+{% endmacro %}
+
 {% macro event_rows(events, types, blank=2) %}
 <div class="event-editor">
   <table class="editor-table">

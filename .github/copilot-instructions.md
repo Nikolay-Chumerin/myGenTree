@@ -21,13 +21,15 @@ as a single Docker container for a Synology NAS. `TASK.md` is the spec.
 
 - `mygentree/` – application package. `model.py`, `dates.py`, `storage.py`,
   `tree_ops.py`, `validation.py`, `gedcom.py`, `merge.py`, `kinship.py`
-  (relationship terms), `report.py` (readable report model), `report_formats.py` (HTML/MD/DOCX/PDF renderers) `family_dates.py` (important dates as text/MD/CSV) `data_repo.py` (git clone/push of a data repository) and `sync.py` (three-way tree merge for *Sync*) are pure Python with no Flask
+  (relationship terms), `report.py` (readable report model), `report_formats.py` (HTML/MD/DOCX/PDF renderers) `family_dates.py` (important dates as text/MD/CSV) `data_repo.py` (git clone/push of a data repository), `credentials.py` (per-user token store outside the data dir) and `sync.py` (three-way tree merge for *Sync*) are pure Python with no Flask
   dependency; `__init__.py` (`create_app`), `auth.py`, `forms.py`,
   `views_people.py`, `views_data.py` are the web layer. `desktop.py` is the
   desktop launcher (`mygentree desktop`), packaged by `packaging/mygentree.spec` (PyInstaller) and
   built for Windows/Linux/macOS by `.github/workflows/desktop.yml`.
 - `mygentree/templates/`, `mygentree/static/` – Jinja2 templates, `app.css`,
-  `tree.js` (SVG tree renderer). No external/CDN assets.
+  `tree.js` (SVG tree renderer, card actions menu + relate dialog). No external/CDN assets.
+- Quick relate forms (profile and tree dialog) share the `relate_fields` macro and post to
+  `people.person_relate`; pages that send users elsewhere pass a local `back` URL (`auth.local_url`).
 - `tests/` – pytest suite (`test_core.py`, `test_gedcom.py`, `test_web.py`,
   fixtures in `tests/fixtures/`). `mygentree/sample_tree.json` is fictional sample data.
 - `deploy/nas-upgrade.sh` + `.gitea/workflows/deploy.yml` – redeploy on the NAS from a Gitea repo.
@@ -60,4 +62,6 @@ docker compose up -d --build               # container (needs .env)
   Sex-dependent words go through helpers like `i18n.living_label(sex)` rather than `_()`.
 - Per-person files live in `data/portraits/` (`person["portrait"]` holds the basename, built by
   `model.portrait_stem`); go through `Storage.portrait_path` / `free_portrait_name`, never raw paths.
+- Secrets (repository tokens) never go into `DATA_DIR` or the repo: use `CredentialStore`
+  (`app.extensions["credentials"]`). The repo is public: never commit binaries or screenshots.
 - Add tests for new behaviour in the matching `tests/test_*.py` file.

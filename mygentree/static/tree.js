@@ -20,6 +20,10 @@
   var editUrl = document.currentScript.dataset.editUrl;
   var portraitUrl = document.currentScript.dataset.portraitUrl;
   var treeUrl = document.currentScript.dataset.treeUrl;
+  var deleteUrl = document.currentScript.dataset.deleteUrl;
+  /* this page, reopened with a card selected: where edits started from the tree return to */
+  function hereUrl(id) { return location.pathname + location.search + (id ? "#sel=" + encodeURIComponent(id) : ""); }
+  function withBack(url, id) { return url + (url.indexOf("?") < 0 ? "?" : "&") + "back=" + encodeURIComponent(hereUrl(id)); }
   var T = JSON.parse(stage.dataset.i18n || "{}");
   var lifeStatus = stage.dataset.lifeStatus || "deceased";  /* none | deceased | both (Settings) */
   function tr(key) { return T[key] !== undefined ? T[key] : key; }
@@ -215,9 +219,9 @@
   function openPath(n) { for (var a = n; a.parent; a = a.parent) a.parent.fold[a.dir] = false; }
   var selected = null;
   /* show the path from the focus to n, fold everything else, then open n towards side */
-  function select(n, side) {
+  function select(n, side, still) {
     selected = n;
-    if (n === rootNode) { unfoldRoot(); update(true); return; }
+    if (n === rootNode) { unfoldRoot(); update(!still); return; }
     if (side === undefined) side = n.dir;
     anchorNode = rootNode;
     foldAll(rootNode);
@@ -227,7 +231,7 @@
     /* the other side of the focus keeps just its first generation */
     rootNode.fold[-top.dir] = false;
     unfold(n, side, rowBudget() - visibleRows(rootNode) + 1);
-    update(true);
+    update(!still);
   }
   /* each end of a link has a badge for the card at that end, acting on everything across it */
   function parentSide(n) { return n.parent ? -n.dir : 0; }
@@ -389,7 +393,7 @@
       tag.textContent = tr(n.relation);
     }
     /* edit affordance in the top-right corner */
-    var edit = el("a", { href: editUrl.replace("PID", n.id), "class": "edit" }, g);
+    var edit = el("a", { href: withBack(editUrl.replace("PID", n.id), n.id), "class": "edit" }, g);
     el("title", {}, edit).textContent = tr("edit");
     el("rect", { x: CARD_W - 22, y: 4, width: 18, height: 18, rx: 4, "class": "edit-bg" }, edit);
     var pen = el("text", { x: CARD_W - 13, y: 17, "class": "edit-icon", "text-anchor": "middle" }, edit);
@@ -758,9 +762,187 @@
   });
   syncNamesBtn();
 
+  /* ---- actions menu of a card: right-click, a long press (touch, pen) or the context-menu key on
+     a focused card. Adding relatives opens a dialog that posts to /people/<id>/relate and comes back
+     here with the card selected ---- */
+  var menu = document.getElementById("tree-menu"), dialog = document.getElementById("relate-dialog");
+  var menuNode = null, press = null, LONG_PRESS_MS = 500;
+  function nodeOf(target) {
+    var g = target && target.closest ? target.closest(".node") : null;
+    return g ? all.filter(function (n) { return n.g === g; })[0] || null : null;
+  }
+  function menuItems() {
+    return Array.prototype.filter.call(menu.querySelectorAll("[role=menuitem]"), function (i) { return !i.hidden; });
+  }
+  function closeMenu(refocus) {
+    if (!menuNode) return;
+    var n = menuNode;
+    menuNode = null;
+    menu.hidden = true;
+    if (n.g) n.g.classList.remove("menu-open");
+    if (refocus) (n.g && n.g.querySelector("a") || svg).focus();
+  }
+  function openMenu(n, x, y) {
+    if (menuNode === n) return;  /* a long press that also fired the browser's contextmenu */
+    closeMenu();
+    menuNode = n;
+    var id = n.d.id;
+    document.getElementById("tree-menu-head").textContent = n.d.name;
+    menu.querySelector("[data-act=open]").href = personUrl.replace("PID", id);
+    menu.querySelector("[data-act=edit]").href = withBack(editUrl.replace("PID", id), id);
+    var focusItem = menu.querySelector("[data-act=focus]");
+    focusItem.href = treeUrl.replace("PID", id);
+    focusItem.hidden = n === rootNode;
+    menu.querySelector("[data-act=delete]").href = withBack(deleteUrl.replace("PID", id), "");
+    if (n.g) n.g.classList.add("menu-open");
+    menu.classList.toggle("sheet", phone.matches);
+    menu.hidden = false;
+    if (!phone.matches) {
+      menu.style.left = Math.max(4, Math.min(x, window.innerWidth - menu.offsetWidth - 4)) + "px";
+      menu.style.top = Math.max(4, Math.min(y, window.innerHeight - menu.offsetHeight - 4)) + "px";
+    }
+    menuItems()[0].focus({ preventScroll: true });
+  }
+  svg.addEventListener("contextmenu", function (e) {
+    var n = nodeOf(e.target);
+    if (!n) return;
+    e.preventDefault();
+    cancelPress();
+    drag = null;
+    svg.classList.remove("panning");
+    noClickUntil = performance.now() + 600;
+    var x = e.clientX, y = e.clientY;
+    if (!x && !y) { var r = n.g.getBoundingClientRect(); x = r.left + 16; y = r.top + r.height / 2; }  /* keyboard */
+    openMenu(n, x, y);
+  });
+  /* touch and pen: hold a card still for a moment (moving pans, a second finger pinches) */
+  function cancelPress() { if (press) { clearTimeout(press.t); press = null; } }
+  function startPress(e) {
+    cancelPress();
+    var n = nodeOf(e.target), x = e.clientX, y = e.clientY;
+    if (!n) return;
+    press = { x: x, y: y, t: setTimeout(function () {
+      press = null;
+      drag = null;
+      svg.classList.remove("panning");
+      noClickUntil = performance.now() + 800;  /* the release must not also unfold the card */
+      openMenu(n, x, y);
+      if (navigator.vibrate) navigator.vibrate(10);
+    }, LONG_PRESS_MS) };
+  }
+  svg.addEventListener("pointerdown", function (e) {
+    if (e.pointerType !== "mouse" && e.button === 0 && !pinch) startPress(e); else cancelPress();
+  });
+  window.addEventListener("pointermove", function (e) {
+    if (press && (pinch || Math.hypot(e.clientX - press.x, e.clientY - press.y) > 10)) cancelPress();
+  });
+  window.addEventListener("pointerup", cancelPress);
+  window.addEventListener("pointercancel", cancelPress);
+  document.addEventListener("pointerdown", function (e) { if (menuNode && !menu.contains(e.target)) closeMenu(); }, true);
+  document.addEventListener("keydown", function (e) {
+    if (!menuNode) return;
+    var items = menuItems(), i = items.indexOf(document.activeElement);
+    if (e.key === "Escape") { e.preventDefault(); closeMenu(true); }
+    else if (e.key === "Tab") closeMenu();
+    else if (e.key === "ArrowDown" || e.key === "ArrowUp") {
+      e.preventDefault();
+      items[(i + (e.key === "ArrowDown" ? 1 : items.length - 1) + items.length) % items.length].focus();
+    }
+    else if (e.key === "Home" || e.key === "End") { e.preventDefault(); items[e.key === "Home" ? 0 : items.length - 1].focus(); }
+  });
+  ["resize", "scroll"].forEach(function (ev) { window.addEventListener(ev, function () { closeMenu(); }); });
+  svg.addEventListener("wheel", function () { closeMenu(); });
+  menu.addEventListener("click", function (e) {
+    var item = e.target.closest("[data-act]"), n = menuNode;
+    if (!item || !n) return;
+    closeMenu();  /* links go on to navigate */
+    if (item.tagName === "BUTTON") openRelate(n, item.dataset.act, item.textContent.replace(/…$/, ""));
+  });
+
+  var relateForm = dialog.querySelector("form"), relateError = document.getElementById("relate-error"), surnameHint = "";
+  function unionName(id) { return tr("union with {name}").replace("{name}", people[id] ? people[id].name : "?"); }
+  /* the unions a new relative can join: [value, label], the default first */
+  function unionChoices(id, role) {
+    var out = [];
+    if (role === "child") {
+      var lone = false;
+      (asPartner[id] || []).forEach(function (f) {
+        var other = f.partners.filter(function (p) { return p !== id; })[0];
+        if (!other) lone = true;
+        out.push([f.id, other ? unionName(other) : tr("unknown partner union")]);
+      });
+      if (!lone) out.push(["", tr("new union")]);  /* the server reuses a union without a partner */
+    } else if (role === "partner") {
+      out.push(["", tr("new union")]);
+      (asPartner[id] || []).forEach(function (f) { if (f.partners.length < 2) out.push([f.id, tr("unknown partner union")]); });
+    } else if (role === "parent") {
+      (asChild[id] || []).forEach(function (l) {
+        if (l.fam.partners.length < 2) out.push([l.fam.id, l.fam.partners.length ? unionName(l.fam.partners[0]) : tr("unknown partner union")]);
+      });
+      if (out.length) out.push(["new", tr("new union")]);
+    }
+    return out;
+  }
+  function defaultSex() {
+    var f = relateForm.elements, role = f.role.value, id = relateForm.dataset.pid, other = "";
+    if (role === "partner") other = people[id].sex;
+    if (role === "parent") {
+      var fam = graph.families.filter(function (x) { return x.id === f.family_id.value; })[0];
+      other = fam && fam.partners[0] && people[fam.partners[0]] ? people[fam.partners[0]].sex : "";
+    }
+    var sex = { M: "F", F: "M" }[other];
+    if (sex) f.new_sex.value = sex;
+  }
+  function openRelate(n, role, title) {
+    var f = relateForm.elements, id = n.d.id;
+    relateForm.reset();
+    relateForm.action = relateForm.dataset.action.replace("PID", id);
+    relateForm.dataset.pid = id;
+    f.role.value = role;
+    f.back.value = hereUrl(id);
+    document.getElementById("relate-title").textContent = title + " — " + n.d.name;
+    var choices = unionChoices(id, role), sel = f.family_id;
+    sel.innerHTML = "";
+    choices.forEach(function (c) {
+      var o = document.createElement("option");
+      o.value = c[0]; o.textContent = c[1];
+      sel.appendChild(o);
+    });
+    sel.disabled = !choices.length;  /* a single choice is still sent, just not shown */
+    sel.closest("label").hidden = choices.length < 2;
+    Array.prototype.forEach.call(f.existing_id.options, function (o) { o.disabled = o.value === id; });
+    surnameHint = role === "child" || role === "sibling" ? people[id].surname || "" : "";
+    f.new_surname.value = surnameHint;
+    f.new_living.checked = role === "child" || role === "sibling";
+    relateForm.querySelector("label.relation").hidden = role === "partner";
+    defaultSex();
+    relateError.hidden = true;
+    dialog.showModal();
+    f.existing_id.focus();
+  }
+  relateForm.elements.family_id.addEventListener("change", function () { if (relateForm.elements.role.value === "parent") defaultSex(); });
+  relateForm.addEventListener("submit", function (e) {
+    var f = relateForm.elements, surname = f.new_surname.value.trim();
+    if (f.existing_id.value || f.new_given.value.trim() || (surname && surname !== surnameHint)) return;
+    e.preventDefault();
+    relateError.textContent = tr("need person");
+    relateError.hidden = false;
+    f.new_given.focus();
+  });
+  dialog.querySelector("[data-close]").addEventListener("click", function () { dialog.close(); });
+  dialog.addEventListener("click", function (e) { if (e.target === dialog) dialog.close(); });  /* the backdrop */
+
   setCardHeight();
   unfoldRoot();
   update(false);
+  /* back from an edit started here: reselect that card, then drop the marker from the address */
+  (function restoreSelection() {
+    var m = /^#sel=(.+)$/.exec(location.hash);
+    if (!m) return;
+    var id = decodeURIComponent(m[1]), n = all.filter(function (x) { return x.d.id === id; })[0];
+    try { history.replaceState(null, "", location.pathname + location.search); } catch (e) { /* unsupported */ }
+    if (n) select(n, undefined, true);
+  })();
 
   // Focus person and generations redraw on their own once a value is actually chosen.
   (function autoRedraw() {

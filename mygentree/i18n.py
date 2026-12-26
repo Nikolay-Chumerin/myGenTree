@@ -281,10 +281,12 @@ TRANSLATIONS: dict[str, dict[str, str]] = {"ru": {
     "Focus": "Человек",
     "Generations": "Поколений", "Redraw": "Перестроить",
     "Interactive tree": "Интерактивное дерево", "Zoom": "Масштаб", "Zoom in": "Увеличить", "Zoom out": "Уменьшить", "Fit": "Вписать",
-    "Click a card to unfold · drag to pan · wheel to zoom · click a name to open":
-        "Клик по карточке раскрывает ветвь · перетаскивайте для сдвига · колесо — масштаб · клик по имени открывает профиль",
-    "Tap a card to unfold · drag to pan · pinch to zoom · tap a name to open":
-        "Касание карточки раскрывает ветвь · ведите пальцем для сдвига · сведите или разведите пальцы для масштаба · касание имени открывает профиль",
+    "Click a card to unfold · right-click it for actions · drag to pan · wheel to zoom":
+        "Клик по карточке раскрывает ветвь · правый клик — действия · перетаскивайте для сдвига · колесо — масштаб",
+    "Tap a card to unfold · hold it for actions · drag to pan · pinch to zoom":
+        "Касание карточки раскрывает ветвь · удержание — действия · ведите пальцем для сдвига · сведите или разведите пальцы для масштаба",
+    "Open profile": "Открыть профиль", "Center the tree here": "Построить дерево от этого человека",
+    "Add sibling": "Добавить брата или сестру",
     "Unfold": "Раскрыть", "Fold": "Свернуть", "Family of": "Семья",
     "Vertical layout": "Вертикально", "Horizontal layout": "Горизонтально",
     "Full names": "Полные имена", "Short names": "Краткие имена",
@@ -304,7 +306,7 @@ TRANSLATIONS: dict[str, dict[str, str]] = {"ru": {
     "Removes the union and its {n} event(s); the people stay in the register.": "Удаляет союз и его события ({n}); люди остаются в реестре.",
     # flashes / form errors
     "Person created.": "Человек создан.", "Person saved.": "Изменения сохранены.", "Deleted {name}.": "Удалён(а) {name}.",
-    "Added {role}: {name}.": "Добавлен {role}: {name}.", "parent": "родитель", "partner": "партнёр", "child": "ребёнок",
+    "Added {role}: {name}.": "Добавлен {role}: {name}.", "parent": "родитель", "partner": "партнёр", "child": "ребёнок", "sibling": "брат или сестра",
     "Family saved.": "Союз сохранён.", "Relationship removed.": "Связь удалена.",
     "Family deleted; the people in it were kept.": "Союз удалён; люди сохранены.",
     "A person needs at least a given name or a surname.": "Нужно указать хотя бы имя или фамилию.",
@@ -408,8 +410,8 @@ TRANSLATIONS: dict[str, dict[str, str]] = {"ru": {
     "Repository address": "Адрес репозитория", "saved — leave empty to keep it": "сохранён — оставьте пустым, чтобы не менять",
     "Advanced": "Дополнительно", "Branch": "Ветка", "the repository’s default": "ветка репозитория по умолчанию",
     "User name": "Имя пользователя", "not needed for GitHub": "для GitHub не требуется",
-    "The token is stored only on this installation (data/sync/config.json), is never shown again and is never uploaded.":
-        "Токен хранится только в этой установке (data/sync/config.json), больше не показывается и никуда не выгружается.",
+    "The token is stored only on this computer, outside the data folder ({path}, readable only by you), is never shown again and is never uploaded.":
+        "Токен хранится только на этом компьютере, вне папки данных ({path}, доступен только вам), больше не показывается и никуда не выгружается.",
     "The repository is currently set by environment variables; settings saved here take precedence.":
         "Сейчас репозиторий задан переменными окружения; настройки, сохранённые здесь, имеют приоритет.",
     "Save settings": "Сохранить настройки", "Disconnect": "Отключить",

@@ -6,6 +6,7 @@ ENV PYTHONDONTWRITEBYTECODE=1 \
     PIP_NO_CACHE_DIR=1 \
     PIP_DISABLE_PIP_VERSION_CHECK=1 \
     DATA_DIR=/app/data \
+    CREDENTIALS_DIR=/app/credentials \
     PORT=8080
 
 WORKDIR /app
@@ -22,10 +23,10 @@ COPY mygentree ./mygentree
 
 RUN groupadd --system --gid 10001 app \
  && useradd --system --uid 10001 --gid app --home /app --shell /usr/sbin/nologin app \
- && mkdir -p /app/data && chown -R app:app /app
+ && mkdir -p /app/data /app/credentials && chmod 700 /app/credentials && chown -R app:app /app
 
 USER app
-VOLUME ["/app/data"]
+VOLUME ["/app/data", "/app/credentials"]
 EXPOSE 8080
 
 HEALTHCHECK --interval=30s --timeout=5s --start-period=10s --retries=3 \

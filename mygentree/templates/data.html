@@ -184,7 +184,7 @@
           <label>{{ _("User name") }}<input type="text" name="username" value="{{ repo.username if repo.source == 'page' else '' }}" spellcheck="false" placeholder="{{ _('not needed for GitHub') }}"></label>
         </div>
       </details>
-      <p class="hint">{{ _("The token is stored only on this installation (data/sync/config.json), is never shown again and is never uploaded.") }}
+      <p class="hint">{{ _("The token is stored only on this computer, outside the data folder ({path}, readable only by you), is never shown again and is never uploaded.", path=token_path) }}
         {% if repo.source == 'env' %}{{ _("The repository is currently set by environment variables; settings saved here take precedence.") }}{% endif %}</p>
       <button class="btn" type="submit">{{ _("Save settings") }}</button>
     </form>

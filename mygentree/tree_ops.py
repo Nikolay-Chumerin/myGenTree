@@ -213,7 +213,8 @@ def family_graph(tree, person_id, depth, native=False, words=None):
         children = [{"id": c["person_id"], "relation": c["relation"]} for c in fam["children"] if c["person_id"] in gen]
         if partners or children:
             families.append({"id": fam["id"], "partners": partners, "children": children})
-    return {"people": {pid: person_summary(tree, pid, native, words) for pid in gen}, "families": families}
+    people = {pid: {**person_summary(tree, pid, native, words), "surname": tree["people"][pid]["surname"]} for pid in gen}
+    return {"people": people, "families": families}
 
 
 # ---------- mutations ----------

@@ -4,6 +4,14 @@ from mygentree import model, tree_ops
 from mygentree.storage import Storage
 
 
+@pytest.fixture(autouse=True)
+def credentials_dir(tmp_path, monkeypatch):
+    """Saved access tokens go to a temporary directory, never the real ~/.config."""
+    path = tmp_path / "credentials"
+    monkeypatch.setenv("CREDENTIALS_DIR", str(path))
+    return path
+
+
 @pytest.fixture
 def storage(tmp_path):
     return Storage(tmp_path / "data")

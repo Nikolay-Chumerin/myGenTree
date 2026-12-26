@@ -8,3 +8,22 @@ data/
 build/
 *.egg-info/
 dist/
+credentials/
+*.zip
+
+# No binaries or screenshots in this repository (it is public): keep them out of git
+*.png
+*.jpg
+*.jpeg
+*.gif
+*.webp
+*.ps
+*.pdf
+*.docx
+# full-screen captures made by running a .py file with bash (ImageMagick `import` json os ...)
+/json
+/os
+/secrets
+/sys
+/urllib.request
+/webbrowser

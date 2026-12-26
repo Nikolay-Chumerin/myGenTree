@@ -9,9 +9,10 @@ from werkzeug.security import generate_password_hash
 
 from . import i18n, model
 from .dates import display_date
+from .credentials import CredentialStore, default_dir as default_credentials_dir
 from .storage import Storage
 
-__version__ = "0.7.0"
+__version__ = "0.8.0"
 
 
 def _env_bool(name, default=False):
@@ -37,6 +38,7 @@ def config_from_env():
         "DATA_REPO_SSH_KEY": os.environ.get("DATA_REPO_SSH_KEY", "").strip(),
         "DATA_REPO_USERNAME": os.environ.get("DATA_REPO_USERNAME", ""),
         "DATA_REPO_PASSWORD": os.environ.get("DATA_REPO_PASSWORD", ""),
+        "CREDENTIALS_DIR": os.environ.get("CREDENTIALS_DIR", "").strip(),
         "DSM_ALLOWED_USERS": [u.strip().lower() for u in os.environ.get("DSM_ALLOWED_USERS", "").split(",") if u.strip()],
     }
     plain = os.environ.get("ADMIN_PASSWORD")
@@ -65,6 +67,7 @@ def create_app(config=None):
         log.error("No ADMIN_PASSWORD_HASH, ADMIN_PASSWORD or DSM_URL configured; login is impossible")
 
     app.extensions["storage"] = Storage(app.config["DATA_DIR"])
+    app.extensions["credentials"] = CredentialStore(app.config.get("CREDENTIALS_DIR") or default_credentials_dir())
 
     from . import auth, views_data, views_people
 

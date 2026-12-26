@@ -16,6 +16,7 @@ from flask import (Blueprint, Response, abort, current_app, flash, redirect, ren
                    send_file, send_from_directory, url_for)
 
 from . import __version__, data_repo, family_dates, gedcom, merge, model, report, report_formats, sync, tree_ops
+from . import credentials as credentials_mod
 from .auth import local_url
 from .forms import clean, uploaded_file
 from .i18n import _, current_lang, date_words, prefer_native
@@ -250,7 +251,8 @@ def data_page():
                            zip_limit_mb=current_app.config["MAX_ZIP_UNCOMPRESSED"] // (1024 * 1024),
                            data_repo=data_repo.display_url(rc["url"]) if rc["url"] else "",
                            data_repo_branch=rc["branch"], repo=rc, last_sync=base.get("time", ""),
-                           saved_repo_url=data_repo.display_url(st.load_sync("config").get("url", "")))
+                           saved_repo_url=data_repo.display_url(st.load_sync("config").get("url", "")),
+                           token_path=credentials().path)
 
 
 @bp.get("/export")
@@ -461,12 +463,33 @@ def pull_repo():
 _sync_lock = threading.Lock()
 
 
+def credentials():
+    return current_app.extensions["credentials"]
+
+
+def saved_repo():
+    """The repository saved on the Data page, its token moved out of the data folder if it is still there."""
+    st = storage()
+    saved = st.load_sync("config")
+    if saved.get("url") and ("token" in saved or credentials_mod.split_url(saved["url"])[2]):
+        url, user, password = credentials_mod.split_url(saved["url"])
+        token = saved.pop("token", "") or password
+        if user and user != data_repo.TOKEN_USERNAME and not saved.get("username"):
+            saved["username"] = user
+        if token:
+            credentials().set(url, token)
+        saved["url"] = url
+        st.save_sync("config", saved)
+        log.info("moved the access token for %s to %s", url, credentials().path)
+    return saved
+
+
 def repo_config():
     """The data repository: as saved on the Data page, otherwise from the DATA_REPO_* variables."""
-    saved, cfg = storage().load_sync("config"), current_app.config
+    saved, cfg = saved_repo(), current_app.config
     if saved.get("url"):
         rc = {"url": saved["url"], "branch": saved.get("branch", ""), "username": saved.get("username", ""),
-              "password": saved.get("token", ""), "source": "page"}
+              "password": credentials().get(saved["url"]), "source": "page"}
     else:
         rc = {"url": cfg.get("DATA_REPO_URL", ""), "branch": cfg.get("DATA_REPO_BRANCH", ""),
               "username": cfg.get("DATA_REPO_USERNAME", ""), "password": cfg.get("DATA_REPO_PASSWORD", ""),
@@ -499,18 +522,22 @@ def _repo_settings(repo):
 
 @bp.post("/sync/settings")
 def sync_settings():
-    st = storage()
-    saved = st.load_sync("config")
+    st, store = storage(), credentials()
+    saved = saved_repo()
     url = request.form.get("url", "").strip()
     if not url or url.startswith("-") or any(ch.isspace() for ch in url):
         abort(400, _("Enter the address of the repository, e.g. https://github.com/you/family-tree.git"))
-    if saved.get("url") and url == data_repo.display_url(saved["url"]):
-        url = saved["url"]  # the page shows the address without a password; keep the stored one
-    token = request.form.get("token", "").strip()
+    username = request.form.get("username", "").strip()
+    url, url_user, url_password = credentials_mod.split_url(url)  # a token pasted into the address is kept apart
+    if url_user and url_user != data_repo.TOKEN_USERNAME and not username:
+        username = url_user
+    token = request.form.get("token", "").strip() or url_password
     if not token and data_repo.same_host(url, saved.get("url", "")):
-        token = saved.get("token", "")  # never send a saved token to a different server
-    st.save_sync("config", {"url": url, "branch": request.form.get("branch", "").strip(),
-                            "username": request.form.get("username", "").strip(), "token": token})
+        token = store.get(saved["url"])  # never send a saved token to a different server
+    if saved.get("url"):
+        store.delete(saved["url"])
+    store.set(url, token)
+    st.save_sync("config", {"url": url, "branch": request.form.get("branch", "").strip(), "username": username})
     log.info("data repository set to %s", data_repo.display_url(url))
     flash(_("Repository settings saved. Click “Sync now” to synchronize."))
     return redirect(url_for("data.data_page", _anchor="sync"))
@@ -518,6 +545,9 @@ def sync_settings():
 
 @bp.post("/sync/disconnect")
 def sync_disconnect():
+    saved = saved_repo()
+    if saved.get("url"):
+        credentials().delete(saved["url"])
     storage().clear_sync()
     flash(_("The repository settings and the saved access token were removed from this installation."))
     return redirect(url_for("data.data_page", _anchor="sync"))

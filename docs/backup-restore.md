@@ -58,8 +58,11 @@ installations (NAS, desktop app, a relative's computer):
 3. On *Data → Sync* enter the repository's https address and the token, save, click **Sync now**.
    Do the same on every other installation that should share the tree.
 
-The token is kept in `sync/config.json` in the data directory (owner-readable only), is never shown
-again and never uploaded. *Disconnect* deletes it. SSH URLs work too, with `DATA_REPO_SSH_KEY`
+The token is kept outside the data directory, in `credentials.json` in `CREDENTIALS_DIR` (default
+`~/.config/mygentree`, `%LOCALAPPDATA%\myGenTree` on Windows, `/app/credentials` in Docker), with mode
+600 in a 700 directory, so it is never part of a backup, a sync or a data folder that is itself a git
+checkout. It is never shown again and never uploaded. A token saved by an older version in
+`sync/config.json` (or inside the repository address) is moved there automatically. *Disconnect* deletes it. SSH URLs work too, with `DATA_REPO_SSH_KEY`
 (the deploy key then needs write access). Other optional fields: branch and user name (Gitea etc.).
 
 What *Sync now* does:

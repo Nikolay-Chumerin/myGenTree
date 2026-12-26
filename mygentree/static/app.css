@@ -359,6 +359,27 @@ dl.events { margin: 0; } .event { display: grid; grid-template-columns: 9rem 1fr
 #tree-svg .edit-icon { font-size: 12px; fill: var(--ink-2); }
 #tree-svg .edit:hover .edit-bg { fill: var(--ink); } #tree-svg .edit:hover .edit-icon { fill: var(--paper); }
 @media (hover: none) { #tree-svg .edit { opacity: 1; } }
+/* a long press opens the card's menu, not the browser's text selection or link preview */
+#tree-svg { -webkit-touch-callout: none; -webkit-user-select: none; user-select: none; }
+#tree-svg .node.menu-open .card-bg { stroke: var(--oxblood); stroke-width: 2; }
+.tree-menu { position: fixed; z-index: 50; min-width: 13rem; max-width: 90vw; display: grid; padding: .3rem 0;
+  background: var(--paper); border: 1px solid var(--rule); border-radius: var(--radius); box-shadow: 0 10px 30px -8px rgba(0,0,0,.45); }
+.tree-menu[hidden] { display: none; }
+.tree-menu-head { margin: 0; padding: .45rem 1rem .35rem; font-family: var(--serif); font-weight: 600; color: var(--ink-2);
+  white-space: nowrap; overflow: hidden; text-overflow: ellipsis; border-bottom: 1px solid var(--rule); }
+.tree-menu a, .tree-menu button { display: block; width: 100%; text-align: left; padding: .5rem 1rem; border: 0; background: none;
+  font: inherit; color: var(--ink); text-decoration: none; cursor: pointer; }
+.tree-menu a:hover, .tree-menu button:hover, .tree-menu a:focus, .tree-menu button:focus { background: var(--paper-2); outline: none; }
+.tree-menu .danger { color: var(--oxblood); }
+.tree-menu hr { margin: .25rem 0; border: 0; border-top: 1px solid var(--rule); }
+.tree-menu [hidden] { display: none; }
+/* on a phone the menu is a sheet along the bottom edge, with finger-sized rows */
+.tree-menu.sheet { left: 0 !important; right: 0; top: auto !important; bottom: 0; max-width: none; border-radius: 12px 12px 0 0;
+  padding-bottom: calc(.4rem + env(safe-area-inset-bottom)); }
+.tree-menu.sheet a, .tree-menu.sheet button { padding: .8rem 1.2rem; }
+.relate-dialog { width: min(34rem, 94vw); }
+.relate-dialog .stack > * + * { margin-top: .6rem; } .relate-dialog h2 { margin-bottom: .2rem; }
+.relate-dialog [hidden] { display: none; }
 .outline { margin-top: 1.2rem; }
 .tree-outline, .tree-outline ul { list-style: none; padding-left: 1.2rem; margin: .2rem 0; border-left: 1px dotted var(--rule); }
 .tree-outline > li { border-left: 0; }

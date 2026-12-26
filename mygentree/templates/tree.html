@@ -1,5 +1,5 @@
 {% extends "base.html" %}
-{% from "_macros.html" import person_select %}
+{% from "_macros.html" import csrf, relate_fields %}
 {% block title %}{{ _("Tree") }}{% endblock %}
 {% block pageclass %}page-wide{% endblock %}
 {% block bodyclass %}tree-body{% endblock %}
@@ -35,19 +35,45 @@
   </div>
 </form>
 
-<section class="tree-stage" id="tree-stage" data-life-status="{{ settings().life_status }}" aria-label="{{ _('Interactive tree') }}" data-i18n='{{ {"living": _("living"), "living (female)": living_label("F"), "unknown partner": _("unknown partner"), "edit": _("Edit"), "birth": "", "adopted": _("adopted"), "foster": _("foster"), "step": _("step"), "unfold": _("Unfold"), "fold": _("Fold"), "show in tree": _("Show in tree"), "vertical": _("Vertical layout"), "horizontal": _("Horizontal layout"), "full names": _("Full names"), "short names": _("Short names")}|tojson }}'>
+<section class="tree-stage" id="tree-stage" data-life-status="{{ settings().life_status }}" aria-label="{{ _('Interactive tree') }}" data-i18n='{{ {"living": _("living"), "living (female)": living_label("F"), "unknown partner": _("unknown partner"), "edit": _("Edit"), "birth": "", "adopted": _("adopted"), "foster": _("foster"), "step": _("step"), "unfold": _("Unfold"), "fold": _("Fold"), "show in tree": _("Show in tree"), "vertical": _("Vertical layout"), "horizontal": _("Horizontal layout"), "full names": _("Full names"), "short names": _("Short names"), "union with {name}": _("union with {name}"), "unknown partner union": _("existing union with unknown partner"), "new union": _("new union"), "need person": _("Choose an existing person or enter a name for a new one.")}|tojson }}'>
   <div class="tree-toolbar" role="group" aria-label="{{ _('Zoom') }}">
     <button type="button" class="btn btn-sm" data-zoom="in" aria-label="{{ _('Zoom in') }}">+</button>
     <button type="button" class="btn btn-sm" data-zoom="out" aria-label="{{ _('Zoom out') }}">−</button>
     <button type="button" class="btn btn-sm" data-zoom="reset">{{ _("Fit") }}</button>
     <button type="button" class="btn btn-sm" id="tree-orient">⇅ {{ _("Vertical layout") }}</button>
     <button type="button" class="btn btn-sm" id="tree-names" aria-pressed="false">{{ _("Full names") }}</button>
-    <span class="hint hint-mouse">{{ _("Click a card to unfold · drag to pan · wheel to zoom · click a name to open") }}</span>
-    <span class="hint hint-touch">{{ _("Tap a card to unfold · drag to pan · pinch to zoom · tap a name to open") }}</span>
+    <span class="hint hint-mouse">{{ _("Click a card to unfold · right-click it for actions · drag to pan · wheel to zoom") }}</span>
+    <span class="hint hint-touch">{{ _("Tap a card to unfold · hold it for actions · drag to pan · pinch to zoom") }}</span>
   </div>
   <svg id="tree-svg" role="img" aria-label="{{ _('Family tree diagram') }}" tabindex="0"></svg>
 </section>
 <script type="application/json" id="tree-data">{{ data|tojson }}</script>
+
+{# actions on one card: right-click, a long press, or the context-menu key on a focused card #}
+<div class="tree-menu" id="tree-menu" role="menu" aria-labelledby="tree-menu-head" hidden>
+  <p class="tree-menu-head" id="tree-menu-head"></p>
+  <a role="menuitem" data-act="open" href="#">{{ _("Open profile") }}</a>
+  <a role="menuitem" data-act="edit" href="#">{{ _("Edit") }}</a>
+  <a role="menuitem" data-act="focus" href="#">{{ _("Center the tree here") }}</a>
+  <hr>
+  <button type="button" role="menuitem" data-act="parent">{{ _("Add parent") }}…</button>
+  <button type="button" role="menuitem" data-act="partner">{{ _("Add partner") }}…</button>
+  <button type="button" role="menuitem" data-act="child">{{ _("Add child") }}…</button>
+  <button type="button" role="menuitem" data-act="sibling">{{ _("Add sibling") }}…</button>
+  <hr>
+  <a role="menuitem" data-act="delete" class="danger" href="#">{{ _("Delete") }}…</a>
+</div>
+<dialog class="portrait-dialog relate-dialog" id="relate-dialog" aria-labelledby="relate-title">
+  <form method="post" class="stack" data-action="{{ url_for('people.person_relate', pid='PID') }}" novalidate>
+    <h2 id="relate-title"></h2>
+    {{ csrf() }}<input type="hidden" name="role"><input type="hidden" name="back">
+    <label class="relate-union">{{ _("Union") }} <select name="family_id"></select></label>
+    {{ relate_fields(tree.people.values(), living=false) }}
+    <p class="form-error" id="relate-error" role="alert" hidden></p>
+    <div class="actions"><button class="btn" type="submit">{{ _("Add") }}</button>
+      <button class="btn btn-ghost" type="button" data-close>{{ _("Cancel") }}</button></div>
+  </form>
+</dialog>
 
 <details class="card outline">
   <summary>{{ _("Text outline") }}</summary>
@@ -58,4 +84,4 @@
 </details>
 {% endif %}
 {% endblock %}
-{% block scripts %}{% if focus %}<script src="{{ url_for('static', filename='tree.js') }}" data-person-url="{{ url_for('people.person_view', pid='PID') }}" data-edit-url="{{ url_for('people.person_edit', pid='PID') }}" data-portrait-url="{{ url_for('people.portrait_file', pid='PID') }}" data-tree-url="{{ url_for('people.tree_view', focus='PID') }}"></script>{% endif %}{% endblock %}
+{% block scripts %}{% if focus %}<script src="{{ url_for('static', filename='tree.js') }}" data-person-url="{{ url_for('people.person_view', pid='PID') }}" data-edit-url="{{ url_for('people.person_edit', pid='PID') }}" data-portrait-url="{{ url_for('people.portrait_file', pid='PID') }}" data-tree-url="{{ url_for('people.tree_view', focus='PID') }}" data-delete-url="{{ url_for('people.person_delete', pid='PID') }}"></script>{% endif %}{% endblock %}

@@ -84,7 +84,8 @@ Deploy to NAS → Run workflow* (for any branch or tag) redeploys the app; plain
 `.gitea/workflows/deploy.yml` runs `deploy/nas-upgrade.sh`. It builds the image from that commit and
 archives the data folder to `data/backups/deploy-<time>.tar.gz` (the last 5 are kept). It then replaces the
 running container, keeping its environment, mounts and port (a missing `SECRET_KEY` is generated once and
-kept from then on). Repository secrets `ADMIN_PASSWORD` (or `ADMIN_PASSWORD_HASH`), `ADMIN_USERNAME` and
+kept from then on; a container without a `/app/credentials` mount gets the named volume
+`<name>-credentials` there, so the *Sync* access token survives deploys). Repository secrets `ADMIN_PASSWORD` (or `ADMIN_PASSWORD_HASH`), `ADMIN_USERNAME` and
 `SECRET_KEY` (*Settings → Actions → Secrets*) and variables `DSM_URL`, `DSM_ALLOWED_USERS` (*Settings →
 Actions → Variables*), when set, override those settings. Without a `DSM_URL` the deploy sets it to this NAS's
 DSM as seen from the container (`http://<docker bridge gateway>:5000`), so every NAS account can sign in;

@@ -36,6 +36,7 @@ mygentree/
   model.py         plain-dict entities, constructors, name/patronymic/portrait-name helpers
   dates.py         GEDCOM date parser → ParsedDate(sort_key, display(words), year…)
   storage.py       Storage(data_dir): load/save (atomic, locked), backups, path helpers
+  credentials.py   per-user token store outside the data dir (CREDENTIALS_DIR/credentials.json, 600)
   tree_ops.py      relationship queries & edits, generations() BFS, family_graph() for the tree view
   validation.py    validate_tree() → [(level, message)]
   gedcom.py        parse/import/export GEDCOM; merge.py: match + resolve external trees
@@ -118,6 +119,21 @@ load if dangling and cleared when that person is deleted).
     quick search and hints shrink so the tree stage gets most of the screen.
   - Partner links open the partner's tree. Deceased people get a black mourning ribbon, subject to
     the life-status setting.
+  - Card actions menu (static `#tree-menu` markup in `tree.html`, wired by `tree.js`): right-click, a
+    500 ms long press with touch/pen (cancelled by moving > 10 px or a second finger; the release click is
+    swallowed) or the context-menu key on a focused card. Items: Open profile, Edit, Center the tree here
+    (not on the focus card), Add parent/partner/child/sibling…, Delete…. Arrow/Home/End move, Escape closes;
+    outside press, wheel, scroll or resize close it. Desktop: at the pointer, clamped to the viewport;
+    phones: a bottom sheet. The card's long-press text selection / iOS callout is disabled.
+  - The *Add …* items open one `<dialog>` with the profile's quick relate fields (shared
+    `relate_fields` macro) posting to `/people/<id>/relate`. A *Union* select appears when there is a
+    choice: for a child each of the person's unions ("union with X", partnerless) plus "new union" unless a
+    partnerless one exists; for a partner "new union" or an open union; for a parent the person's
+    parents' unions that still lack a partner, or "new". Defaults: opposite sex for a partner / second
+    parent, surname and *living* for a child or sibling; the person can't be picked as their own relative.
+    Edit, the card's ✎ and the dialog pass `back=<tree URL>#sel=<id>`; `person_relate`, `person_edit`
+    and `person_delete` redirect there (only local paths, via `local_url`), and the tree reselects that
+    card without animation and drops the marker from the address.
   - Also render an accessible nested-list outline and a no-JS fallback.
   - Depth defaults to 3, maximum 8.
 - **People** (`/people`): the register overview (counts, validation summary, surnames, recent
@@ -126,8 +142,10 @@ load if dangling and cleared when that person is deleted).
     Export/Delete into a ⋯ menu and keeps each button group on one (swipeable) row.
   - Delete asks for confirmation, removes the person from every family and drops empty families.
     It also deletes media used only by that person, along with their files.
-  - Quick relate form: add a new or existing parent, partner or child, with relation type. A new
-    child gets the patronymic filled in.
+  - Quick relate form: add a new or existing parent, sibling, partner or child, with relation type. A new
+    child or sibling gets the patronymic filled in. A parent joins the person's parents' union that
+    still lacks a partner; a sibling joins the person's (birth-first) parents' union, or a new union
+    with no partners that holds both.
   - Event table editor.
 - **Portraits**: one per person.
   - Upload, use an attached image as the portrait, delete.
@@ -213,6 +231,12 @@ load if dangling and cleared when that person is deleted).
   - With `DATA_REPO_URL` set, "Pull from data repository": shallow `git clone` of a (private) repository
     holding a copy of the data directory (SSH key file or https user/token), validated like a restore,
     with a `pre-pull` backup; copies `portraits/`, `media/` and `settings.json` too.
+  - Access tokens entered in the app are never written inside the data directory (it may be a git
+    checkout, a synced folder or a backup): they go to `credentials.json` in `CREDENTIALS_DIR`
+    (default `~/.config/mygentree`, `%LOCALAPPDATA%\myGenTree` on Windows, `/app/credentials` in
+    Docker; directory 700, file 600, written atomically), keyed by the repository address without
+    user info, trailing `/` or `.git`. A token in an older `sync/config.json` or inside a saved URL is
+    moved there on first use; a token is never sent to a different host.
   - ZIP restore accepts only `tree.json`, `media/<basename>` and `portraits/<basename>` entries.
     It rejects `..`, slashes, dot-files, total uncompressed size over the limit, and non-UTF-8
     `tree.json`.
@@ -297,10 +321,12 @@ load if dangling and cleared when that person is deleted).
   `myGenTree-<version>-macos-arm64` (version from `mygentree.__version__`) with `gh release create`. The release job runs even if one build fails and
   uploads with `--clobber` into an existing release, so re-running a failed build completes it.
 - Dockerfile:
-  - non-root uid 10001, `DATA_DIR=/app/data`, `VOLUME /app/data`, `EXPOSE 8080`;
+  - non-root uid 10001, `DATA_DIR=/app/data`, `CREDENTIALS_DIR=/app/credentials` (mode 700),
+    `VOLUME /app/data /app/credentials`, `EXPOSE 8080`;
   - HEALTHCHECK on `/healthz` using Python urllib;
   - no runtime data in the image.
-- `compose.yaml`: one service, `restart: unless-stopped`, `${DATA_PATH}:/app/data`,
+- `compose.yaml`: one service, `restart: unless-stopped`, `${DATA_PATH}:/app/data`, a named
+  `credentials` volume on `/app/credentials`,
   `${HOST_PORT}:8080`, `env_file: .env`, `platform: linux/amd64`.
 - `docs/synology.md`, exact DSM 7 Container Manager steps:
   - shared folder; project folder with compose and `.env`; build;

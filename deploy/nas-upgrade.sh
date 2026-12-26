@@ -16,7 +16,7 @@
 set -eu
 SRC=${1:-.}
 NAME=${MYGENTREE_CONTAINER:-mygentree}
-APP_VARS='^(SECRET_KEY|ADMIN_USERNAME|ADMIN_PASSWORD|ADMIN_PASSWORD_HASH|SESSION_COOKIE_SECURE|MAX_UPLOAD_MB|MAX_ZIP_UNCOMPRESSED_MB|LOG_LEVEL|PDF_FONT|DATA_DIR|PORT|ENV_FILE|DSM_URL|DSM_ALLOWED_USERS)='
+APP_VARS='^(SECRET_KEY|ADMIN_USERNAME|ADMIN_PASSWORD|ADMIN_PASSWORD_HASH|SESSION_COOKIE_SECURE|MAX_UPLOAD_MB|MAX_ZIP_UNCOMPRESSED_MB|LOG_LEVEL|PDF_FONT|DATA_DIR|CREDENTIALS_DIR|PORT|ENV_FILE|DSM_URL|DSM_ALLOWED_USERS)='
 VERSION=$(sed -n 's/^__version__ = "\(.*\)"/\1/p' "$SRC/mygentree/__init__.py")
 STAMP=$(date +%Y%m%d-%H%M%S)
 
@@ -65,6 +65,8 @@ echo "settings carried over: $(cut -d= -f1 "$ENVFILE" | tr '\n' ' ')"
 docker inspect -f '{{range .Mounts}}{{if eq .Type "volume"}}{{.Name}}{{else}}{{.Source}}{{end}}:{{.Destination}}{{if not .RW}}:ro{{end}}{{println}}{{end}}' "$OLD" \
     | grep . > "$MOUNTS" || true
 grep -qE ':/app/data(:ro)?$' "$MOUNTS" || { echo "$OLD has no /app/data mount; aborting so no data is lost" >&2; exit 1; }
+# saved access tokens live outside the data folder; a named volume keeps them across deploys
+grep -qE ':/app/credentials$' "$MOUNTS" || echo "$NAME-credentials:/app/credentials" >> "$MOUNTS"
 if [ "$(docker inspect -f '{{.HostConfig.NetworkMode}}' "$OLD")" = host ]; then
     NET="--network host"
 else
