@@ -81,17 +81,49 @@
     return out;
   }
   function extraHeight(d) { return (d.unions || []).length * UNION_H; }
-  function nameWidth(d) { return d.portrait ? 17 : 22; }  /* characters that fit beside / without a photo */
-  /* word-wrap a name into lines of at most `width` characters; over-long words are split */
-  function wrapName(name, width) {
+  /* the portrait keeps one size whatever the card height, so the text column never narrows */
+  var PHOTO_R = (BASE_H - 16) / 2, TEXT_PAD = 8;
+  function textX(d) { return d.portrait ? 12 + 2 * PHOTO_R + 9 : 14; }
+  /* pixels a name line may use: up to the edit pen in the top-right corner */
+  function nameWidth(d) { return CARD_W - 26 - textX(d); }
+  /* rendered width of a string in a card text class, measured with the tree's own CSS (cached) */
+  var probes = {}, widths = {};
+  function textWidth(str, cls) {
+    var key = cls + "\u0000" + str;
+    if (widths[key] === undefined) {
+      var t = probes[cls];
+      if (!t) t = probes[cls] = el("text", { x: -9999, y: -9999, "class": cls, "aria-hidden": "true", visibility: "hidden" }, svg);
+      t.textContent = str;
+      var w = 0;
+      try { w = t.getComputedTextLength(); } catch (e) { /* not rendered */ }
+      /* hidden stage (no layout yet): fall back to a generous per-character estimate */
+      widths[key] = w > 0 ? w : str.length * (cls === "name" ? 9 : 7);
+    }
+    return widths[key];
+  }
+  /* cut text to fit `px`, ending with an ellipsis when shortened */
+  function fitText(str, px, cls) {
+    if (textWidth(str, cls) <= px) return str;
+    var lo = 0, hi = str.length;
+    while (lo < hi) {
+      var mid = (lo + hi + 1) >> 1;
+      if (textWidth(str.slice(0, mid) + "…", cls) <= px) lo = mid; else hi = mid - 1;
+    }
+    return str.slice(0, lo) + "…";
+  }
+  /* word-wrap a name into lines at most `px` wide; over-long words are split */
+  function wrapName(name, px) {
     var lines = [], line = "";
+    function fits(s) { return textWidth(s, "name") <= px; }
     name.split(/\s+/).forEach(function (w) {
-      while (w.length > width) {
+      while (w && !fits(w)) {
         if (line) { lines.push(line); line = ""; }
-        lines.push(w.slice(0, width)); w = w.slice(width);
+        var k = 1;
+        while (k < w.length && fits(w.slice(0, k + 1))) k++;
+        lines.push(w.slice(0, k)); w = w.slice(k);
       }
       if (!w) return;
-      if (line && line.length + 1 + w.length > width) { lines.push(line); line = w; }
+      if (line && !fits(line + " " + w)) { lines.push(line); line = w; }
       else line = line ? line + " " + w : w;
     });
     if (line || !lines.length) lines.push(line);
@@ -325,9 +357,9 @@
       el("path", { d: "M-3 13 L13 -3 M-3 21 L21 -3", "class": "mourning", "clip-path": "url(#" + clipId + ")" }, g);
     }
     /* portrait: a round photo on the left pushes the text over */
-    var tx = 14, maxName = nameWidth(n), maxDates = 28;
+    var tx = textX(n), maxName = nameWidth(n), maxDates = CARD_W - TEXT_PAD - tx;
     if (n.portrait) {
-      var r = (CARD_H - 16) / 2, cx = 12 + r, cy = CARD_H / 2;
+      var r = PHOTO_R, cx = 12 + r, cy = CARD_H / 2;
       var pc = el("clipPath", { id: "photo-" + node.uid }, defs);
       el("circle", { cx: cx, cy: cy, r: r }, pc);
       el("circle", { cx: cx, cy: cy, r: r + 1, "class": "photo-ring" }, g);
@@ -339,20 +371,19 @@
       img.href = portraitUrl.replace("PID", n.id);
       img["clip-path"] = "url(#photo-" + node.uid + ")";
       el("image", img, g);
-      tx = cx + r + 9; maxDates = 22;
     }
     var a = el("a", { href: personUrl.replace("PID", n.id) }, g);
     el("title", {}, a).textContent = n.name;
     var short = n.short || n.name;
     var lines = fullNames ? wrapName(n.name, maxName)
-      : [short.length > maxName ? short.slice(0, maxName - 1) + "…" : short];
+      : [fitText(short, maxName, "name")];
     lines.forEach(function (line, i) {
       el("text", { x: tx, y: 23 + i * NAME_LINE_H, "class": "name" }, a).textContent = line;
     });
     var dates = el("text", { x: tx, y: CARD_H - 13, "class": "dates" }, g);
     var death = n.death || (n.deceased ? "†" : "");
     var span = (n.birth || "") + ((n.birth || death) ? " – " : "") + (death || (n.living && lifeStatus === "both" ? tr(n.sex === "F" ? "living (female)" : "living") : ""));
-    dates.textContent = span.length > maxDates ? span.slice(0, maxDates - 1) + "…" : span;
+    dates.textContent = fitText(span, maxDates, "dates");
     if (n.relation && n.relation !== "birth") {
       var tag = el("text", { x: CARD_W - 26, y: 14, "class": "rel", "text-anchor": "end" }, g);
       tag.textContent = tr(n.relation);
