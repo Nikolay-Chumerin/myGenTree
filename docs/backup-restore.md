@@ -9,6 +9,7 @@ Everything is in the data directory (`./data` locally, `/app/data` in the contai
 - `media/` — uploaded files
 - `portraits/` — person portraits
 - `backups/` — automatic safety copies (JSON only)
+- `sync/` — repository settings with the access token and the copy of the last sync; don't share or commit it
 - `desktop-instance.json` — only while the desktop app runs; holds its sign-in link, don't share or commit it
 
 Copying that directory (e.g. with Synology Hyper Backup or a nightly `rsync`) is a complete backup.
@@ -21,7 +22,7 @@ repository, nested inside the checkout:
 ```bash
 cd data
 git init -b main
-printf 'tmp/\nbackups/\ndesktop-instance.json\n' > .gitignore    # git history replaces the JSON safety copies
+printf 'tmp/\nbackups/\nsync/\ndesktop-instance.json\n' > .gitignore    # git history replaces the JSON safety copies
 git add -A && git commit -m "Initial snapshot"
 git remote add origin git@github.com:<you>/<tree-data-repo>.git   # create it as PRIVATE first
 git push -u origin main
@@ -44,7 +45,46 @@ To load that repository into a running instance (e.g. the NAS) from the web UI, 
 
 *Backup → Pull from data repository* then clones the repository, validates its `tree.json`, saves
 `backups/tree-<timestamp>-pre-pull.json` and replaces the tree with it, copying `portraits/`, `media/`
-and `settings.json` too. It only reads from the repository; local changes are not pushed back.
+and `settings.json` too. It only reads from the repository and replaces local changes; use *Sync* (below) to merge both ways.
+
+## Two-way sync from the web UI (*Data → Sync*)
+
+The easiest way to keep the tree in a private repository, and to share it between several
+installations (NAS, desktop app, a relative's computer):
+
+1. Create an empty **private** repository, e.g. on GitHub.
+2. Create a fine-grained personal access token (GitHub → Settings → Developer settings →
+   Fine-grained tokens) for just that repository with *Contents: Read and write*.
+3. On *Data → Sync* enter the repository's https address and the token, save, click **Sync now**.
+   Do the same on every other installation that should share the tree.
+
+The token is kept in `sync/config.json` in the data directory (owner-readable only), is never shown
+again and never uploaded. *Disconnect* deletes it. SSH URLs work too, with `DATA_REPO_SSH_KEY`
+(the deploy key then needs write access). Other optional fields: branch and user name (Gitea etc.).
+
+What *Sync now* does:
+
+1. Clones the repository and reads its `tree.json` and `settings.json`.
+2. Merges it with this tree **three-way**, using the copy saved at the end of the last sync
+   (`sync/base.json`) to tell who changed what. People, families and files are matched by ID and
+   merged detail by detail: a name corrected here and a birth place added elsewhere both survive;
+   records added or deleted on either side are added or deleted. Events are matched by type
+   (when a person has one of that type), children by person, other lists item by item.
+3. If the same detail was changed differently on both sides (or a record was deleted on one side
+   and edited on the other), a page lists those details with *This copy* / *Repository* choices.
+   Nothing is written until you continue.
+4. A record deleted on one side but newly used on the other (e.g. given a new partner) is kept;
+   the result must pass validation, otherwise nothing changes.
+5. Writes the result with exactly the portraits and media files it uses to the repository,
+   commits (author: the signed-in user) and pushes. If somebody pushed in the meantime nothing is
+   changed and you simply sync again.
+6. Saves `backups/tree-<timestamp>-pre-sync.json`, then the merged tree, settings and missing files here.
+
+The first sync with a repository has no common copy yet: an empty repository receives this tree,
+an empty tree here receives the repository's, and if both hold data every detail that differs
+between records with the same ID is offered as a choice. Two unrelated trees are simply combined —
+use GEDCOM *Merge* to join duplicates instead. A file with the same name but different content in
+both copies keeps this copy's version.
 
 ## From the web UI (*Backup* page)
 
@@ -58,7 +98,7 @@ and `settings.json` too. It only reads from the repository; local changes are no
 ## Automatic safety copies
 
 `backups/tree-<UTC timestamp>-<label>.json` is written before every destructive operation:
-`pre-import` (replace-mode GEDCOM import), `pre-restore`, `pre-pull`, `pre-sample`. They are never deleted
+`pre-import` (replace-mode GEDCOM import), `pre-restore`, `pre-pull`, `pre-sync`, `pre-sample`. They are never deleted
 automatically; prune them by hand if the folder grows.
 
 ## Manual recovery

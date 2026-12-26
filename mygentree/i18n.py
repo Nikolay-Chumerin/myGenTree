@@ -390,4 +390,51 @@ TRANSLATIONS: dict[str, dict[str, str]] = {"ru": {
     "Family tree": "Семейное древо", "Generation {n}": "Поколение {n}", "{n} people": "Человек: {n}",
     "Ancestors of {name}": "Предки: {name}", "Descendants of {name}": "Потомки: {name}", "Family and descendants of {name}": "Семья и потомки: {name}",
     "Relatives of {name}": "Родственники: {name}", "Also known as": "Также известен(а) как",
+    "Sync": "Синхронизация", "Sync with a repository": "Синхронизация с репозиторием", "Two-way sync": "Двусторонняя синхронизация",
+    "Keeps this tree and a copy in a private git repository (e.g. on GitHub) in step, so several computers or family members can work on the same tree.":
+        "Поддерживает это древо и его копию в закрытом git-репозитории (например, на GitHub) в одинаковом состоянии, чтобы с одним древом могли работать несколько компьютеров или членов семьи.",
+    "Sync combines both copies person by person and detail by detail: changes made here and changes made elsewhere are both kept. Only if the same detail was changed differently in both places are you asked which version to keep. Then the result is uploaded. A safety copy of this tree is saved first.":
+        "Синхронизация объединяет обе копии по людям и по отдельным сведениям: сохраняются и изменения, сделанные здесь, и изменения, сделанные в другом месте. Только если одно и то же сведение изменено в обоих местах по-разному, вас спросят, какой вариант оставить. Затем результат выгружается. Перед этим сохраняется резервная копия древа.",
+    "Access token": "Токен доступа", "saved": "сохранён", "SSH key": "SSH-ключ", "none (reading only)": "нет (только чтение)",
+    "Last sync": "Последняя синхронизация", "never": "ещё не было", "Sync now": "Синхронизировать",
+    "Not set up yet. Fill in the form to connect a repository.": "Ещё не настроено. Заполните форму, чтобы подключить репозиторий.",
+    "Repository settings": "Настройки репозитория", "How to set it up on GitHub": "Как настроить на GitHub",
+    "Create a new repository on github.com and make it Private — the tree contains personal data.":
+        "Создайте новый репозиторий на github.com и сделайте его закрытым (Private) — древо содержит личные данные.",
+    "Create an access token: GitHub → Settings → Developer settings → Fine-grained tokens → Generate new token. Choose “Only select repositories” and this repository, and under Repository permissions set “Contents” to “Read and write”.":
+        "Создайте токен доступа: GitHub → Settings → Developer settings → Fine-grained tokens → Generate new token. Выберите «Only select repositories» и этот репозиторий, а в разделе Repository permissions установите для «Contents» значение «Read and write».",
+    "Copy the repository address (the green “Code” button → HTTPS) and the token into this form, save, and click “Sync now”.":
+        "Скопируйте адрес репозитория (зелёная кнопка «Code» → HTTPS) и токен в эту форму, сохраните и нажмите «Синхронизировать».",
+    "Repository address": "Адрес репозитория", "saved — leave empty to keep it": "сохранён — оставьте пустым, чтобы не менять",
+    "Advanced": "Дополнительно", "Branch": "Ветка", "the repository’s default": "ветка репозитория по умолчанию",
+    "User name": "Имя пользователя", "not needed for GitHub": "для GitHub не требуется",
+    "The token is stored only on this installation (data/sync/config.json), is never shown again and is never uploaded.":
+        "Токен хранится только в этой установке (data/sync/config.json), больше не показывается и никуда не выгружается.",
+    "The repository is currently set by environment variables; settings saved here take precedence.":
+        "Сейчас репозиторий задан переменными окружения; настройки, сохранённые здесь, имеют приоритет.",
+    "Save settings": "Сохранить настройки", "Disconnect": "Отключить",
+    "Remove the repository settings and the saved token from this installation? The tree and the repository stay as they are.":
+        "Удалить настройки репозитория и сохранённый токен из этой установки? Древо и репозиторий останутся без изменений.",
+    "Enter the address of the repository, e.g. https://github.com/you/family-tree.git":
+        "Введите адрес репозитория, например https://github.com/you/family-tree.git",
+    "Repository settings saved. Click “Sync now” to synchronize.": "Настройки репозитория сохранены. Нажмите «Синхронизировать».",
+    "The repository settings and the saved access token were removed from this installation.":
+        "Настройки репозитория и сохранённый токен доступа удалены из этой установки.",
+    "A sync is already running. Try again in a minute.": "Синхронизация уже выполняется. Повторите через минуту.",
+    "Could not connect to the data repository: {err}": "Не удалось подключиться к репозиторию данных: {err}",
+    "The combined tree would be inconsistent ({problems}). Nothing was changed; correct it in one of the copies and sync again.":
+        "Объединённое древо было бы противоречивым ({problems}). Ничего не изменено; исправьте это в одной из копий и синхронизируйте снова.",
+    "Someone changed the repository while this sync was running. Nothing was changed here; click “Sync now” again.":
+        "Кто-то изменил репозиторий во время синхронизации. Здесь ничего не изменено; нажмите «Синхронизировать» ещё раз.",
+    "Could not upload to the data repository: {err}. Check that the access token is allowed to write to it.":
+        "Не удалось выгрузить данные в репозиторий: {err}. Проверьте, что токен доступа разрешает запись.",
+    "Synchronized: {received} records updated here, {sent} sent to the repository.":
+        "Синхронизировано: здесь обновлено записей — {received}, отправлено в репозиторий — {sent}.",
+    "Everything was already in sync.": "Всё уже было синхронизировано.",
+    "Choose which version to keep": "Выберите, какой вариант оставить",
+    "These details were changed both here and in the repository ({repo}), in different ways. Everything else has been combined automatically. Pick the version to keep for each one; nothing is saved until you continue.":
+        "Эти сведения были изменены по-разному и здесь, и в репозитории ({repo}). Всё остальное объединено автоматически. Выберите, какой вариант оставить для каждого; ничего не сохраняется, пока вы не продолжите.",
+    "Detail": "Сведение", "This copy": "Эта копия", "Repository": "Репозиторий", "Continue sync": "Продолжить синхронизацию",
+    "Family": "Семья", "Whole record": "Вся запись", "(removed)": "(удалено)", "yes": "да", "no": "нет",
+    "kept, with changes": "сохранить с изменениями", "Files": "Файлы", "Portrait": "Портрет", "GEDCOM": "GEDCOM",
 }}

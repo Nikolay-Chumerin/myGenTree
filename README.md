@@ -18,6 +18,7 @@ No external services, no CDN assets, no telemetry. Everything stays on your NAS.
 - Readable report of the whole tree, ancestors or descendants of a person (with their partners), their immediate family (parents, siblings, partners) and descendants, or all of their relatives (**Data → Export** in the menu or **Export** on a profile, next to GEDCOM export) as HTML, Markdown, Word (DOCX) or PDF: a numbered list by generation where every relative is a link to their entry in the same document. Names, birth/death dates and parents/partners/children by default; the relationship to the focus person ("aunt", "first cousin once removed", "тёща"), places, siblings, other events, alternative names and notes on request.
 - Important dates (births, deaths, weddings…; event types selectable) for the whole tree or a person's ancestors, descendants, family or relatives, in date or calendar-day order, as plain text, Markdown or CSV (**Export**).
 - Full backup (JSON or ZIP with media) and restore; automatic safety backups before import/restore/replace.
+- Two-way sync with a private git repository (e.g. GitHub) from **Data → Sync**: enter the address and an access token, click *Sync now*. Changes made here and elsewhere are merged person by person and field by field; you only choose when the same detail was changed differently in both copies.
 - Single administrator login, CSRF protection, secure session cookies, upload limits, path-traversal-safe media storage.
 - Human-readable `data/tree.json` you can version or copy anywhere.
 
@@ -115,10 +116,10 @@ All configuration is via environment variables (see `.env.example`):
 | `ADMIN_USERNAME` | `admin` | Login name. |
 | `ADMIN_PASSWORD_HASH` | – | Werkzeug password hash (`python -m mygentree hash-password`). Single-quote it in `.env` because of the `$` characters. |
 | `ADMIN_PASSWORD` | – | Plain password, hashed at startup. Development only. |
-| `DATA_REPO_URL` | – | Git repository holding a copy of the data directory (`tree.json`, `portraits/`, `media/`, `settings.json`), e.g. `git@github.com:<you>/<tree-data>.git` or an https URL. Enables *Backup → Pull from data repository* (needs `git`). |
+| `DATA_REPO_URL` | – | Git repository holding a copy of the data directory (`tree.json`, `portraits/`, `media/`, `settings.json`), e.g. `git@github.com:<you>/<tree-data>.git` or an https URL. Enables *Backup → Pull from data repository* and *Data → Sync* (needs `git`). A repository saved on the *Sync* page replaces all `DATA_REPO_*` values except `DATA_REPO_SSH_KEY`. |
 | `DATA_REPO_BRANCH` | the repository's default | Branch or tag to pull. |
 | `DATA_REPO_SSH_KEY` | – | Private key file for SSH URLs of a private repository (e.g. a read-only deploy key; mount it into the container, readable by uid 10001). |
-| `DATA_REPO_USERNAME` / `DATA_REPO_PASSWORD` | – | Credentials for https URLs of a private repository; for GitHub any user name and a fine-grained token with read access to its contents. |
+| `DATA_REPO_USERNAME` / `DATA_REPO_PASSWORD` | – | Credentials for https URLs of a private repository; for GitHub any user name and a fine-grained token with access to its contents (read and write for *Sync*). |
 | `DSM_URL` | – | Synology DSM address, e.g. `http://172.17.0.1:5000`: NAS accounts can then sign in, checked by DSM's login API (2-step codes supported). The admin account keeps working. |
 | `DSM_ALLOWED_USERS` | all NAS accounts | Comma-separated DSM user names allowed to sign in when `DSM_URL` is set. |
 | `SESSION_COOKIE_SECURE` | `false` | Set `true` when served over HTTPS. |

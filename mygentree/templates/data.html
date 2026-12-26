@@ -8,6 +8,7 @@
   <a href="#import">{{ _("Import") }}</a>
   <a href="#export">{{ _("Export") }}</a>
   <a href="#backup">{{ _("Backup & restore") }}</a>
+  <a href="#sync">{{ _("Sync") }}</a>
 </nav>
 <div id="import" class="stack data-group">
 <h2 class="section-title">{{ _("Import GEDCOM") }}</h2>
@@ -137,6 +138,59 @@
       {{ csrf() }}
       <p class="hint">{{ _("Data repository") }}: <code>{{ data_repo }}</code>{% if data_repo_branch %} ({{ data_repo_branch }}){% endif %}</p>
       <button class="btn btn-danger" type="submit">{{ _("Pull from data repository") }}</button>
+    </form>
+    {% endif %}
+  </section>
+</div>
+</div>
+<div id="sync" class="stack data-group">
+<h2 class="section-title">{{ _("Sync with a repository") }}</h2>
+<div class="grid-2">
+  <section class="card">
+    <h2>{{ _("Two-way sync") }}</h2>
+    <p>{{ _("Keeps this tree and a copy in a private git repository (e.g. on GitHub) in step, so several computers or family members can work on the same tree.") }}</p>
+    <p class="hint">{{ _("Sync combines both copies person by person and detail by detail: changes made here and changes made elsewhere are both kept. Only if the same detail was changed differently in both places are you asked which version to keep. Then the result is uploaded. A safety copy of this tree is saved first.") }}</p>
+    {% if repo.url %}
+    <dl class="facts">
+      <dt>{{ _("Repository") }}</dt><dd class="mono">{{ data_repo }}{% if data_repo_branch %} ({{ data_repo_branch }}){% endif %}</dd>
+      <dt>{{ _("Access token") }}</dt><dd>{{ _("saved") if repo.password else (_("SSH key") if repo.ssh_key else _("none (reading only)")) }}</dd>
+      <dt>{{ _("Last sync") }}</dt><dd>{{ last_sync or _("never") }}</dd>
+    </dl>
+    <form method="post" action="{{ url_for('data.sync_repo') }}">
+      {{ csrf() }}<button class="btn btn-primary" type="submit">{{ _("Sync now") }}</button>
+    </form>
+    {% else %}
+    <p class="muted">{{ _("Not set up yet. Fill in the form to connect a repository.") }}</p>
+    {% endif %}
+  </section>
+  <section class="card">
+    <h2>{{ _("Repository settings") }}</h2>
+    <details class="hint"{% if not repo.url %} open{% endif %}>
+      <summary>{{ _("How to set it up on GitHub") }}</summary>
+      <ol>
+        <li>{{ _("Create a new repository on github.com and make it Private — the tree contains personal data.") }}</li>
+        <li>{{ _("Create an access token: GitHub → Settings → Developer settings → Fine-grained tokens → Generate new token. Choose “Only select repositories” and this repository, and under Repository permissions set “Contents” to “Read and write”.") }}</li>
+        <li>{{ _("Copy the repository address (the green “Code” button → HTTPS) and the token into this form, save, and click “Sync now”.") }}</li>
+      </ol>
+    </details>
+    <form method="post" action="{{ url_for('data.sync_settings') }}" class="stack">
+      {{ csrf() }}
+      <label>{{ _("Repository address") }}<input type="text" name="url" value="{{ saved_repo_url or data_repo }}" class="mono" required spellcheck="false" placeholder="https://github.com/you/family-tree.git"></label>
+      <label>{{ _("Access token") }}<input type="password" name="token" autocomplete="new-password" placeholder="{{ _('saved — leave empty to keep it') if repo.source == 'page' and repo.password else '' }}"></label>
+      <details>
+        <summary class="hint">{{ _("Advanced") }}</summary>
+        <div class="stack">
+          <label>{{ _("Branch") }}<input type="text" name="branch" value="{{ data_repo_branch if repo.source == 'page' else '' }}" class="mono" spellcheck="false" placeholder="{{ _('the repository’s default') }}"></label>
+          <label>{{ _("User name") }}<input type="text" name="username" value="{{ repo.username if repo.source == 'page' else '' }}" spellcheck="false" placeholder="{{ _('not needed for GitHub') }}"></label>
+        </div>
+      </details>
+      <p class="hint">{{ _("The token is stored only on this installation (data/sync/config.json), is never shown again and is never uploaded.") }}
+        {% if repo.source == 'env' %}{{ _("The repository is currently set by environment variables; settings saved here take precedence.") }}{% endif %}</p>
+      <button class="btn" type="submit">{{ _("Save settings") }}</button>
+    </form>
+    {% if repo.source == 'page' %}
+    <form method="post" action="{{ url_for('data.sync_disconnect') }}" onsubmit="return confirm({{ _('Remove the repository settings and the saved token from this installation? The tree and the repository stay as they are.')|tojson|forceescape }})">
+      {{ csrf() }}<button class="btn btn-ghost" type="submit">{{ _("Disconnect") }}</button>
     </form>
     {% endif %}
   </section>

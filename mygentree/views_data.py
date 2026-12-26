@@ -7,20 +7,21 @@ import os
 import re
 import shutil
 import tempfile
+import threading
 import zipfile
 from datetime import datetime, timezone
 from pathlib import Path
 
-from flask import (Blueprint, Response, abort, current_app, flash, redirect, render_template, request,
+from flask import (Blueprint, Response, abort, current_app, flash, redirect, render_template, request, session,
                    send_file, send_from_directory, url_for)
 
-from . import __version__, data_repo, family_dates, gedcom, merge, model, report, report_formats, tree_ops
+from . import __version__, data_repo, family_dates, gedcom, merge, model, report, report_formats, sync, tree_ops
 from .auth import local_url
 from .forms import clean, uploaded_file
 from .i18n import _, current_lang, date_words, prefer_native
-from .storage import SETTINGS, Storage, dumps, normalize_tree
+from .storage import SETTINGS, clean_settings, dumps, normalize_tree
 from .validation import errors, validate_tree
-from .views_people import get_or_404, load, remove_media_file, save, storage
+from .views_people import get_or_404, load, name, remove_media_file, save, storage
 
 bp = Blueprint("data", __name__)
 log = logging.getLogger("mygentree.data")
@@ -238,7 +239,8 @@ def merge_apply(token):
 def data_page():
     st = storage()
     backups = [(p.name, p.stat().st_size) for p in st.list_backups()]
-    repo_url = current_app.config.get("DATA_REPO_URL")
+    rc = repo_config()
+    base = _sync_base(rc)
     return render_template("data.html", people=tree_ops.search_people(load(), ""),
                            focus=request.args.get("focus", ""), scopes=report.SCOPES, fields=report.FIELDS,
                            default_fields=report.DEFAULT_FIELDS, formats=report_formats.FORMATS,
@@ -246,8 +248,9 @@ def data_page():
                            date_orders=family_dates.ORDERS, date_formats=family_dates.FORMATS,
                            backups=backups, limit_mb=current_app.config["MAX_CONTENT_LENGTH"] // (1024 * 1024),
                            zip_limit_mb=current_app.config["MAX_ZIP_UNCOMPRESSED"] // (1024 * 1024),
-                           data_repo=data_repo.display_url(repo_url) if repo_url else "",
-                           data_repo_branch=current_app.config.get("DATA_REPO_BRANCH", ""))
+                           data_repo=data_repo.display_url(rc["url"]) if rc["url"] else "",
+                           data_repo_branch=rc["branch"], repo=rc, last_sync=base.get("time", ""),
+                           saved_repo_url=data_repo.display_url(st.load_sync("config").get("url", "")))
 
 
 @bp.get("/export")
@@ -418,16 +421,15 @@ def restore_zip():
 
 @bp.post("/backup/pull-repo")
 def pull_repo():
-    """Replace the tree (plus portraits, media and display settings) with the DATA_REPO_URL repository's copy."""
-    cfg = current_app.config
-    if not cfg.get("DATA_REPO_URL"):
+    """Replace the tree (plus portraits, media and display settings) with the data repository's copy."""
+    rc = repo_config()
+    if not rc["url"]:
         abort(404)
     st = storage()
     with tempfile.TemporaryDirectory(dir=st.tmp_dir) as tmp:
         repo = Path(tmp) / "repo"
         try:
-            data_repo.clone(cfg["DATA_REPO_URL"], repo, cfg.get("DATA_REPO_BRANCH", ""), cfg.get("DATA_REPO_SSH_KEY", ""),
-                            cfg.get("DATA_REPO_USERNAME", ""), cfg.get("DATA_REPO_PASSWORD", ""))
+            data_repo.clone(rc["url"], repo, rc["branch"], **_repo_auth(rc))
         except data_repo.DataRepoError as exc:
             log.warning("pull from data repository failed: %s", exc)
             abort(400, _("Could not pull from the data repository: {err}", err=exc))
@@ -444,14 +446,267 @@ def pull_repo():
         st.backup("pre-pull")
         for folder, path in files:
             shutil.copyfile(path, st.media_path(path.name) if folder == "media" else st.portrait_path(path.name))
-        settings_path = repo / "settings.json"
-        if settings_path.is_file() and not settings_path.is_symlink():
-            st.save_settings(Storage(repo).load_settings())
+        settings = _repo_settings(repo)
+        if settings is not None:
+            st.save_settings(settings)
         save(tree)
-    log.info("pulled the tree from the data repository %s", data_repo.display_url(cfg["DATA_REPO_URL"]))
+    log.info("pulled the tree from the data repository %s", data_repo.display_url(rc["url"]))
     flash(_("Pulled {people} people, {families} families and {media} files from the data repository.",
             people=len(tree["people"]), families=len(tree["families"]), media=len(files)))
     return redirect(url_for("data.data_page", _anchor="backup"))
+
+
+# ---------- sync with the data repository ----------
+
+_sync_lock = threading.Lock()
+
+
+def repo_config():
+    """The data repository: as saved on the Data page, otherwise from the DATA_REPO_* variables."""
+    saved, cfg = storage().load_sync("config"), current_app.config
+    if saved.get("url"):
+        rc = {"url": saved["url"], "branch": saved.get("branch", ""), "username": saved.get("username", ""),
+              "password": saved.get("token", ""), "source": "page"}
+    else:
+        rc = {"url": cfg.get("DATA_REPO_URL", ""), "branch": cfg.get("DATA_REPO_BRANCH", ""),
+              "username": cfg.get("DATA_REPO_USERNAME", ""), "password": cfg.get("DATA_REPO_PASSWORD", ""),
+              "source": "env" if cfg.get("DATA_REPO_URL") else ""}
+    rc["ssh_key"] = cfg.get("DATA_REPO_SSH_KEY", "")
+    return rc
+
+
+def _repo_auth(rc):
+    return {"ssh_key": rc["ssh_key"], "username": rc["username"], "password": rc["password"]}
+
+
+def _sync_base(rc):
+    """The copy of the last sync with this repository and branch, or {}."""
+    base = storage().load_sync("base")
+    if not rc["url"] or base.get("url") != data_repo.display_url(rc["url"]) or base.get("branch") != rc["branch"]:
+        return {}
+    return base
+
+
+def _repo_settings(repo):
+    path = repo / "settings.json"
+    if not path.is_file() or path.is_symlink():
+        return None
+    try:
+        return clean_settings(json.loads(path.read_text(encoding="utf-8")))
+    except (ValueError, UnicodeDecodeError):
+        return None
+
+
+@bp.post("/sync/settings")
+def sync_settings():
+    st = storage()
+    saved = st.load_sync("config")
+    url = request.form.get("url", "").strip()
+    if not url or url.startswith("-") or any(ch.isspace() for ch in url):
+        abort(400, _("Enter the address of the repository, e.g. https://github.com/you/family-tree.git"))
+    if saved.get("url") and url == data_repo.display_url(saved["url"]):
+        url = saved["url"]  # the page shows the address without a password; keep the stored one
+    token = request.form.get("token", "").strip()
+    if not token and data_repo.same_host(url, saved.get("url", "")):
+        token = saved.get("token", "")  # never send a saved token to a different server
+    st.save_sync("config", {"url": url, "branch": request.form.get("branch", "").strip(),
+                            "username": request.form.get("username", "").strip(), "token": token})
+    log.info("data repository set to %s", data_repo.display_url(url))
+    flash(_("Repository settings saved. Click “Sync now” to synchronize."))
+    return redirect(url_for("data.data_page", _anchor="sync"))
+
+
+@bp.post("/sync/disconnect")
+def sync_disconnect():
+    storage().clear_sync()
+    flash(_("The repository settings and the saved access token were removed from this installation."))
+    return redirect(url_for("data.data_page", _anchor="sync"))
+
+
+@bp.post("/sync")
+def sync_repo():
+    """Merge this tree with the repository's copy, upload the result and keep it here too."""
+    rc = repo_config()
+    if not rc["url"]:
+        abort(404)
+    if not _sync_lock.acquire(blocking=False):
+        flash(_("A sync is already running. Try again in a minute."))
+        return redirect(url_for("data.data_page", _anchor="sync"))
+    try:
+        return _sync(rc)
+    finally:
+        _sync_lock.release()
+
+
+def _sync(rc):
+    st = storage()
+    choices = {key[7:]: value for key, value in request.form.items()
+               if key.startswith("choice-") and value in ("local", "remote")}
+    with tempfile.TemporaryDirectory(dir=st.tmp_dir) as tmp:
+        repo = Path(tmp) / "repo"
+        try:
+            branch, head = data_repo.checkout(rc["url"], repo, rc["branch"], **_repo_auth(rc))
+        except data_repo.DataRepoError as exc:
+            log.warning("sync: cannot fetch the data repository: %s", exc)
+            abort(400, _("Could not connect to the data repository: {err}", err=exc))
+
+        local = {"tree": load(), "settings": st.load_settings()}
+        tree_path = repo / "tree.json"
+        remote_tree = None
+        if tree_path.is_file() and not tree_path.is_symlink():
+            try:
+                remote_tree = _validated_tree(tree_path.read_text(encoding="utf-8"))
+            except UnicodeDecodeError:
+                abort(400, _("The file is not UTF-8 encoded."))
+        remote_settings = _repo_settings(repo)
+        base = _sync_base(rc)
+        try:
+            base_doc = {"tree": normalize_tree(base["tree"]), "settings": clean_settings(base["settings"])}
+        except (KeyError, TypeError, ValueError):  # first sync: the display settings of the copy with a tree win
+            base_doc = {"tree": model.empty_tree(),
+                        "settings": local["settings"] if not local["tree"]["people"] else remote_settings or local["settings"]}
+        # a repository without tree.json (new, or a different layout) is treated as unchanged, never as "everything deleted"
+        remote = {"tree": remote_tree or base_doc["tree"], "settings": remote_settings or base_doc["settings"]}
+
+        merged, conflicts = sync.merge(base_doc, local, remote, choices)
+        if any(c.id not in choices for c in conflicts):
+            return render_template("sync_conflicts.html", groups=_conflict_groups(conflicts, local, remote),
+                                   repo=data_repo.display_url(rc["url"]))
+        tree, settings = normalize_tree(merged["tree"]), clean_settings(merged["settings"])
+        problems = errors(validate_tree(tree))
+        if problems:
+            abort(400, _("The combined tree would be inconsistent ({problems}). Nothing was changed; correct it in one of the copies and sync again.",
+                         problems=_first_messages(problems)))
+        to_local = _sync_files(st, repo, tree)
+        (repo / "tree.json").write_text(dumps(tree), encoding="utf-8")
+        (repo / "settings.json").write_text(dumps(settings), encoding="utf-8")
+        message = f"Update family tree: {len(tree['people'])} people, {len(tree['families'])} families"
+        try:
+            commit = data_repo.commit_and_push(repo, rc["url"], branch, message, session.get("user") or "myGenTree",
+                                               **_repo_auth(rc)) or head
+        except data_repo.PushRejected:
+            abort(400, _("Someone changed the repository while this sync was running. Nothing was changed here; click “Sync now” again."))
+        except data_repo.DataRepoError as exc:
+            log.warning("sync: cannot push to the data repository: %s", exc)
+            abort(400, _("Could not upload to the data repository: {err}. Check that the access token is allowed to write to it.", err=exc))
+        for src, dest in to_local:
+            shutil.copyfile(src, dest)
+
+    received, sent = sync.changed_records(local["tree"], tree), sync.changed_records(remote["tree"], tree)
+    pushed = tree
+    current = load()
+    if current != local["tree"]:  # edited while syncing: keep those edits on top of the synced tree
+        tree = normalize_tree(sync.merge({"tree": local["tree"]}, {"tree": current}, {"tree": tree})[0]["tree"])
+    if tree != current:
+        st.backup("pre-sync")
+        save(tree)
+    if settings != st.load_settings():
+        st.save_settings(settings)
+    st.save_sync("base", {"url": data_repo.display_url(rc["url"]), "branch": rc["branch"], "commit": commit,
+                          "time": datetime.now().strftime("%Y-%m-%d %H:%M"), "tree": pushed, "settings": settings})
+    log.info("synced with the data repository %s: %d records received, %d sent", data_repo.display_url(rc["url"]), received, sent)
+    if received or sent or settings != local["settings"]:
+        flash(_("Synchronized: {received} records updated here, {sent} sent to the repository.", received=received, sent=sent))
+    else:
+        flash(_("Everything was already in sync."))
+    return redirect(url_for("data.data_page", _anchor="sync"))
+
+
+def _sync_files(st, repo, tree):
+    """Make the repository's portraits/ and media/ hold exactly the files the tree uses (this copy's
+    file wins when both have one); returns (repository file, local path) pairs missing here."""
+    needed = {("portraits", p["portrait"]) for p in tree["people"].values() if p["portrait"]}
+    needed |= {("media", m["path"]) for m in tree["media"].values() if m["path"]}
+    for folder in ("portraits", "media"):
+        (repo / folder).mkdir(exist_ok=True)
+        for path in (repo / folder).iterdir():
+            if (folder, path.name) in needed and path.is_file() and not path.is_symlink():
+                continue
+            if path.is_dir() and not path.is_symlink():
+                shutil.rmtree(path)
+            else:
+                path.unlink()
+    to_local = []
+    for folder, filename in sorted(needed):
+        try:
+            mine = st.portrait_path(filename) if folder == "portraits" else st.media_path(filename)
+        except ValueError:
+            continue
+        theirs = repo / folder / filename
+        if mine.is_file():
+            shutil.copyfile(mine, theirs)
+        elif theirs.is_file():
+            to_local.append((theirs, mine))
+    return to_local
+
+
+SYNC_FIELD_LABELS = {
+    **dict(f for f in merge.FIELDS if "." not in f[0]),
+    "alternative_names": "Other names", "events": "Events", "media": "Files", "portrait": "Portrait",
+    "portrait_crop": "Portrait", "living": "Living", "partners": "Partners", "children": "Children",
+    "title": "Title", "path": "File", "mime_type": "Type", "relation": "Relation", "date": "Date", "place": "Place",
+    "description": "Description", "type": "Type", "gedcom_id": "GEDCOM", "gedcom_extra": "GEDCOM",
+    "gedcom_unknown_records": "GEDCOM", "start_person": "Start person (the tree opens on them)",
+    "life_status": "Life status on profiles, lists and tree cards", "date_format": "Date format",
+}
+
+
+def _conflict_groups(conflicts, local, remote):
+    """Conflicts for the page: [(record label, [(id, field label, this copy's value, repository's value, choice)])]."""
+    groups = {}
+    for c in conflicts:
+        record, field = _describe(c.path, local, remote)
+        groups.setdefault(record, []).append((c.id, field, _shown(c.path, c.local), _shown(c.path, c.remote), c.choice))
+    return list(groups.items())
+
+
+def _record(local, remote, coll, rid):
+    return local["tree"][coll].get(rid) or remote["tree"][coll].get(rid) or {}
+
+
+def _record_label(local, remote, coll, rid):
+    rec = _record(local, remote, coll, rid)
+    if coll == "people":
+        return name(rec) if rec else rid
+    if coll == "families":
+        partners = [name(_record(local, remote, "people", p)) for p in rec.get("partners", [])]
+        return _("Family") + (": " + " + ".join(partners) if partners else "")
+    return _("File") + ": " + (rec.get("title") or rec.get("path") or rid)
+
+
+def _describe(path, local, remote):
+    if path[0] == "settings":
+        return _("Settings"), _(SYNC_FIELD_LABELS.get(path[1], path[1]))
+    if len(path) < 3:
+        return _("Tree options"), _(SYNC_FIELD_LABELS.get(path[-1], path[-1]))
+    coll, rid, rest = path[1], path[2], path[3:]
+    words = []
+    for i, part in enumerate(rest):
+        if i and rest[i - 1] == "events":
+            words.append(_(model.EVENT_LABELS[part]) if part in model.EVENT_LABELS else _("Event"))
+        elif i and rest[i - 1] == "children":
+            words.append(_record_label(local, remote, "people", part))
+        elif not part.startswith("="):
+            words.append(_(SYNC_FIELD_LABELS.get(part, part)))
+    return _record_label(local, remote, coll, rid), " · ".join(words) or _("Whole record")
+
+
+def _shown(path, value):
+    if value is None:
+        return _("(removed)")
+    if isinstance(value, bool):
+        return _("yes") if value else _("no")
+    if isinstance(value, str):
+        if not value.strip():
+            return _("(empty)")
+        return _(model.SEX_LABELS[value]) if path[-1] == "sex" and value in model.SEX_LABELS else value
+    if isinstance(value, dict) and len(path) == 3:
+        return _("kept, with changes")
+    if isinstance(value, dict) and "type" in value:
+        return ", ".join(v for v in (value.get("date"), value.get("place"), value.get("description")) if v) or _("(empty)")
+    if isinstance(value, list) and all(isinstance(v, str) for v in value):
+        return ", ".join(value) or _("(empty)")
+    return json.dumps(value, ensure_ascii=False)
 
 
 def _safe_member_name(name):

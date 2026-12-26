@@ -1,0 +1,33 @@
+{% extends "base.html" %}
+{% from "_macros.html" import csrf %}
+{% block title %}{{ _("Sync with a repository") }}{% endblock %}
+{% block content %}
+<div class="page-head">
+  <div><p class="eyebrow">{{ _("Sync with a repository") }}</p><h1>{{ _("Choose which version to keep") }}</h1></div>
+</div>
+<form method="post" action="{{ url_for('data.sync_repo') }}" class="stack" id="sync-form">
+  {{ csrf() }}
+  <p class="lede">{{ _("These details were changed both here and in the repository ({repo}), in different ways. Everything else has been combined automatically. Pick the version to keep for each one; nothing is saved until you continue.", repo=repo) }}</p>
+  {% for record, rows in groups %}
+  <section class="card">
+    <h2>{{ record }}</h2>
+    <table class="ledger compact">
+      <thead><tr><th>{{ _("Detail") }}</th><th>{{ _("This copy") }}</th><th>{{ _("Repository") }}</th></tr></thead>
+      <tbody>
+      {% for cid, field, mine, theirs, choice in rows %}
+        <tr>
+          <th scope="row">{{ field }}</th>
+          <td><label class="check"><input type="radio" name="choice-{{ cid }}" value="local" {% if choice == 'local' %}checked{% endif %}> {{ mine }}</label></td>
+          <td><label class="check"><input type="radio" name="choice-{{ cid }}" value="remote" {% if choice == 'remote' %}checked{% endif %}> {{ theirs }}</label></td>
+        </tr>
+      {% endfor %}
+      </tbody>
+    </table>
+  </section>
+  {% endfor %}
+  <div class="actions sticky-actions">
+    <button class="btn btn-primary" type="submit">{{ _("Continue sync") }}</button>
+    <a class="btn btn-ghost" href="{{ url_for('data.data_page', _anchor='sync') }}">{{ _("Cancel") }}</a>
+  </div>
+</form>
+{% endblock %}

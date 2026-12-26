@@ -643,3 +643,56 @@ def test_data_repo_credentials_stay_out_of_args_and_messages(monkeypatch):
     assert seen["env"]["GIT_CONFIG_VALUE_0"] == "Authorization: Basic dTp0b2s="
     assert "tok" not in " ".join(seen["cmd"][:-2]) and "--branch" in seen["cmd"]
     assert "BatchMode=yes" in seen["env"]["GIT_SSH_COMMAND"]
+
+
+def test_sync_merge_combines_edits_to_different_details():
+    import copy
+    from mygentree import sync
+    base_tree, gp, p, c = make_tree()
+    base = {"tree": base_tree, "settings": {"date_format": "iso"}}
+    local, remote = copy.deepcopy(base), copy.deepcopy(base)
+    local["tree"]["people"][c["id"]]["events"][0]["date"] = "13 MAR 1980"     # same event, different details
+    remote["tree"]["people"][c["id"]]["events"][0]["place"] = "Town"
+    local["tree"]["people"][p["id"]]["notes"] = "local note"
+    remote["tree"]["people"][p["id"]]["surname"] = "Remote"
+    new_local, new_remote = model.new_person(given_names="L"), model.new_person(given_names="R")
+    local["tree"]["people"][new_local["id"]] = new_local
+    remote["tree"]["people"][new_remote["id"]] = new_remote
+    remote["tree"]["people"][p["id"]]["alternative_names"] = ["Alias"]
+    tree_ops.delete_person(remote["tree"], gp["id"])
+    remote["settings"]["date_format"] = "text"
+
+    merged, conflicts = sync.merge(base, local, remote)
+    t = merged["tree"]
+    assert conflicts == []
+    assert t["people"][c["id"]]["events"][0] == {**c["events"][0], "date": "13 MAR 1980", "place": "Town"}
+    assert t["people"][p["id"]]["notes"] == "local note" and t["people"][p["id"]]["surname"] == "Remote"
+    assert t["people"][p["id"]]["alternative_names"] == ["Alias"]
+    assert {new_local["id"], new_remote["id"]} <= set(t["people"]) and gp["id"] not in t["people"]
+    assert merged["settings"]["date_format"] == "text"
+    assert not errors(validate_tree(t))
+
+
+def test_sync_merge_conflicts_follow_choices_and_repair_references():
+    import copy
+    from mygentree import sync
+    base_tree, gp, p, c = make_tree()
+    base = {"tree": base_tree, "settings": {}}
+    local, remote = copy.deepcopy(base), copy.deepcopy(base)
+    local["tree"]["people"][p["id"]]["given_names"] = "Mine"
+    remote["tree"]["people"][p["id"]]["given_names"] = "Theirs"
+    # remote deletes the grandparent; here the grandparent gets a new partner
+    tree_ops.delete_person(remote["tree"], gp["id"])
+    spouse = model.new_person(given_names="Spouse")
+    local["tree"]["people"][spouse["id"]] = spouse
+    tree_ops.find_or_create_family(local["tree"], [gp["id"], spouse["id"]])
+
+    merged, conflicts = sync.merge(base, local, remote)
+    assert [c.path for c in conflicts] == [("tree", "people", p["id"], "given_names")]
+    assert conflicts[0].local == "Mine" and conflicts[0].remote == "Theirs"
+    assert merged["tree"]["people"][p["id"]]["given_names"] == "Mine"  # default: this copy
+    # the grandparent is still needed by the new family, so it comes back
+    assert gp["id"] in merged["tree"]["people"] and not errors(validate_tree(merged["tree"]))
+
+    merged, _ = sync.merge(base, local, remote, {conflicts[0].id: "remote"})
+    assert merged["tree"]["people"][p["id"]]["given_names"] == "Theirs"

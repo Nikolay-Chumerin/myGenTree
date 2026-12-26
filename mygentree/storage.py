@@ -31,6 +31,8 @@ class Storage:
         self.portrait_dir = self.data_dir / "portraits"
         self.backup_dir = self.data_dir / "backups"
         self.tmp_dir = self.data_dir / "tmp"
+        # sync with a data repository: config.json (credentials; never synced) and base.json (copy after the last sync)
+        self.sync_dir = self.data_dir / "sync"
         for d in (self.data_dir, self.media_dir, self.portrait_dir, self.backup_dir, self.tmp_dir):
             d.mkdir(parents=True, exist_ok=True)
 
@@ -51,13 +53,26 @@ class Storage:
             stored = json.loads(self.settings_path.read_text(encoding="utf-8"))
         except (OSError, ValueError):
             stored = {}
-        if not isinstance(stored, dict):
-            stored = {}
-        return {key: stored[key] if stored.get(key) in allowed else default
-                for key, (allowed, default) in SETTINGS.items()}
+        return clean_settings(stored)
 
     def save_settings(self, settings):
         self._write_atomic(self.settings_path, dumps(settings))
+
+    def load_sync(self, name):
+        """``sync/<name>.json`` as a dict; {} when missing or unreadable."""
+        try:
+            data = json.loads((self.sync_dir / f"{name}.json").read_text(encoding="utf-8"))
+        except (OSError, ValueError):
+            return {}
+        return data if isinstance(data, dict) else {}
+
+    def save_sync(self, name, data):
+        self.sync_dir.mkdir(exist_ok=True)
+        self._write_atomic(self.sync_dir / f"{name}.json", dumps(data))  # mkstemp: readable by the owner only
+
+    def clear_sync(self):
+        for name in ("config", "base"):
+            (self.sync_dir / f"{name}.json").unlink(missing_ok=True)
 
     def _write_atomic(self, path, data):
         with _write_lock:
@@ -104,6 +119,14 @@ class Storage:
             n += 1
             candidate = f"{stem}-{n}.{ext}"
         return candidate
+
+
+def clean_settings(stored):
+    """Display settings from a parsed settings.json; unknown keys and invalid values fall back to the defaults."""
+    if not isinstance(stored, dict):
+        stored = {}
+    return {key: stored[key] if stored.get(key) in allowed else default
+            for key, (allowed, default) in SETTINGS.items()}
 
 
 def extension(filename):

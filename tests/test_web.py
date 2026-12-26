@@ -1008,3 +1008,77 @@ def test_pull_from_data_repo(app, client, tmp_path):
     app.config.update(DATA_REPO_URL=str(tmp_path / "missing"))
     r = client.post("/backup/pull-repo", data={"csrf_token": client.tok})
     assert r.status_code == 400 and b"Could not pull" in r.data
+
+
+def test_two_way_sync_with_data_repo(app, client, tmp_path):
+    import subprocess
+    bare = tmp_path / "remote.git"
+    subprocess.run(["git", "init", "-q", "--bare", str(bare)], check=True)
+    git_id = ["-c", "user.name=t", "-c", "user.email=t@t"]
+
+    def other_machine(edit):
+        work = tmp_path / "other"
+        subprocess.run(["git", "clone", "-q", str(bare), str(work)], check=True)
+        tree = json.loads((work / "tree.json").read_text(encoding="utf-8"))
+        edit(tree, work)
+        (work / "tree.json").write_text(dumps(tree), encoding="utf-8")
+        subprocess.run(["git", "-C", str(work), *git_id, "add", "-A"], check=True)
+        subprocess.run(["git", "-C", str(work), *git_id, "commit", "-qm", "edit"], check=True)
+        subprocess.run(["git", "-C", str(work), "push", "-q"], check=True)
+        subprocess.run(["rm", "-rf", str(work)], check=True)
+
+    tree, gp, p, c = seeded(app)
+    st = storage_of(app)
+    (st.portrait_dir / "p.jpg").write_bytes(b"jpg")
+    tree["people"][p["id"]]["portrait"] = "p.jpg"
+    st.save(tree)
+    assert b'action="/sync"' not in client.get("/data").data
+    assert post(client, "/sync/settings", url=str(bare), token="secret-token").status_code == 302
+    page = client.get("/data").get_data(as_text=True)
+    assert 'action="/sync"' in page and "secret-token" not in page
+    post(client, "/sync/settings", url=str(bare), branch="")  # token left empty: the saved one is kept
+    assert st.load_sync("config")["token"] == "secret-token"
+
+    # first sync into the empty repository uploads this tree and its portrait
+    r = client.post("/sync", data={"csrf_token": client.tok}, follow_redirects=True)
+    assert r.status_code == 200 and b"Synchronized" in r.data
+
+    # elsewhere: another detail of the same person, a new portrait and a new person
+    newcomer = model.new_person(given_names="Remote", surname="Newcomer", portrait="n.jpg")
+
+    def remote_edit(t, work):
+        t["people"][p["id"]]["notes"] = "from elsewhere"
+        t["people"][newcomer["id"]] = newcomer
+        (work / "portraits" / "n.jpg").write_bytes(b"new")
+    other_machine(remote_edit)
+    local = st.load()
+    local["people"][p["id"]]["surname"] = "Here"
+    st.save(local)
+    r = client.post("/sync", data={"csrf_token": client.tok}, follow_redirects=True)
+    assert b"Synchronized: 2 records updated here, 1 sent" in r.data
+    person = st.load()["people"][p["id"]]
+    assert person["surname"] == "Here" and person["notes"] == "from elsewhere"
+    assert (st.portrait_dir / "n.jpg").read_bytes() == b"new"
+    assert any(b.name.endswith("-pre-sync.json") for b in st.list_backups())
+    pushed = subprocess.run(["git", f"--git-dir={bare}", "show", "HEAD:tree.json"], capture_output=True, text=True, check=True).stdout
+    assert json.loads(pushed)["people"][p["id"]]["surname"] == "Here"
+    r = client.post("/sync", data={"csrf_token": client.tok}, follow_redirects=True)
+    assert b"Everything was already in sync" in r.data
+
+    # the same detail changed in both places: the user picks
+    other_machine(lambda t, work: t["people"][c["id"]].update(given_names="Theirs"))
+    local = st.load()
+    local["people"][c["id"]]["given_names"] = "Mine"
+    st.save(local)
+    r = client.post("/sync", data={"csrf_token": client.tok})
+    page = r.get_data(as_text=True)
+    assert r.status_code == 200 and "Choose which version to keep" in page and "Theirs" in page
+    assert st.load()["people"][c["id"]]["given_names"] == "Mine"  # nothing saved yet
+    choice = re.search(r'name="(choice-[0-9a-f]+)" value="remote"', page).group(1)
+    r = client.post("/sync", data={"csrf_token": client.tok, choice: "remote"}, follow_redirects=True)
+    assert b"Synchronized" in r.data and st.load()["people"][c["id"]]["given_names"] == "Theirs"
+
+    post(client, "/sync/settings", url="https://elsewhere.example/r.git")  # another server never gets the token
+    assert st.load_sync("config")["token"] == ""
+    assert post(client, "/sync/disconnect").status_code == 302
+    assert not (st.sync_dir / "config.json").exists() and b'action="/sync"' not in client.get("/data").data

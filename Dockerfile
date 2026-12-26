@@ -10,7 +10,7 @@ ENV PYTHONDONTWRITEBYTECODE=1 \
 
 WORKDIR /app
 
-# Unicode (incl. Cyrillic) TrueType font for PDF reports; git + ssh for *Pull from data repository*
+# Unicode (incl. Cyrillic) TrueType font for PDF reports; git + ssh for *Pull from data repository* and *Sync*
 RUN apt-get update \
  && apt-get install -y --no-install-recommends fonts-dejavu-core git openssh-client \
  && rm -rf /var/lib/apt/lists/*
