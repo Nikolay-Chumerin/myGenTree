@@ -18,11 +18,11 @@ from flask import (Blueprint, Response, abort, current_app, flash, redirect, ren
 from . import __version__, data_repo, family_dates, gedcom, merge, model, report, report_formats, sync, tree_ops
 from . import credentials as credentials_mod
 from .auth import local_url
-from .forms import clean, uploaded_file
+from .forms import checked_sex, clean, required_file, uploaded_file
 from .i18n import _, current_lang, date_words, prefer_native
 from .storage import SETTINGS, clean_settings, dumps, normalize_tree, safe_name
 from .validation import errors, validate_tree
-from .views_people import get_or_404, load, name, remove_media_file, save, storage
+from .views_people import get_or_404, load, name, remove_media_file, save, storage, stored_file
 
 bp = Blueprint("data", __name__)
 log = logging.getLogger("mygentree.data")
@@ -35,8 +35,30 @@ TOKEN_RE = re.compile(r"^[0-9a-f]{32}$")
 SAMPLE_PATH = Path(__file__).resolve().parent / "sample_tree.json"
 
 
-def _stamp():
-    return datetime.now(timezone.utc).strftime("%Y%m%d-%H%M%S")
+def _download_name(kind, ext):
+    """mygentree-<kind>-<UTC timestamp>.<ext>"""
+    return f"mygentree-{kind}-{datetime.now(timezone.utc).strftime('%Y%m%d-%H%M%S')}.{ext}"
+
+
+def _download(body, mimetype, kind, ext):
+    return Response(body, mimetype=mimetype,
+                    headers={"Content-Disposition": f'attachment; filename="{_download_name(kind, ext)}"'})
+
+
+def _to_data_page(anchor):
+    """Redirect to a section of the Data page, keeping the query (e.g. the chosen focus person)."""
+    return redirect(url_for("data.data_page", **request.args, _anchor=anchor))
+
+
+def _scope_and_focus(tree, scopes):
+    """The posted scope and focus person (None for "all"); 400/404 when they are invalid."""
+    scope, focus = request.form.get("scope", "all"), request.form.get("focus", "")
+    if scope not in scopes:
+        abort(400, "bad scope")
+    if scope == "all":
+        return scope, None
+    get_or_404(tree, "people", focus)
+    return scope, focus
 
 
 # ---------- media ----------
@@ -65,9 +87,7 @@ def media_upload():
 def media_file(mid):
     tree = load()
     media = get_or_404(tree, "media", mid)
-    try:
-        storage().media_path(media["path"])
-    except ValueError:
+    if not stored_file("media", media["path"]):
         abort(404)
     return send_from_directory(storage().media_dir, media["path"], mimetype=media["mime_type"] or None)
 
@@ -88,10 +108,8 @@ def media_delete(mid):
 @bp.route("/gedcom/import", methods=["GET", "POST"])
 def gedcom_import():
     if request.method == "GET":
-        return redirect(url_for("data.data_page", _anchor="import"))
-    file = request.files.get("file")
-    if not file or not file.filename:
-        abort(400, _("No file selected."))
+        return _to_data_page("import")
+    file = required_file(request.files)
     raw = file.read()
     try:
         text = raw.decode("utf-8-sig")
@@ -218,9 +236,7 @@ def merge_apply(token):
             if key not in request.form:
                 continue
             value = clean(request.form[key], 20000 if field == "notes" else 200)
-            if field == "sex" and value not in model.SEX_VALUES:
-                abort(400, "invalid sex value")
-            values[(imp["id"], field)] = value
+            values[(imp["id"], field)] = checked_sex(value) if field == "sex" else value
     tree = merge.merge_trees(existing, state["imported"], state["matches"], values)
     problems = errors(validate_tree(tree))
     if problems:
@@ -257,81 +273,67 @@ def data_page():
 
 @bp.get("/export")
 def export_page():
-    return redirect(url_for("data.data_page", **request.args, _anchor="export"))
+    return _to_data_page("export")
 
 
 @bp.route("/gedcom/export", methods=["GET", "POST"])
 def gedcom_export():
     if request.method == "GET":
-        return redirect(url_for("data.data_page", **request.args, _anchor="export"))
+        return _to_data_page("export")
     tree = load()
-    scope = request.form.get("scope", "all")
-    focus = request.form.get("focus", "")
-    if scope not in ("all", "ancestors", "descendants"):
-        abort(400, "bad scope")
-    if scope != "all":
-        get_or_404(tree, "people", focus)
-    text = gedcom.export_gedcom(tree, scope, focus or None, app_version=__version__)
-    return Response(text, mimetype="text/plain; charset=utf-8",
-                    headers={"Content-Disposition": f'attachment; filename="mygentree-{scope}-{_stamp()}.ged"'})
+    scope, focus = _scope_and_focus(tree, ("all", "ancestors", "descendants"))
+    text = gedcom.export_gedcom(tree, scope, focus, app_version=__version__)
+    return _download(text, "text/plain; charset=utf-8", scope, "ged")
 
 
 @bp.route("/report", methods=["GET", "POST"])
 def report_export():
     if request.method == "GET":
-        return redirect(url_for("data.data_page", **request.args, _anchor="export"))
+        return _to_data_page("export")
     tree = load()
     form = request.form
-    scope, fmt, focus = form.get("scope", "all"), form.get("format", "html"), form.get("focus", "")
-    fields = form.getlist("fields")
-    if scope not in report.SCOPES or fmt not in report_formats.FORMATS or not set(fields) <= set(report.FIELDS):
+    scope, focus = _scope_and_focus(tree, report.SCOPES)
+    fmt, fields = form.get("format", "html"), form.getlist("fields")
+    if fmt not in report_formats.FORMATS or not set(fields) <= set(report.FIELDS):
         abort(400, "bad report options")
-    if scope != "all":
-        get_or_404(tree, "people", focus)
     depth_text = form.get("depth", "").strip()
     if depth_text and not (depth_text.isdigit() and int(depth_text) <= report.MAX_DEPTH):
         abort(400, _("Generations must be a number from 0 to {n}.", n=report.MAX_DEPTH))
-    built = report.build_report(tree, scope, focus or None, int(depth_text) if depth_text else None, fields,
+    built = report.build_report(tree, scope, focus, int(depth_text) if depth_text else None, fields,
                                 t=_, native=prefer_native(), words=date_words(), lang=current_lang())
     try:
         body = report_formats.render(built, fmt, current_lang())
     except report_formats.FontMissing:
         abort(400, _("No Unicode TrueType font found for PDF; set PDF_FONT or choose another format."))
     ext, mime = report_formats.FORMATS[fmt]
-    return Response(body, mimetype=mime,
-                    headers={"Content-Disposition": f'attachment; filename="mygentree-report-{scope}-{_stamp()}.{ext}"'})
+    return _download(body, mime, f"report-{scope}", ext)
 
 
 @bp.post("/export/dates")
 def dates_export():
     tree = load()
     form = request.form
-    scope, fmt, focus = form.get("scope", "all"), form.get("format", "txt"), form.get("focus", "")
-    order, types = form.get("order", "chronological"), form.getlist("types")
-    if (scope not in report.SCOPES or fmt not in family_dates.FORMATS or order not in family_dates.ORDERS
+    scope, focus = _scope_and_focus(tree, report.SCOPES)
+    fmt, order, types = form.get("format", "txt"), form.get("order", "chronological"), form.getlist("types")
+    if (fmt not in family_dates.FORMATS or order not in family_dates.ORDERS
             or not types or not set(types) <= set(family_dates.EVENT_TYPES)):
         abort(400, "bad dates export options")
-    if scope != "all":
-        get_or_404(tree, "people", focus)
-    dates = family_dates.collect(tree, scope, focus or None, types, order, t=_, native=prefer_native(),
+    dates = family_dates.collect(tree, scope, focus, types, order, t=_, native=prefer_native(),
                                  words=date_words())
     ext, mime = family_dates.FORMATS[fmt]
-    return Response(family_dates.render(dates, fmt, t=_), mimetype=mime,
-                    headers={"Content-Disposition": f'attachment; filename="mygentree-dates-{scope}-{_stamp()}.{ext}"'})
+    return _download(family_dates.render(dates, fmt, t=_), mime, f"dates-{scope}", ext)
 
 
 # ---------- backup / restore ----------
 
 @bp.get("/backup")
 def backup_page():
-    return redirect(url_for("data.data_page", _anchor="backup"))
+    return _to_data_page("backup")
 
 
 @bp.get("/backup/tree.json")
 def download_json():
-    tree = load()
-    return Response(dumps(tree), mimetype="application/json",
-                    headers={"Content-Disposition": f'attachment; filename="mygentree-{_stamp()}.json"'})
+    return _download(dumps(load()), "application/json", "tree", "json")
 
 
 @bp.get("/backup/archive.zip")
@@ -347,12 +349,17 @@ def download_zip():
                     zf.write(path, f"{folder.name}/{path.name}")
     tmp.seek(0)
     return send_file(tmp, mimetype="application/zip", as_attachment=True,
-                     download_name=f"mygentree-backup-{_stamp()}.zip")
+                     download_name=_download_name("backup", "zip"))
 
 
 def _validated_tree(data):
+    """The tree in JSON ``data`` (UTF-8 bytes), normalized and validated; 400 when it is not usable."""
     try:
-        tree = normalize_tree(json.loads(data))
+        text = data.decode("utf-8")
+    except UnicodeDecodeError:
+        abort(400, _("The file is not UTF-8 encoded."))
+    try:
+        tree = normalize_tree(json.loads(text))
     except (ValueError, TypeError) as exc:
         abort(400, _("Not a valid myGenTree JSON file: {err}", err=exc))
     problems = errors(validate_tree(tree))
@@ -363,27 +370,17 @@ def _validated_tree(data):
 
 @bp.post("/backup/restore-json")
 def restore_json():
-    file = request.files.get("file")
-    if not file or not file.filename:
-        abort(400, _("No file selected."))
-    try:
-        text = file.read().decode("utf-8")
-    except UnicodeDecodeError:
-        abort(400, _("The file is not UTF-8 encoded."))
-    tree = _validated_tree(text)
+    tree = _validated_tree(required_file(request.files).read())
     storage().backup("pre-restore")
     save(tree)
     flash(_("Restored {people} people and {families} families from JSON.", people=len(tree["people"]), families=len(tree["families"])))
-    return redirect(url_for("data.data_page", _anchor="backup"))
+    return _to_data_page("backup")
 
 
 @bp.post("/backup/restore-zip")
 def restore_zip():
     st = storage()
-    file = request.files.get("file")
-    if not file or not file.filename:
-        abort(400, _("No file selected."))
-    buf = io.BytesIO(file.read())
+    buf = io.BytesIO(required_file(request.files).read())
     try:
         zf = zipfile.ZipFile(buf)
     except zipfile.BadZipFile:
@@ -406,10 +403,7 @@ def restore_zip():
             abort(400, _("Unsafe or unexpected entry in archive: {name}", name=repr(name)))
     if tree_member is None:
         abort(400, _("Archive does not contain tree.json."))
-    try:
-        tree = _validated_tree(zf.read(tree_member).decode("utf-8"))
-    except UnicodeDecodeError:
-        abort(400, _("The file is not UTF-8 encoded."))
+    tree = _validated_tree(zf.read(tree_member))
     st.backup("pre-restore")
     for info in media_members:
         folder, member = info.filename.split("/", 1)
@@ -417,7 +411,7 @@ def restore_zip():
             shutil.copyfileobj(src, dst)
     save(tree)
     flash(_("Restored {people} people, {families} families and {media} media files.", people=len(tree["people"]), families=len(tree["families"]), media=len(media_members)))
-    return redirect(url_for("data.data_page", _anchor="backup"))
+    return _to_data_page("backup")
 
 
 @bp.post("/backup/pull-repo")
@@ -434,13 +428,10 @@ def pull_repo():
         except data_repo.DataRepoError as exc:
             log.warning("pull from data repository failed: %s", exc)
             abort(400, _("Could not pull from the data repository: {err}", err=exc))
-        tree_path = repo / "tree.json"
-        if not tree_path.is_file() or tree_path.is_symlink():
+        data = _repo_file(repo, "tree.json")
+        if data is None:
             abort(400, _("The data repository does not contain tree.json."))
-        try:
-            tree = _validated_tree(tree_path.read_text(encoding="utf-8"))
-        except UnicodeDecodeError:
-            abort(400, _("The file is not UTF-8 encoded."))
+        tree = _validated_tree(data)
         files = [(folder, path) for folder in ("media", "portraits") if (repo / folder).is_dir()
                  for path in sorted((repo / folder).iterdir())
                  if path.is_file() and not path.is_symlink() and safe_name(path.name)]
@@ -454,7 +445,7 @@ def pull_repo():
     log.info("pulled the tree from the data repository %s", data_repo.display_url(rc["url"]))
     flash(_("Pulled {people} people, {families} families and {media} files from the data repository.",
             people=len(tree["people"]), families=len(tree["families"]), media=len(files)))
-    return redirect(url_for("data.data_page", _anchor="backup"))
+    return _to_data_page("backup")
 
 
 # ---------- sync with the data repository ----------
@@ -509,13 +500,16 @@ def _sync_base(rc):
     return base
 
 
+def _repo_file(repo, name):
+    """Contents of a regular file in the checked-out repository, or None (symlinks are ignored)."""
+    path = repo / name
+    return path.read_bytes() if path.is_file() and not path.is_symlink() else None
+
+
 def _repo_settings(repo):
-    path = repo / "settings.json"
-    if not path.is_file() or path.is_symlink():
-        return None
     try:
-        return clean_settings(json.loads(path.read_text(encoding="utf-8")))
-    except (ValueError, UnicodeDecodeError):
+        return clean_settings(json.loads(_repo_file(repo, "settings.json")))
+    except (TypeError, ValueError):  # missing, not UTF-8 or not JSON
         return None
 
 
@@ -539,7 +533,7 @@ def sync_settings():
     st.save_sync("config", {"url": url, "branch": request.form.get("branch", "").strip(), "username": username})
     log.info("data repository set to %s", data_repo.display_url(url))
     flash(_("Repository settings saved. Click “Sync now” to synchronize."))
-    return redirect(url_for("data.data_page", _anchor="sync"))
+    return _to_data_page("sync")
 
 
 @bp.post("/sync/disconnect")
@@ -549,7 +543,7 @@ def sync_disconnect():
         credentials().delete(saved["url"])
     storage().clear_sync()
     flash(_("The repository settings and the saved access token were removed from this installation."))
-    return redirect(url_for("data.data_page", _anchor="sync"))
+    return _to_data_page("sync")
 
 
 @bp.post("/sync")
@@ -560,7 +554,7 @@ def sync_repo():
         abort(404)
     if not _sync_lock.acquire(blocking=False):
         flash(_("A sync is already running. Try again in a minute."))
-        return redirect(url_for("data.data_page", _anchor="sync"))
+        return _to_data_page("sync")
     try:
         return _sync(rc)
     finally:
@@ -580,13 +574,8 @@ def _sync(rc):
             abort(400, _("Could not connect to the data repository: {err}", err=exc))
 
         local = {"tree": load(), "settings": st.load_settings()}
-        tree_path = repo / "tree.json"
-        remote_tree = None
-        if tree_path.is_file() and not tree_path.is_symlink():
-            try:
-                remote_tree = _validated_tree(tree_path.read_text(encoding="utf-8"))
-            except UnicodeDecodeError:
-                abort(400, _("The file is not UTF-8 encoded."))
+        data = _repo_file(repo, "tree.json")
+        remote_tree = _validated_tree(data) if data is not None else None
         remote_settings = _repo_settings(repo)
         base = _sync_base(rc)
         try:
@@ -638,7 +627,7 @@ def _sync(rc):
         flash(_("Synchronized: {received} records updated here, {sent} sent to the repository.", received=received, sent=sent))
     else:
         flash(_("Everything was already in sync."))
-    return redirect(url_for("data.data_page", _anchor="sync"))
+    return _to_data_page("sync")
 
 
 def _sync_files(st, repo, tree):
@@ -657,9 +646,8 @@ def _sync_files(st, repo, tree):
                 path.unlink()
     to_local = []
     for folder, filename in sorted(needed):
-        try:
-            mine = st.path_in(folder, filename)
-        except ValueError:
+        mine = stored_file(folder, filename)
+        if not mine:
             continue
         theirs = repo / folder / filename
         if mine.is_file():
@@ -802,7 +790,7 @@ def change_data_dir():
 def load_sample():
     if not SAMPLE_PATH.exists():
         abort(404)
-    tree = _validated_tree(SAMPLE_PATH.read_text(encoding="utf-8"))
+    tree = _validated_tree(SAMPLE_PATH.read_bytes())
     storage().backup("pre-sample")
     save(tree)
     flash(_("Sample tree loaded. Your previous tree was backed up."))

@@ -10,18 +10,30 @@ def clean(value, limit=2000):
     return (value or "").strip()[:limit]
 
 
-def uploaded_file(files, allowed):
-    """The request's ``file`` upload and its extension; 400 unless the extension is in ``allowed``
-    (extension -> MIME type) and the browser-reported type agrees with it."""
+def required_file(files):
+    """The request's ``file`` upload; 400 when none was chosen."""
     file = files.get("file")
     if not file or not file.filename:
         abort(400, i18n._("No file selected."))
+    return file
+
+
+def uploaded_file(files, allowed):
+    """The request's ``file`` upload and its extension; 400 unless the extension is in ``allowed``
+    (extension -> MIME type) and the browser-reported type agrees with it."""
+    file = required_file(files)
     ext = extension(file.filename)
     if ext not in allowed:
         abort(400, i18n._("File type not allowed. Allowed: {types}.", types=", ".join(sorted(allowed))))
     if file.mimetype and file.mimetype != allowed[ext]:
         abort(400, i18n._("File content type {mime} does not match the .{ext} extension.", mime=file.mimetype, ext=ext))
     return file, ext
+
+
+def checked_sex(value):
+    if value not in model.SEX_VALUES:
+        abort(400, "invalid sex value")
+    return value
 
 
 def parse_events(form, allowed_types):
@@ -49,10 +61,7 @@ def apply_person_form(person, form):
     person["native_surname"] = clean(form.get("native_surname"), 200)
     person["birth_surname"] = clean(form.get("birth_surname"), 200)
     person["alternative_names"] = [clean(x, 200) for x in (form.get("alternative_names") or "").splitlines() if x.strip()]
-    sex = clean(form.get("sex"), 1)
-    if sex not in model.SEX_VALUES:
-        abort(400, "invalid sex value")
-    person["sex"] = sex
+    person["sex"] = checked_sex(clean(form.get("sex"), 1))
     status = form.get("status") or "unknown"
     if status not in ("living", "deceased", "unknown"):
         abort(400, "invalid status value")

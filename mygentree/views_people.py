@@ -42,21 +42,26 @@ def get_or_404(tree, coll, rid):
     return rec
 
 
+def stored_file(folder, filename):
+    """Path of ``filename`` in the "media" or "portraits" folder, or None for an unsafe name."""
+    try:
+        return storage().path_in(folder, filename)
+    except ValueError:
+        return None
+
+
 def remove_portrait_file(person):
-    if person["portrait"]:
-        try:
-            storage().portrait_path(person["portrait"]).unlink(missing_ok=True)
-        except ValueError:
-            pass
+    path = stored_file("portraits", person["portrait"])
+    if path:
+        path.unlink(missing_ok=True)
     person["portrait"] = ""
     person["portrait_crop"] = {}
 
 
 def remove_media_file(media):
-    try:
-        storage().media_path(media["path"]).unlink(missing_ok=True)
-    except ValueError:
-        pass
+    path = stored_file("media", media["path"])
+    if path:
+        path.unlink(missing_ok=True)
 
 
 def sync_portrait_name(person):
@@ -69,11 +74,8 @@ def sync_portrait_name(person):
     stem = model.portrait_stem(person)
     if re.fullmatch(rf"{re.escape(stem)}(-\d+)?\.{re.escape(ext)}", current):
         return
-    try:
-        old = st.portrait_path(current)
-    except ValueError:
-        return
-    if not old.exists():
+    old = stored_file("portraits", current)
+    if not old or not old.exists():
         return
     new_name = st.free_portrait_name(stem, ext)
     old.rename(st.portrait_path(new_name))
@@ -206,8 +208,7 @@ def person_view(pid):
         for c in fam["children"]:
             if c["person_id"] != pid and c["person_id"] in tree["people"]:
                 siblings[c["person_id"]] = tree["people"][c["person_id"]]
-    media = [tree["media"][m] for m in person["media"] if m in tree["media"]]
-    missing_media = {m["id"] for m in media if not _media_file(m)}
+    media, missing_media = _attachments(tree, person)
     others = [p for p in tree_ops.search_people(tree, "") if p["id"] != pid]
     events = sorted(person["events"], key=lambda e: parse_date(e["date"]).sort_key())
     return render_template("person.html", person=person, tree=tree, parents=parents, unions=unions,
@@ -254,12 +255,17 @@ def portrait_upload(pid):
     tree = load()
     person = get_or_404(tree, "people", pid)
     file, ext = forms.uploaded_file(request.files, PORTRAIT_TYPES)
+    return _new_portrait(tree, person, ext, file.save)
+
+
+def _new_portrait(tree, person, ext, write):
+    """Replace the person's portrait with a file ``<name stem>.<ext>`` that ``write(path)`` fills."""
     remove_portrait_file(person)
     person["portrait"] = storage().free_portrait_name(model.portrait_stem(person), ext)
-    file.save(storage().portrait_path(person["portrait"]))
+    write(storage().portrait_path(person["portrait"]))
     save(tree)
     flash(_("Portrait saved."))
-    return redirect(url_for("people.person_view", pid=pid))
+    return redirect(url_for("people.person_view", pid=person["id"]))
 
 
 @bp.post("/people/<pid>/portrait/crop")
@@ -293,32 +299,26 @@ def portrait_from_media(pid, mid):
     ext = extension(media["path"])
     if source is None or ext not in PORTRAIT_TYPES:
         abort(400, _("This attachment is not an image file stored on this server."))
-    remove_portrait_file(person)
-    person["portrait"] = storage().free_portrait_name(model.portrait_stem(person), ext)
-    shutil.copyfile(source, storage().portrait_path(person["portrait"]))
-    save(tree)
-    flash(_("Portrait saved."))
-    return redirect(url_for("people.person_view", pid=pid))
+    return _new_portrait(tree, person, ext, lambda path: shutil.copyfile(source, path))
 
 
 def _media_file(media):
     """Path of an attachment's file if it exists on disk, else None."""
-    try:
-        path = storage().media_path(media["path"])
-    except ValueError:
-        return None
-    return path if path.is_file() else None
+    path = stored_file("media", media["path"])
+    return path if path and path.is_file() else None
+
+
+def _attachments(tree, owner):
+    """The person's or family's media records and the ids of those whose file is missing."""
+    media = [tree["media"][m] for m in owner["media"] if m in tree["media"]]
+    return media, {m["id"] for m in media if not _media_file(m)}
 
 
 @bp.get("/people/<pid>/portrait")
 def portrait_file(pid):
     tree = load()
     person = get_or_404(tree, "people", pid)
-    if not person["portrait"]:
-        abort(404)
-    try:
-        storage().portrait_path(person["portrait"])
-    except ValueError:
+    if not stored_file("portraits", person["portrait"]):
         abort(404)
     return send_from_directory(storage().portrait_dir, person["portrait"],
                                mimetype=PORTRAIT_TYPES.get(extension(person["portrait"])))
@@ -342,9 +342,7 @@ def _target_person(tree, form):
     given, surname = forms.clean(form.get("new_given"), 200), forms.clean(form.get("new_surname"), 200)
     if not given and not surname:
         abort(400, _("Choose an existing person or enter a name for a new one."))
-    sex = forms.clean(form.get("new_sex"), 1)
-    if sex not in model.SEX_VALUES:
-        abort(400, "invalid sex value")
+    sex = forms.checked_sex(forms.clean(form.get("new_sex"), 1))
     patronymic = forms.clean(form.get("new_patronymic"), 200)
     if not patronymic:
         given, patronymic = model.split_patronymic(given)
@@ -386,18 +384,14 @@ def person_relate(pid):
                 abort(400, _("These two people are already partners."))
             fam_id = request.form.get("family_id")
             if fam_id:
-                fam = get_or_404(tree, "families", fam_id)
-                if pid not in fam["partners"]:
-                    abort(400, _("That family does not belong to this person."))
+                fam = _own_family(tree, fam_id, pid)
                 tree_ops.add_partner(tree, fam_id, other["id"])
             else:
                 fam = tree_ops.find_or_create_family(tree, [pid, other["id"]])
         elif role == "child":
             fam_id = request.form.get("family_id")
             if fam_id:
-                fam = get_or_404(tree, "families", fam_id)
-                if pid not in fam["partners"]:
-                    abort(400, _("That family does not belong to this person."))
+                fam = _own_family(tree, fam_id, pid)
             else:
                 fam = tree_ops.find_or_create_family(tree, [pid])
             tree_ops.add_child(tree, fam["id"], other["id"], relation)
@@ -428,6 +422,14 @@ def person_relate(pid):
 
 # ---------- families ----------
 
+def _own_family(tree, fid, pid):
+    """Family ``fid``; 404 if it does not exist, 400 unless ``pid`` is one of its partners."""
+    family = get_or_404(tree, "families", fid)
+    if pid not in family["partners"]:
+        abort(400, _("That family does not belong to this person."))
+    return family
+
+
 @bp.route("/families/<fid>/edit", methods=["GET", "POST"])
 def family_edit(fid):
     tree = load()
@@ -439,8 +441,7 @@ def family_edit(fid):
         return redirect(local_url(request.form.get("back"), url_for("people.family_edit", fid=fid)))
     partners = [tree["people"][p] for p in family["partners"] if p in tree["people"]]
     children = [(tree["people"][c["person_id"]], c["relation"]) for c in family["children"] if c["person_id"] in tree["people"]]
-    media = [tree["media"][m] for m in family["media"] if m in tree["media"]]
-    missing_media = {m["id"] for m in media if not _media_file(m)}
+    media, missing_media = _attachments(tree, family)
     return render_template("family_edit.html", family=family, tree=tree, partners=partners, children=children,
                            media=media, missing_media=missing_media, relations=model.CHILD_RELATIONS)
 
@@ -467,12 +468,10 @@ def family_unlink(fid):
 def family_merge(fid):
     """Move everything of union ``fid`` into the person's other union ``into``."""
     tree = load()
-    get_or_404(tree, "families", fid)
-    target = get_or_404(tree, "families", request.form.get("into", ""))
     pid = request.form.get("person_id", "")
     get_or_404(tree, "people", pid)
-    if pid not in tree["families"][fid]["partners"] or pid not in target["partners"]:
-        abort(400, _("That family does not belong to this person."))
+    _own_family(tree, fid, pid)
+    target = _own_family(tree, request.form.get("into", ""), pid)
     try:
         tree_ops.merge_families(tree, fid, target["id"])
     except ValueError as exc:
