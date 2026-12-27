@@ -45,7 +45,7 @@ class Storage:
 
     def save(self, tree):
         tree["schema_version"] = SCHEMA_VERSION
-        self._write_atomic(self.tree_path, dumps(tree))
+        self._write(self.tree_path, dumps(tree))
 
     def load_settings(self):
         """Display settings; unknown keys and invalid values fall back to the defaults."""
@@ -56,7 +56,7 @@ class Storage:
         return clean_settings(stored)
 
     def save_settings(self, settings):
-        self._write_atomic(self.settings_path, dumps(settings))
+        self._write(self.settings_path, dumps(settings))
 
     def load_sync(self, name):
         """``sync/<name>.json`` as a dict; {} when missing or unreadable."""
@@ -68,24 +68,16 @@ class Storage:
 
     def save_sync(self, name, data):
         self.sync_dir.mkdir(exist_ok=True)
-        self._write_atomic(self.sync_dir / f"{name}.json", dumps(data))  # mkstemp: readable by the owner only
+        self._write(self.sync_dir / f"{name}.json", dumps(data))
 
     def clear_sync(self):
         for name in ("config", "base"):
             (self.sync_dir / f"{name}.json").unlink(missing_ok=True)
 
-    def _write_atomic(self, path, data):
+    @staticmethod
+    def _write(path, text):
         with _write_lock:
-            fd, tmp = tempfile.mkstemp(dir=self.data_dir, prefix=f".{path.stem}-", suffix=".json.tmp")
-            try:
-                with os.fdopen(fd, "w", encoding="utf-8") as fh:
-                    fh.write(data)
-                    fh.flush()
-                    os.fsync(fh.fileno())
-                os.replace(tmp, path)
-            finally:
-                if os.path.exists(tmp):
-                    os.unlink(tmp)
+            write_atomic(path, text)
 
     def backup(self, label="backup"):
         """Copy tree.json to backups/ with a UTC timestamp. Returns the path or None."""
@@ -104,13 +96,20 @@ class Storage:
     def list_backups(self):
         return sorted(self.backup_dir.glob("tree-*.json"), reverse=True)
 
-    def media_path(self, relative):
-        """Resolve a media path and ensure it stays inside media_dir."""
-        return _child_path(self.media_dir, relative)
+    def path_in(self, folder, name):
+        """Path of file ``name`` in the "media" or "portraits" folder; ValueError unless it is a
+        plain file name that stays inside that folder (symlinks pointing elsewhere included)."""
+        directory = {"media": self.media_dir, "portraits": self.portrait_dir}[folder]
+        path = (directory / name).resolve() if safe_name(name) else None
+        if path is None or path.parent != directory:
+            raise ValueError(f"unsafe file name {name!r}")
+        return path
 
-    def portrait_path(self, relative):
-        """Resolve a portrait file name and ensure it stays inside portrait_dir."""
-        return _child_path(self.portrait_dir, relative)
+    def media_path(self, name):
+        return self.path_in("media", name)
+
+    def portrait_path(self, name):
+        return self.path_in("portraits", name)
 
     def free_portrait_name(self, stem, ext):
         """``stem.ext`` or ``stem-2.ext``, ``stem-3.ext``… — whichever does not exist yet."""
@@ -134,11 +133,25 @@ def extension(filename):
     return filename.rsplit(".", 1)[-1].lower() if "." in filename else ""
 
 
-def _child_path(directory, relative):
-    candidate = (directory / relative).resolve()
-    if candidate.parent != directory.resolve() or not relative or os.sep in relative or "/" in relative:
-        raise ValueError("unsafe media path")
-    return candidate
+def safe_name(name):
+    """True for a plain, visible file name: no directory parts, not ".", ".." or a dotfile."""
+    return isinstance(name, str) and bool(name) and not name.startswith(".") and not any(c in name for c in "/\\")
+
+
+def write_atomic(path, text):
+    """Replace ``path`` with ``text`` via a temporary file and a rename; the result is readable by
+    its owner only (mkstemp creates files with mode 600)."""
+    path = Path(path)
+    fd, tmp = tempfile.mkstemp(dir=path.parent, prefix=f".{path.name}-", suffix=".tmp")
+    try:
+        with os.fdopen(fd, "w", encoding="utf-8") as fh:
+            fh.write(text)
+            fh.flush()
+            os.fsync(fh.fileno())
+        os.replace(tmp, path)
+    finally:
+        if os.path.exists(tmp):
+            os.unlink(tmp)
 
 
 def dumps(tree):

@@ -12,6 +12,8 @@ from pathlib import Path
 
 from werkzeug.security import generate_password_hash
 
+from .storage import write_atomic
+
 USAGE = "usage: mygentree [init [--force] | hash-password | desktop [DATA_FOLDER]]"
 
 
@@ -83,7 +85,7 @@ def init(force=False):
     username = input("Admin username [admin]: ").strip() or "admin"
     password_hash = ask_password()
     path.parent.mkdir(parents=True, exist_ok=True)
-    path.write_text(
+    write_atomic(path,
         "# myGenTree settings; see .env.example in the repository for all options.\n"
         f"SECRET_KEY={secrets.token_hex(32)}\n"
         f"ADMIN_USERNAME={username}\n"
@@ -91,8 +93,7 @@ def init(force=False):
         f"DATA_DIR={user_data_dir()}\n"
         "# 0.0.0.0 makes the app reachable from other machines on the network.\n"
         "HOST=127.0.0.1\n"
-        "PORT=8080\n", encoding="utf-8")
-    path.chmod(0o600)
+        "PORT=8080\n")
     print(f"Wrote {path}\nData will be stored in {user_data_dir()}\nStart the app with: mygentree")
 
 

@@ -10,7 +10,7 @@ import pytest
 
 from mygentree import kinship, model, report, report_formats, tree_ops
 from mygentree.dates import parse_date
-from mygentree.storage import dumps, normalize_tree
+from mygentree.storage import dumps, normalize_tree, write_atomic
 from mygentree.validation import errors, validate_tree
 from tests.conftest import make_tree
 
@@ -118,6 +118,22 @@ def test_media_path_rejects_traversal(storage):
     with pytest.raises(ValueError):
         storage.media_path("sub/x.jpg")
     assert storage.media_path("a.jpg").parent == storage.media_dir.resolve()
+
+
+def test_path_in_rejects_hidden_names_and_escaping_symlinks(storage):
+    (storage.portrait_dir / "link.jpg").symlink_to(storage.tree_path)
+    for name in (".hidden", "..", "", "a\\b.jpg", "link.jpg"):
+        with pytest.raises(ValueError):
+            storage.path_in("portraits", name)
+
+
+@pytest.mark.skipif(os.name == "nt", reason="POSIX file modes")
+def test_write_atomic_is_owner_only(tmp_path):
+    target = tmp_path / "secret.json"
+    target.write_text("old")
+    target.chmod(0o644)
+    write_atomic(target, "new")
+    assert target.read_text() == "new" and target.stat().st_mode & 0o777 == 0o600
 
 
 # ---------- dates ----------

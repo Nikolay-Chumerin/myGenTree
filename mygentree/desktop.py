@@ -20,6 +20,7 @@ import webbrowser
 from pathlib import Path
 
 from .__main__ import user_config_dir, user_data_dir
+from .storage import write_atomic
 
 INSTANCE_FILE = "desktop-instance.json"
 SETTINGS_FILE = "desktop.json"
@@ -50,7 +51,7 @@ def switch_data_dir(app, data_dir):
     old_instance = Path(app.config["DATA_DIR"]) / INSTANCE_FILE
     new_instance = new_storage.data_dir / INSTANCE_FILE
     if old_instance.is_file() and old_instance != new_instance:
-        write_private(new_instance, old_instance.read_text(encoding="utf-8"))
+        write_atomic(new_instance, old_instance.read_text(encoding="utf-8"))
         old_instance.unlink(missing_ok=True)
     app.config["DATA_DIR"] = str(new_storage.data_dir)
     app.extensions["storage"] = new_storage
@@ -124,12 +125,6 @@ def stop_instance(path, info, timeout=10):
     return True
 
 
-def write_private(path, text):
-    fd = os.open(path, os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600)
-    with os.fdopen(fd, "w", encoding="utf-8") as f:
-        f.write(text)
-
-
 def main(args=None):
     from waitress import create_server
 
@@ -162,7 +157,7 @@ def main(args=None):
     app = create_app({"DATA_DIR": str(data_dir), "SECRET_KEY": secrets.token_hex(32), "DESKTOP_TOKEN": token})
     server = create_server(app, host="127.0.0.1", port=int(os.environ.get("PORT", "0")), threads=4, ident="myGenTree")
     url = f"http://127.0.0.1:{server.effective_port}/desktop-login?token={token}"
-    write_private(instance, json.dumps({"url": url, "pid": os.getpid()}))
+    write_atomic(instance, json.dumps({"url": url, "pid": os.getpid()}))
     print(f"myGenTree is running at http://127.0.0.1:{server.effective_port}/\n"
           f"Data folder: {data_dir}\nClose this window (or press Ctrl+C) to stop.", flush=True)
     if not os.environ.get("MYGENTREE_NO_BROWSER"):

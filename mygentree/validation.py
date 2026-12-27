@@ -8,6 +8,7 @@ from dataclasses import dataclass
 
 from . import model
 from .dates import parse_date
+from .storage import safe_name
 
 
 @dataclass
@@ -106,14 +107,14 @@ def validate_tree(tree, media_dir=None, portrait_dir=None):
         name = p["portrait"]
         if not name:
             continue
-        if "/" in name or "\\" in name or name in (".", "..") or name.startswith("."):
+        if not safe_name(name):
             err(f"person:{pid}", f"unsafe portrait path {name!r}")
         elif portrait_dir is not None and not (portrait_dir / name).exists():
             warn(f"person:{pid}", f"portrait file {name!r} is missing on disk")
 
     for mid, m in media.items():
         label = f"media:{mid}"
-        if not m["path"] or "/" in m["path"] or "\\" in m["path"] or m["path"] in (".", "..") or m["path"].startswith("."):
+        if not safe_name(m["path"]):
             err(label, f"unsafe media path {m['path']!r}")
         elif media_dir is not None and not (media_dir / m["path"]).exists():
             warn(label, f"media file {m['path']!r} is missing on disk")

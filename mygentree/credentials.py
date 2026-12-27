@@ -8,10 +8,11 @@ keyed by repository address like git's own credential store.
 
 import json
 import os
-import tempfile
 import threading
 from pathlib import Path
 from urllib.parse import urlsplit, urlunsplit
+
+from .storage import write_atomic
 
 FILE = "credentials.json"
 _lock = threading.Lock()
@@ -59,14 +60,7 @@ class CredentialStore:
         self.dir.mkdir(mode=0o700, parents=True, exist_ok=True)
         if os.name != "nt":
             os.chmod(self.dir, 0o700)
-        fd, tmp = tempfile.mkstemp(dir=self.dir, prefix=".credentials-", suffix=".tmp")  # mode 600
-        try:
-            with os.fdopen(fd, "w", encoding="utf-8") as fh:
-                json.dump(data, fh, indent=2, sort_keys=True)
-            os.replace(tmp, self.path)
-        finally:
-            if os.path.exists(tmp):
-                os.unlink(tmp)
+        write_atomic(self.path, json.dumps(data, indent=2, sort_keys=True))
 
     def get(self, url):
         """The token saved for this repository, or ''."""

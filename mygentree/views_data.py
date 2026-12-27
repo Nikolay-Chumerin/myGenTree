@@ -20,7 +20,7 @@ from . import credentials as credentials_mod
 from .auth import local_url
 from .forms import clean, uploaded_file
 from .i18n import _, current_lang, date_words, prefer_native
-from .storage import SETTINGS, clean_settings, dumps, normalize_tree
+from .storage import SETTINGS, clean_settings, dumps, normalize_tree, safe_name
 from .validation import errors, validate_tree
 from .views_people import get_or_404, load, name, remove_media_file, save, storage
 
@@ -400,7 +400,7 @@ def restore_zip():
             continue
         if name == "tree.json":
             tree_member = info
-        elif name.startswith(("media/", "portraits/")) and _safe_member_name(name.split("/", 1)[1]):
+        elif name.startswith(("media/", "portraits/")) and safe_name(name.split("/", 1)[1]):
             media_members.append(info)
         else:
             abort(400, _("Unsafe or unexpected entry in archive: {name}", name=repr(name)))
@@ -413,8 +413,7 @@ def restore_zip():
     st.backup("pre-restore")
     for info in media_members:
         folder, member = info.filename.split("/", 1)
-        target = st.media_path(member) if folder == "media" else st.portrait_path(member)
-        with zf.open(info) as src, open(target, "wb") as dst:
+        with zf.open(info) as src, open(st.path_in(folder, member), "wb") as dst:
             shutil.copyfileobj(src, dst)
     save(tree)
     flash(_("Restored {people} people, {families} families and {media} media files.", people=len(tree["people"]), families=len(tree["families"]), media=len(media_members)))
@@ -444,10 +443,10 @@ def pull_repo():
             abort(400, _("The file is not UTF-8 encoded."))
         files = [(folder, path) for folder in ("media", "portraits") if (repo / folder).is_dir()
                  for path in sorted((repo / folder).iterdir())
-                 if path.is_file() and not path.is_symlink() and _safe_member_name(path.name)]
+                 if path.is_file() and not path.is_symlink() and safe_name(path.name)]
         st.backup("pre-pull")
         for folder, path in files:
-            shutil.copyfile(path, st.media_path(path.name) if folder == "media" else st.portrait_path(path.name))
+            shutil.copyfile(path, st.path_in(folder, path.name))
         settings = _repo_settings(repo)
         if settings is not None:
             st.save_settings(settings)
@@ -659,7 +658,7 @@ def _sync_files(st, repo, tree):
     to_local = []
     for folder, filename in sorted(needed):
         try:
-            mine = st.portrait_path(filename) if folder == "portraits" else st.media_path(filename)
+            mine = st.path_in(folder, filename)
         except ValueError:
             continue
         theirs = repo / folder / filename
@@ -737,10 +736,6 @@ def _shown(path, value):
     if isinstance(value, list) and all(isinstance(v, str) for v in value):
         return ", ".join(value) or _("(empty)")
     return json.dumps(value, ensure_ascii=False)
-
-
-def _safe_member_name(name):
-    return bool(name) and "/" not in name and "\\" not in name and name not in (".", "..") and not name.startswith(".")
 
 
 # ---------- settings ----------
