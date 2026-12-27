@@ -93,7 +93,7 @@ later); *Actions → Desktop app → Run workflow* builds them as artifacts only
 locally (for the current OS) with:
 
 ```bash
-pip install -r requirements-dev.txt pyinstaller
+pip install -r requirements-dev.txt pyinstaller   # on Windows also: pillow resvg-py (for the icon)
 pyinstaller packaging/mygentree.spec              # -> dist/myGenTree[.exe]
 python packaging/smoke_test.py dist/myGenTree     # optional check
 ```

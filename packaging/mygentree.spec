@@ -5,6 +5,12 @@ from pathlib import Path
 root = Path(SPECPATH).parent
 pkg = root / "mygentree"
 
+icon = None
+if sys.platform == "win32":  # Linux binaries carry no icon; macOS shows one only for .app bundles
+    sys.path.insert(0, SPECPATH)
+    from make_icon import make_icon
+    icon = make_icon(Path(workpath) / "myGenTree.ico")  # generated from favicon.svg, never committed
+
 a = Analysis(
     [str(root / "packaging" / "desktop_main.py")],
     pathex=[str(root)],
@@ -25,4 +31,5 @@ exe = EXE(
     name="myGenTree",
     console=sys.platform != "win32",  # no console window on Windows; the app is closed from the browser
     upx=False,
+    icon=icon,
 )

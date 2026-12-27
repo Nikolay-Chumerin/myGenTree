@@ -341,7 +341,8 @@ load if dangling and cleared when that person is deleted).
 
 - Desktop executables: `.github/workflows/desktop.yml` runs on `v*` tags and manually; a matrix of
   `windows-latest`, `ubuntu-22.04` and `macos-latest` installs requirements plus pinned PyInstaller, runs pytest, builds
-  `packaging/mygentree.spec` (one file, no console window on Windows, bundling templates, static and the sample), runs
+  `packaging/mygentree.spec` (one file, no console window on Windows, a Windows icon rendered at build
+  time from `favicon.svg` by `packaging/make_icon.py` with resvg-py + Pillow at 16–256 px, bundling templates, static and the sample), runs
   `packaging/smoke_test.py` (start, `/healthz`, desktop login, Close stops the process cleanly) and uploads the artifact; on a tag a
   release job attaches `myGenTree-<version>-windows-x64.exe`, `myGenTree-<version>-linux-x64` and
   `myGenTree-<version>-macos-arm64` (version from `mygentree.__version__`) with `gh release create`. The release job runs even if one build fails and
