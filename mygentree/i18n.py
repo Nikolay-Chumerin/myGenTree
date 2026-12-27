@@ -135,6 +135,7 @@ TRANSLATIONS: dict[str, dict[str, str]] = {"ru": {
     "Sign in to open the register.": "Войдите, чтобы открыть реестр.",
     "Username": "Имя пользователя", "Password": "Пароль",
     "Invalid username or password.": "Неверное имя пользователя или пароль.",
+    "Too many failed sign-in attempts. Try again in a few minutes.": "Слишком много неудачных попыток входа. Повторите через несколько минут.",
     "Enter the current 2-step verification code of your NAS account.":
         "Введите текущий код двухэтапной проверки вашей учётной записи NAS.",
     "2-step verification code (if enabled for your NAS account)":

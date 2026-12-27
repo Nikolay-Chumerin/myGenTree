@@ -89,7 +89,9 @@ def media_file(mid):
     media = get_or_404(tree, "media", mid)
     if not stored_file("media", media["path"]):
         abort(404)
-    return send_from_directory(storage().media_dir, media["path"], mimetype=media["mime_type"] or None)
+    # type from the stored extension, never from tree data: a restored tree must not turn a file into HTML
+    mimetype = ALLOWED_UPLOADS.get(Path(media["path"]).suffix[1:].lower(), "application/octet-stream")
+    return send_from_directory(storage().media_dir, media["path"], mimetype=mimetype)
 
 
 @bp.post("/media/<mid>/delete")

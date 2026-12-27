@@ -105,6 +105,32 @@ def test_login_wrong_password_and_missing_csrf(anon):
     assert r.status_code == 400
 
 
+def test_login_is_blocked_after_repeated_failures(anon):
+    tok = csrf_of(anon)
+    for _ in range(5):
+        assert anon.post("/login", data={"username": "admin", "password": "x", "csrf_token": tok}).status_code == 401
+    r = anon.post("/login", data={"username": "admin", "password": "pw", "csrf_token": tok})
+    assert r.status_code == 429 and b"Too many failed" in r.data
+
+
+def test_security_headers(anon):
+    h = anon.get("/login").headers
+    assert h["X-Frame-Options"] == "DENY" and h["X-Content-Type-Options"] == "nosniff"
+    assert "frame-ancestors 'none'" in h["Content-Security-Policy"]
+
+
+def test_media_type_comes_from_extension_not_tree_data(app, client):
+    st = storage_of(app)
+    (st.media_dir / "x.png").write_bytes(b"<script>alert(1)</script>")
+    (st.media_dir / "y.txt").write_bytes(b"<script>alert(1)</script>")
+    tree = model.empty_tree()
+    tree["media"]["m"] = model.new_media(id="m", path="x.png", mime_type="text/html")
+    tree["media"]["n"] = model.new_media(id="n", path="y.txt", mime_type="text/html")
+    st.save(tree)
+    assert client.get("/media/m/file").mimetype == "image/png"
+    assert client.get("/media/n/file").mimetype == "application/octet-stream"
+
+
 def test_login_with_dsm_account(app, anon, monkeypatch):
     """With DSM_URL, NAS accounts are checked by the DSM login API; the admin account keeps working."""
     from mygentree import auth

@@ -71,6 +71,7 @@ def create_app(config=None):
 
     from . import auth, views_data, views_people
 
+    app.extensions["login_throttle"] = auth.LoginThrottle()
     app.register_blueprint(auth.bp)
     app.register_blueprint(views_people.bp)
     app.register_blueprint(views_data.bp)
@@ -83,6 +84,16 @@ def create_app(config=None):
                 values["v"] = int(os.path.getmtime(os.path.join(app.static_folder, values["filename"])))
             except OSError:
                 pass
+
+    @app.after_request
+    def security_headers(resp):
+        # no script-src CSP: templates still use inline scripts and handlers
+        resp.headers.setdefault("X-Content-Type-Options", "nosniff")
+        resp.headers.setdefault("X-Frame-Options", "DENY")
+        resp.headers.setdefault("Referrer-Policy", "same-origin")
+        resp.headers.setdefault("Content-Security-Policy", "frame-ancestors 'none'; object-src 'none'; base-uri 'self'")
+        return resp
+
     @app.get("/healthz")
     def healthz():
         return jsonify(status="ok", version=__version__, schema_version=model.SCHEMA_VERSION)

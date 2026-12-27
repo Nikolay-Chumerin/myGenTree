@@ -3,6 +3,8 @@
 import json
 import logging
 import secrets
+import threading
+import time
 import urllib.request
 from urllib.parse import urlencode, urlsplit
 
@@ -15,6 +17,35 @@ bp = Blueprint("auth", __name__)
 log = logging.getLogger("mygentree.auth")
 
 PUBLIC_ENDPOINTS = {"auth.login", "auth.desktop_login", "auth.prefs", "healthz", "static"}
+MAX_FAILED_LOGINS = 5
+LOCKOUT_SECONDS = 300
+
+
+class LoginThrottle:
+    """Failed sign-ins per client address; blocks an address after ``limit`` failures within ``window`` seconds."""
+
+    def __init__(self, limit=MAX_FAILED_LOGINS, window=LOCKOUT_SECONDS):
+        self.limit, self.window = limit, window
+        self._failures = {}
+        self._lock = threading.Lock()
+
+    def _recent(self, key, now):
+        recent = [t for t in self._failures.get(key, []) if now - t < self.window]
+        self._failures[key] = recent
+        return recent
+
+    def blocked(self, key):
+        with self._lock:
+            return len(self._recent(key, time.monotonic())) >= self.limit
+
+    def failed(self, key):
+        with self._lock:
+            now = time.monotonic()
+            self._recent(key, now).append(now)
+
+    def succeeded(self, key):
+        with self._lock:
+            self._failures.pop(key, None)
 
 
 def local_url(target, default):
@@ -85,6 +116,13 @@ def login():
     if session.get("user"):
         return redirect(url_for("people.home"))
     error = None
+    throttle = current_app.extensions["login_throttle"]
+    client = request.remote_addr or ""
+    if request.method == "POST" and throttle.blocked(client):
+        log.warning("login blocked for %s after repeated failures", client)
+        error = i18n._("Too many failed sign-in attempts. Try again in a few minutes.")
+        return render_template("login.html", error=error, next=request.form.get("next", ""),
+                               dsm=bool(current_app.config.get("DSM_URL"))), 429
     if request.method == "POST":
         username = request.form.get("username", "")
         password = request.form.get("password", "")
@@ -98,12 +136,14 @@ def login():
                 error = i18n._("Enter the current 2-step verification code of your NAS account.")
                 ok = False
         if ok:
+            throttle.succeeded(client)
             session.clear()
             session["user"] = username
             csrf_token()
-            log.info("login succeeded from %s", request.remote_addr)
+            log.info("login succeeded from %s", client)
             return redirect(local_url(request.form.get("next"), url_for("people.home")))
-        log.warning("login failed from %s", request.remote_addr)
+        throttle.failed(client)
+        log.warning("login failed from %s", client)
         error = error or i18n._("Invalid username or password.")
     return (render_template("login.html", error=error, next=request.args.get("next", ""),
                             dsm=bool(current_app.config.get("DSM_URL"))), (401 if error else 200))

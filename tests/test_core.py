@@ -439,8 +439,13 @@ def test_env_file_lookup_and_relative_data_dir(tmp_path, monkeypatch):
     assert cli.configure() == Path(".env") and os.environ["DATA_DIR"] == str(work / "tree-data")
 
 
-def test_desktop_running_instance_ignores_stale_or_bad_file(tmp_path):
+def test_desktop_running_instance_ignores_stale_or_bad_file(tmp_path, monkeypatch):
     from mygentree import desktop
+    monkeypatch.setattr(desktop.urllib.request, "urlopen", lambda url, timeout: pytest.fail(f"contacted {url}"))
+    path = tmp_path / desktop.INSTANCE_FILE
+    path.write_text(json.dumps({"url": "http://evil.example/desktop-login?token=t"}))
+    assert desktop.running_instance(path) is None  # never contacts a non-local address
+    monkeypatch.undo()
     path = tmp_path / desktop.INSTANCE_FILE
     assert desktop.running_instance(path) is None  # missing
     path.write_text("not json")
