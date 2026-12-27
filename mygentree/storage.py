@@ -12,6 +12,15 @@ from .model import SCHEMA_VERSION, empty_tree
 
 _write_lock = threading.Lock()
 
+
+def user_config_dir():
+    return Path(os.environ.get("XDG_CONFIG_HOME") or Path.home() / ".config") / "mygentree"
+
+
+def user_data_dir():
+    return Path(os.environ.get("XDG_DATA_HOME") or Path.home() / ".local" / "share") / "mygentree"
+
+
 # app-wide display settings kept in settings.json next to tree.json: key -> (allowed values, default)
 SETTINGS = {
     # which life status to show on profiles, lists and tree cards

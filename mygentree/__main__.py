@@ -12,17 +12,9 @@ from pathlib import Path
 
 from werkzeug.security import generate_password_hash
 
-from .storage import write_atomic
+from .storage import user_config_dir, user_data_dir, write_atomic
 
 USAGE = "usage: mygentree [init [--force] | hash-password | desktop [DATA_FOLDER]]"
-
-
-def user_config_dir():
-    return Path(os.environ.get("XDG_CONFIG_HOME") or Path.home() / ".config") / "mygentree"
-
-
-def user_data_dir():
-    return Path(os.environ.get("XDG_DATA_HOME") or Path.home() / ".local" / "share") / "mygentree"
 
 
 def load_dotenv(path=".env"):

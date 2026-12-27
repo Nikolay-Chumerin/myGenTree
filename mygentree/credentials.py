@@ -12,8 +12,7 @@ import threading
 from pathlib import Path
 from urllib.parse import urlsplit, urlunsplit
 
-from .__main__ import user_config_dir
-from .storage import write_atomic
+from .storage import user_config_dir, write_atomic
 
 FILE = "credentials.json"
 _lock = threading.Lock()
