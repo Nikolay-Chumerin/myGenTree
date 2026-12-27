@@ -11,6 +11,7 @@ Settings page is remembered and used by later starts without one.
 
 import json
 import os
+import re
 import secrets
 import signal
 import sys
@@ -96,14 +97,21 @@ def running_instance(path):
     """
     try:
         info = json.loads(path.read_text(encoding="utf-8"))
-        base = info["url"].split("/desktop-login", 1)[0]
-        with urllib.request.urlopen(base + "/healthz", timeout=2) as resp:
+        with urllib.request.urlopen(base_url(info) + "/healthz", timeout=2) as resp:
             health = json.load(resp)
         if health.get("status") == "ok":
             return info, health.get("version")
     except (OSError, ValueError, KeyError, TypeError, AttributeError):
         pass
     return None
+
+
+def base_url(info):
+    """``http://127.0.0.1:<port>`` of a recorded launcher; ValueError for anything that is not local."""
+    base = info["url"].split("/desktop-login", 1)[0]
+    if not re.fullmatch(r"http://127\.0\.0\.1:\d+", base):
+        raise ValueError(f"not a local myGenTree address: {base!r}")
+    return base
 
 
 def stop_instance(path, info, timeout=10):
@@ -146,11 +154,10 @@ def main(args=None):
             print("myGenTree is already running; opening it in the browser.", flush=True)
             webbrowser.open(info["url"])
             return
-        base = info["url"].split("/desktop-login", 1)[0]
         print(f"Stopping myGenTree {version}, which is running with this data folder…", flush=True)
         if not stop_instance(instance, info):
             process = f" (process {info['pid']})" if info.get("pid") else ""
-            fail(f"myGenTree {version} is still running at {base}/{process} with this data folder.\n"
+            fail(f"myGenTree {version} is still running at {base_url(info)}/{process} with this data folder.\n"
                  f"Close its window (or end that process) and start myGenTree {__version__} again.")
 
     token = secrets.token_urlsafe(32)

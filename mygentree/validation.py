@@ -6,7 +6,7 @@ Warnings mark data that is suspicious but kept as-is (odd dates, ages...).
 
 from dataclasses import dataclass
 
-from . import model
+from . import model, tree_ops
 from .dates import parse_date
 from .storage import safe_name
 
@@ -123,19 +123,9 @@ def validate_tree(tree, media_dir=None, portrait_dir=None):
 
 
 def _has_cycle(tree, start):
-    from .tree_ops import parents_of
-
-    stack = [pid for pid, _ in parents_of(tree, start)]
-    seen = set()
-    while stack:
-        pid = stack.pop()
-        if pid == start:
-            return True
-        if pid in seen or pid not in tree["people"]:
-            continue
-        seen.add(pid)
-        stack.extend(p for p, _ in parents_of(tree, pid))
-    return False
+    """True when ``start`` is a parent of themselves or of one of their ancestors."""
+    return any(parent == start for pid in tree_ops.ancestors_of(tree, start, include_self=True)
+               for parent, _rel in tree_ops.parents_of(tree, pid))
 
 
 def _check_lifespan(person, label, warn):

@@ -212,7 +212,7 @@ def merge_match(token):
         _write_merge_state(token, state)
         return redirect(url_for("data.merge_resolve", token=token))
     rows = sorted(((imported["people"][pid], [existing["people"][e] for e in options])
-                   for pid, options in candidates.items()), key=lambda r: tree_ops.sort_key_name(r[0]))
+                   for pid, options in candidates.items()), key=lambda r: model.surname_sort_key(r[0]))
     return render_template("merge_match.html", token=token, rows=rows, matches=state["matches"],
                            imported=imported, unmatched=len(imported["people"]) - len(candidates))
 

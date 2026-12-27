@@ -429,7 +429,7 @@ def export_gedcom(tree, scope="all", focus_id=None, app_version="dev"):
             "1 SUBM @SUBM@", "1 GEDC", "2 VERS 5.5.1", "2 FORM LINEAGE-LINKED", "1 CHAR UTF-8",
             "0 @SUBM@ SUBM", "1 NAME myGenTree user"]
 
-    for pid in sorted(ids, key=lambda i: tree_ops.sort_key_name(people[i])):
+    for pid in sorted(ids, key=lambda i: model.surname_sort_key(people[i])):
         out += _export_person(tree, people[pid], xref, ids, fams)
     for f in sorted(fams, key=lambda f: xref.get("F", f)):
         out += _export_family(tree, f, xref, ids)

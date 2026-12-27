@@ -12,6 +12,7 @@ import threading
 from pathlib import Path
 from urllib.parse import urlsplit, urlunsplit
 
+from .__main__ import user_config_dir
 from .storage import write_atomic
 
 FILE = "credentials.json"
@@ -21,7 +22,7 @@ _lock = threading.Lock()
 def default_dir():
     if os.name == "nt":
         return Path(os.environ.get("LOCALAPPDATA") or Path.home() / "AppData" / "Local") / "myGenTree"
-    return Path(os.environ.get("XDG_CONFIG_HOME") or Path.home() / ".config") / "mygentree"
+    return user_config_dir()
 
 
 def split_url(url):

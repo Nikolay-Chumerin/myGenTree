@@ -16,6 +16,11 @@ DEFAULT_FIELDS = ("dates", "relatives")
 MAX_DEPTH = 99  # generations from the focus person; None = unlimited
 
 
+def untranslated(text, **kw):
+    """The default ``t``: the English label with its placeholders filled in."""
+    return text.format(**kw) if kw else text
+
+
 @dataclass
 class Link:
     """Text pointing at another entry of the same report."""
@@ -76,11 +81,10 @@ def select_people(tree, scope, focus_id=None, depth=None):
     return {pid: gen for pid, gen in selected.items() if pid in tree["people"]}
 
 
-def build_report(tree, scope, focus_id=None, depth=None, fields=DEFAULT_FIELDS, t=None, native=False, words=None,
+def build_report(tree, scope, focus_id=None, depth=None, fields=DEFAULT_FIELDS, t=untranslated, native=False, words=None,
                  lang="en"):
     """Report of the people in ``scope``; ``t(text, **kw)`` translates labels, ``words`` date words,
     ``lang`` picks the language of kinship terms."""
-    t = t or (lambda text, **kw: text.format(**kw) if kw else text)
     people = tree["people"]
     selected = select_people(tree, scope, focus_id, depth)
 

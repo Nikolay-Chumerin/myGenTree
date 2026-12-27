@@ -122,8 +122,13 @@ def split_patronymic(given):
     return given or "", ""
 
 
+def fold(text):
+    """Text for case-insensitive comparison, treating ё as е."""
+    return (text or "").casefold().replace("ё", "е")
+
+
 def _name_words(text):
-    return {w.casefold().replace("ё", "е") for w in re.findall(r"[^\W\d_]+(?:['-][^\W\d_]+)*", text or "")}
+    return {fold(w) for w in re.findall(r"[^\W\d_]+(?:['-][^\W\d_]+)*", text or "")}
 
 
 def distinct_alternative_names(person):
@@ -191,6 +196,11 @@ def display_name(person, native=False, words=None, patronymic=True):
     A differing birth (maiden) surname follows in brackets: ``Mary Smith (Jones)``.
     ``words`` is the display-word table that also translates "(unnamed)"."""
     name = join_name(person, native, patronymic) or join_name(person, not native, patronymic)
+    return _with_maiden(person, name, words)
+
+
+def _with_maiden(person, name, words):
+    """``name`` followed by a differing birth surname in brackets; "(unnamed)" when ``name`` is empty."""
     if not name:
         return (words or {}).get("(unnamed)", "(unnamed)")
     maiden = person.get("birth_surname", "")
@@ -229,19 +239,13 @@ def portrait_style(crop):
 
 def surname_first(person, native=False, words=None):
     """``Surname Given (Maiden)`` for sorted lists; falls back to the other spelling like ``display_name``."""
+    name = ""
     for script in (native, not native):
         prefix = "native_" if script else ""
         parts = [person.get(prefix + "surname", ""), person.get(prefix + "given_names", ""),
                  "" if script else person.get("patronymic", "")]
-        name = " ".join(p for p in parts if p)
-        if name:
-            break
-    else:
-        return (words or {}).get("(unnamed)", "(unnamed)")
-    maiden = person.get("birth_surname", "")
-    if maiden and maiden not in (person.get("surname", ""), person.get("native_surname", "")):
-        name += f" ({maiden})"
-    return name
+        name = name or " ".join(p for p in parts if p)
+    return _with_maiden(person, name, words)
 
 
 def surname_sort_key(person, native=False):
@@ -249,9 +253,8 @@ def surname_sort_key(person, native=False):
     prefix = "native_" if native else ""
     if not (person.get(prefix + "surname") or person.get(prefix + "given_names")):
         prefix = "" if native else "native_"
-    surname = person.get(prefix + "surname", "").casefold().replace("ё", "е")
-    given = person.get(prefix + "given_names", "").casefold().replace("ё", "е")
-    patronymic = "" if prefix else person.get("patronymic", "").casefold().replace("ё", "е")
+    surname, given = fold(person.get(prefix + "surname")), fold(person.get(prefix + "given_names"))
+    patronymic = "" if prefix else fold(person.get("patronymic"))
     return (not surname, surname, given, patronymic)
 
 

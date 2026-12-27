@@ -23,7 +23,7 @@ MIN_SCORE = 10  # name match without contradicting birth year or sex
 
 
 def _norm(text):
-    return re.sub(r"\s+", " ", (text or "").replace("ё", "е").replace("Ё", "Е")).strip().casefold()
+    return re.sub(r"\s+", " ", model.fold(text)).strip()
 
 
 def get_field(person, field):

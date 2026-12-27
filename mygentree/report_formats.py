@@ -66,20 +66,20 @@ def _html_segments(segments):
 _MD_SPECIAL = re.compile(r"([\\`*_\[\]<>#|])")
 
 
-def _md(text):
+def md_escape(text):
     return _MD_SPECIAL.sub(r"\\\1", text)
 
 
 def render_markdown(report, lang="en"):
-    out = [f"# {_md(report.title)}", "", f"_{_md(report.subtitle)}_", ""]
+    out = [f"# {md_escape(report.title)}", "", f"_{md_escape(report.subtitle)}_", ""]
     for section in report.sections:
         if section.heading:
-            out += [f"## {_md(section.heading)}", ""]
+            out += [f"## {md_escape(section.heading)}", ""]
         for entry in section.entries:
-            out += [f'### <a id="{entry.anchor}"></a>{_md(entry.heading)}', ""]
+            out += [f'### <a id="{entry.anchor}"></a>{md_escape(entry.heading)}', ""]
             for label, segments in entry.lines:
-                text = "".join(f"[{_md(s.text)}](#{s.anchor})" if isinstance(s, Link) else _md(s) for s in segments)
-                out.append(f"- **{_md(label)}:** " + text.replace("\n", "  \n  "))
+                text = "".join(f"[{md_escape(s.text)}](#{s.anchor})" if isinstance(s, Link) else md_escape(s) for s in segments)
+                out.append(f"- **{md_escape(label)}:** " + text.replace("\n", "  \n  "))
             out.append("")
     return "\n".join(out).encode("utf-8")
 

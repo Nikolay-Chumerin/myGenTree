@@ -9,7 +9,8 @@ from dataclasses import dataclass
 
 from . import model
 from .dates import parse_date
-from .report import scope_title, select_people
+from .report import scope_title, select_people, untranslated
+from .report_formats import md_escape
 
 FORMATS = {  # format -> (file extension, MIME type)
     "txt": ("txt", "text/plain; charset=utf-8"),
@@ -38,10 +39,9 @@ class DateList:
 
 
 def collect(tree, scope, focus_id=None, types=DEFAULT_EVENT_TYPES, order="chronological",
-            t=None, native=False, words=None):
+            t=untranslated, native=False, words=None):
     """Dated events of the given types for everyone in ``scope``; a family event is listed once,
     under both partners' names, when at least one partner is in scope. Undated events are skipped."""
-    t = t or (lambda text, **kw: text.format(**kw) if kw else text)
     people = tree["people"]
     selected = select_people(tree, scope, focus_id)
 
@@ -75,8 +75,7 @@ def _sort_key(parsed, order):
     return key
 
 
-def render(dates, fmt, t=None):
-    t = t or (lambda text, **kw: text.format(**kw) if kw else text)
+def render(dates, fmt, t=untranslated):
     headers = [t("Date"), t("Event"), t("People"), t("Place")]
     return {"txt": _text, "md": _markdown, "csv": _csv}[fmt](dates, headers)
 
@@ -90,7 +89,7 @@ def _text(dates, headers):
 
 
 def _md_cell(text):
-    return text.replace("\\", "\\\\").replace("|", "\\|").replace("\n", " ")
+    return md_escape(text).replace("\n", " ")
 
 
 def _markdown(dates, headers):

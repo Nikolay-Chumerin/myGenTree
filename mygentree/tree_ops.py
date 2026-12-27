@@ -63,37 +63,27 @@ def kinship(tree, focus_id):
 
 
 def ancestors_of(tree, person_id, include_self=False, max_depth=None):
-    seen = set()
-    frontier = [(person_id, 0)]
-    while frontier:
-        pid, depth = frontier.pop()
-        if pid in seen:
-            continue
-        seen.add(pid)
-        if max_depth is not None and depth >= max_depth:
-            continue
-        for parent_id, _ in parents_of(tree, pid):
-            frontier.append((parent_id, depth + 1))
-    if not include_self:
-        seen.discard(person_id)
-    return seen
+    return _reachable(person_id, lambda pid: (p for p, _rel in parents_of(tree, pid)), include_self, max_depth)
 
 
 def descendants_of(tree, person_id, include_self=False, max_depth=None):
-    seen = set()
-    frontier = [(person_id, 0)]
-    while frontier:
-        pid, depth = frontier.pop()
-        if pid in seen:
+    return _reachable(person_id, lambda pid: (c for c, _rel, _fid in children_of(tree, pid)), include_self, max_depth)
+
+
+def _reachable(person_id, next_ids, include_self, max_depth):
+    """Ids reached from ``person_id`` by following ``next_ids`` at most ``max_depth`` steps (breadth first)."""
+    depth, queue = {person_id: 0}, deque([person_id])
+    while queue:
+        pid = queue.popleft()
+        if max_depth is not None and depth[pid] >= max_depth:
             continue
-        seen.add(pid)
-        if max_depth is not None and depth >= max_depth:
-            continue
-        for child_id, _, _ in children_of(tree, pid):
-            frontier.append((child_id, depth + 1))
+        for nxt in next_ids(pid):
+            if nxt not in depth:
+                depth[nxt] = depth[pid] + 1
+                queue.append(nxt)
     if not include_self:
-        seen.discard(person_id)
-    return seen
+        del depth[person_id]
+    return set(depth)
 
 
 def would_create_cycle(tree, parent_id, child_id):
@@ -131,20 +121,17 @@ def person_summary(tree, person_id, native=False, words=None):
     }
 
 
-def sort_key_name(person):
-    return (person["surname"].lower(), person["given_names"].lower(), person["patronymic"].lower())
-
-
 def search_people(tree, query):
-    q = query.strip().lower()
+    """People whose names contain every word of ``query`` (case- and ё/е-insensitive), by surname."""
+    words = model.fold(query).split()
     people = list(tree["people"].values())
-    if q:
+    if words:
         def matches(p):
-            hay = " ".join([p["given_names"], p["patronymic"], p["surname"], p["native_given_names"], p["native_surname"],
-                            p["birth_surname"], *p["alternative_names"]]).lower()
-            return all(part in hay for part in q.split())
+            hay = model.fold(" ".join([p["given_names"], p["patronymic"], p["surname"], p["native_given_names"],
+                                       p["native_surname"], p["birth_surname"], *p["alternative_names"]]))
+            return all(word in hay for word in words)
         people = [p for p in people if matches(p)]
-    return sorted(people, key=sort_key_name)
+    return sorted(people, key=model.surname_sort_key)
 
 
 # ---------- tree layout data ----------
