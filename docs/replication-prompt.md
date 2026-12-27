@@ -50,7 +50,7 @@ mygentree/
                    report, backup/restore, settings
   templates/  static/ (app.css, tree.js, favicon.svg)  sample_tree.json (fictional)
 tests/ (test_core.py, test_gedcom.py, test_web.py, conftest.py, fixtures/*.ged)
-docs/ (schema, gedcom, backup-restore, synology, limitations, security)  Dockerfile compose.yaml .env.example
+docs/ (schema, gedcom, backup-restore, synology, limitations, security, windows)  README.ru.md (Russian user guide)  Dockerfile compose.yaml .env.example
 packaging/ (mygentree.spec for PyInstaller, desktop_main.py, smoke_test.py)  .github/workflows/desktop.yml
 ```
 
@@ -354,6 +354,12 @@ load if dangling and cleared when that person is deleted).
   - shared folder; project folder with compose and `.env`; build;
   - verify health; LAN access only; update without data loss;
   - back up with Hyper Backup; optional HTTPS reverse proxy.
+- `docs/windows.md`: download from the latest release, SmartScreen "Run anyway", data and token
+  locations, Git for Windows for *Sync* (restart the app afterwards), start from an empty tree before
+  the first sync, owner-issued fine-grained tokens vs. collaborator classic tokens, troubleshooting.
+- `README.ru.md`: a short Russian guide for family members (what the app does, everyday use with the
+  Russian UI labels, Windows install, joining a shared tree), linked prominently at the top of
+  `README.md`.
 
 ## Tests and acceptance
 

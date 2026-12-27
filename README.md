@@ -1,5 +1,8 @@
 # myGenTree
 
+> 🇷🇺 **[Руководство на русском языке — README.ru.md](README.ru.md)**: что это за программа, как ей
+> пользоваться, установка на Windows и подключение к общему семейному древу.
+
 A small, private, self-hosted family-tree web application for a single household.
 Flask + Jinja2 + vanilla JavaScript, JSON-file storage, GEDCOM 5.5.1 import/export,
 interactive SVG tree, backups, and a single Docker container that runs on a Synology DS918+.
@@ -54,6 +57,8 @@ at an existing `data/` folder). Settings are taken from `$ENV_FILE`, else `./.en
 `git pull`, run `pipx install --force ~/git/myGenTree` (or install once with `pipx install -e` to track the checkout).
 
 ## Desktop app (Windows, Linux)
+
+Step-by-step Windows instructions (download, SmartScreen, Git for Windows for *Sync*): [docs/windows.md](docs/windows.md).
 
 A single executable that needs no Python, no `.env` and no password: it runs the app on `127.0.0.1`
 (a free port, or `PORT`), opens it in the default browser and signs that browser in with a random
@@ -149,6 +154,8 @@ python3 -m pytest
 - [docs/synology.md](docs/synology.md) – Synology DS918+ (DSM 7) deployment
 - [docs/limitations.md](docs/limitations.md) – known limitations
 - [docs/security.md](docs/security.md) – security measures, known risks and mitigations
+- [docs/windows.md](docs/windows.md) – step-by-step Windows installation and sync setup
+- [README.ru.md](README.ru.md) – short guide in Russian for family members (usage, Windows, shared tree)
 - [docs/replication-prompt.md](docs/replication-prompt.md) – prompt for an AI agent to rebuild the system from scratch
 
 ## Security notes
