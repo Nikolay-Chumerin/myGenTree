@@ -308,7 +308,8 @@ load if dangling and cleared when that person is deleted).
   a random SECRET_KEY and DESKTOP_TOKEN per run; `GET /desktop-login?token=…` signs the browser in
   (404 on a wrong token or outside desktop mode) and "Sign out" is hidden. The login URL is written
   to `desktop-instance.json` (mode 600, `{"url", "pid"}`) in the data dir; a second start that finds it
-  answering `/healthz` with the same version only reopens the browser, and with another version exits
+  answering `/healthz` with the same version only reopens the browser, and with another version sends
+  SIGTERM to the recorded pid, waits up to 10 s for it to stop answering and starts; if that fails it exits
   with a message naming that version, address and pid. `MYGENTREE_NO_BROWSER` suppresses opening the browser.
 
 ## Deployment

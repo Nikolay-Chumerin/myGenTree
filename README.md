@@ -59,7 +59,8 @@ A single executable that needs no Python, no `.env` and no password: it runs the
 (a free port, or `PORT`), opens it in the default browser and signs that browser in with a random
 per-run token. Closing the console window stops the app; starting it again while it runs just
 reopens the browser. If a *different* version is still running on the same data folder (e.g. after an
-update), the new one stops with a message naming the old one's address and process; close that first. From a source install the same launcher is `mygentree desktop [FOLDER]`.
+update), the new one stops the old process first and then starts; only if that fails does it exit with a
+message naming the old one's address and process. From a source install the same launcher is `mygentree desktop [FOLDER]`.
 
 To keep the tree somewhere else (another disk, a synced folder, an existing `data/` folder), enter the
 folder under **Settings → Data folder** and press *Use this folder*: the tree there opens at once (an empty

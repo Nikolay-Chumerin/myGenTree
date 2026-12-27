@@ -3,7 +3,8 @@
 usage: myGenTree [DATA_FOLDER]
 
 No password is needed: the browser is signed in through a random per-run token
-(``/desktop-login``). Starting the launcher again while it runs just reopens the browser.
+(``/desktop-login``). Starting the launcher again while it runs just reopens the browser;
+starting another version stops the running one first.
 A DATA_FOLDER given on the command line, dropped onto the executable or chosen on the
 Settings page is remembered and used by later starts without one.
 """
@@ -11,7 +12,9 @@ Settings page is remembered and used by later starts without one.
 import json
 import os
 import secrets
+import signal
 import sys
+import time
 import urllib.request
 import webbrowser
 from pathlib import Path
@@ -102,6 +105,25 @@ def running_instance(path):
     return None
 
 
+def stop_instance(path, info, timeout=10):
+    """Stop the launcher recorded in ``path`` (by its process id); True once it no longer answers."""
+    pid = info.get("pid")
+    if not isinstance(pid, int) or pid <= 0 or pid == os.getpid():
+        return False
+    try:
+        os.kill(pid, signal.SIGTERM)  # TerminateProcess on Windows; tree.json writes are atomic either way
+    except ProcessLookupError:
+        pass
+    except OSError:
+        return False
+    deadline = time.monotonic() + timeout
+    while running_instance(path):
+        if time.monotonic() > deadline:
+            return False
+        time.sleep(0.2)
+    return True
+
+
 def write_private(path, text):
     fd = os.open(path, os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600)
     with os.fdopen(fd, "w", encoding="utf-8") as f:
@@ -130,9 +152,11 @@ def main(args=None):
             webbrowser.open(info["url"])
             return
         base = info["url"].split("/desktop-login", 1)[0]
-        process = f" (process {info['pid']})" if info.get("pid") else ""
-        fail(f"myGenTree {version} is still running at {base}/{process} with this data folder.\n"
-             f"Close its window (or end that process) and start myGenTree {__version__} again.")
+        print(f"Stopping myGenTree {version}, which is running with this data folder…", flush=True)
+        if not stop_instance(instance, info):
+            process = f" (process {info['pid']})" if info.get("pid") else ""
+            fail(f"myGenTree {version} is still running at {base}/{process} with this data folder.\n"
+                 f"Close its window (or end that process) and start myGenTree {__version__} again.")
 
     token = secrets.token_urlsafe(32)
     app = create_app({"DATA_DIR": str(data_dir), "SECRET_KEY": secrets.token_hex(32), "DESKTOP_TOKEN": token})

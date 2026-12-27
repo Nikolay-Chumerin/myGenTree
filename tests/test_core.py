@@ -433,25 +433,32 @@ def test_desktop_running_instance_ignores_stale_or_bad_file(tmp_path):
     assert desktop.running_instance(path) is None
 
 
-@pytest.mark.parametrize("version,reopened", [(None, True), ("0.0.1", False)])
-def test_desktop_reopens_only_the_same_version(tmp_path, monkeypatch, capsys, version, reopened):
+@pytest.mark.parametrize("version,pid,outcome", [(None, 4321, "reopened"), ("0.0.1", None, "refused"), ("0.0.1", 4321, "replaced")])
+def test_desktop_reopens_the_same_version_and_replaces_another(tmp_path, monkeypatch, capsys, version, pid, outcome):
+    import waitress
     from mygentree import __version__, desktop
     url = "http://127.0.0.1:1234/desktop-login?token=t"
-    (tmp_path / desktop.INSTANCE_FILE).write_text(json.dumps({"url": url, "pid": 4321}))
+    (tmp_path / desktop.INSTANCE_FILE).write_text(json.dumps({"url": url, **({"pid": pid} if pid else {})}))
     monkeypatch.setenv("DATA_DIR", str(tmp_path))
-    monkeypatch.setattr(desktop.urllib.request, "urlopen",
-                        lambda *a, **k: io.BytesIO(json.dumps({"status": "ok", "version": version or __version__}).encode()))
-    opened = []
+    monkeypatch.setenv("MYGENTREE_NO_BROWSER", "1")
+    alive = [True]
+    monkeypatch.setattr(desktop.urllib.request, "urlopen", lambda *a, **k: io.BytesIO(json.dumps(
+        {"status": "ok", "version": version or __version__}).encode()) if alive[0] else (_ for _ in ()).throw(OSError()))
+    killed, opened, served = [], [], []
+    monkeypatch.setattr(desktop.os, "kill", lambda p, sig: (killed.append((p, sig)), alive.__setitem__(0, False)))
     monkeypatch.setattr(desktop.webbrowser, "open", opened.append)
-    if reopened:
-        desktop.main([])
-        assert opened == [url]
-    else:
+    monkeypatch.setattr(waitress, "create_server", lambda app, **kw: type("S", (), {
+        "effective_port": 5678, "run": lambda self: served.append(app)})())
+    if outcome == "refused":
         with pytest.raises(SystemExit):
             desktop.main([])
-        assert not opened
         err = capsys.readouterr().err
-        assert "myGenTree 0.0.1 is still running at http://127.0.0.1:1234/ (process 4321)" in err and __version__ in err
+        assert "myGenTree 0.0.1 is still running at http://127.0.0.1:1234/" in err and __version__ in err
+    else:
+        desktop.main([])
+    assert opened == ([url] if outcome == "reopened" else [])
+    assert killed == ([(4321, desktop.signal.SIGTERM)] if outcome == "replaced" else [])
+    assert len(served) == (outcome == "replaced")
 
 
 def test_desktop_remembers_data_folder(tmp_path, monkeypatch):
