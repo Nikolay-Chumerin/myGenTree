@@ -12,7 +12,7 @@ from .dates import display_date
 from .credentials import CredentialStore, default_dir as default_credentials_dir
 from .storage import Storage
 
-__version__ = "0.9.1"
+__version__ = "0.9.2"
 
 
 def _env_bool(name, default=False):
