@@ -531,12 +531,16 @@ def _kin_tree():
                  ("Mom", "F"), ("Me", "M", "Dad", "Mom"), ("Sis", "F", "Dad", "Mom"), ("Uncle", "M"),
                  ("Cousin", "F", "Aunt", "Uncle"), ("CousinKid", "M", "Cousin"), ("CousinX", "", "Aunt", "Uncle"),
                  ("Nephew", "M", "Sis"), ("NephewWife", "F"), ("Wife", "F"), ("Son", "M", "Me", "Wife"),
-                 ("SonWife", "F"), ("WifeGran", "F"), ("WifeMom", "F", "WifeGran"), ("WifeAunt", "F", "WifeGran")]:
+                 ("SonWifeDad", "M"), ("SonWife", "F", "SonWifeDad"), ("WifeGran", "F"), ("WifeMom", "F", "WifeGran"), ("WifeAunt", "F", "WifeGran")]:
         person(*args)
     for a, b in [("Aunt", "Uncle"), ("Nephew", "NephewWife"), ("Son", "SonWife")]:
         couple(a, b)
     tree_ops.add_child(tree, tree_ops.find_or_create_family(tree, [people["WifeMom"]])["id"], people["Wife"])
-    person("WifeSis", "F", "WifeMom")
+    for args in [("WifeSis", "F", "WifeMom"), ("WifeSisMan", "M"), ("DadEx", "F"), ("HalfBro", "M", "Dad", "DadEx"),
+                 ("StepDad", "M"), ("StepSis", "F", "StepDad")]:
+        person(*args)
+    for a, b in [("WifeSis", "WifeSisMan"), ("Mom", "StepDad")]:
+        couple(a, b)
     return tree, people
 
 
@@ -547,21 +551,29 @@ def _kin_tree():
     ("NephewWife", "nephew's wife", "жена племянника"), ("Wife", "wife", "жена"), ("Son", "son", "сын"),
     ("SonWife", "daughter-in-law", "невестка"), ("WifeMom", "mother-in-law", "тёща"),
     ("WifeSis", "sister-in-law", "свояченица"), ("WifeAunt", "wife's aunt", "тётя жены"), ("Me", "", ""),
+    ("WifeSisMan", "brother-in-law", "свояк"), ("HalfBro", "half-brother", "единокровный брат"),
+    ("StepDad", "stepfather", "отчим"), ("StepSis", "stepsister", "сводная сестра"),
+    ("SonWifeDad", "daughter-in-law's father", "сват"),
 ])
 def test_kinship_terms(name, en, ru):
     tree, people = _kin_tree()
-    found = kinship.Kinship(tree, people["Me"]).find(people[name])
+    found = tree_ops.kinship(tree, people["Me"]).find(people[name])
     sex = tree["people"][people[name]]["sex"]
     assert (kinship.describe(found, sex, "en"), kinship.describe(found, sex, "ru")) == (en, ru) if found else en == ru == ""
 
 
 @pytest.mark.parametrize("kin,sex,en,ru", [
-    (kinship.Kin("blood", 5, 0), "M", "3× great-grandfather", "прапрапрадедушка"),
+    (kinship.Kin("blood", 5, 0), "M", "3rd great-grandfather", "прапрапрадедушка"),
+    (kinship.Kin("blood", 22, 22), "M", "21st cousin", "22-юродный брат"),
+    (kinship.Kin("blood", 1, 1, half="F"), "F", "half-sister", "единоутробная сестра"),
+    (kinship.Kin("spouse_relative_spouse", 1, 1, spouse_sex="M", relative_sex="M"), "F", "sister-in-law", "жена деверя"),
+    (kinship.Kin("spouse_relative_spouse", 2, 1, spouse_sex="F", relative_sex="F"), "M", "wife's aunt's husband",
+     "муж тёти жены"),
     (kinship.Kin("blood", 3, 5), "F", "second cousin twice removed", "четвероюродная внучка"),
     (kinship.Kin("blood", 3, 1), "M", "great-uncle", "двоюродный дедушка"),
     (kinship.Kin("blood", 1, 0, relation="step"), "F", "stepmother", "мачеха"),
-    (kinship.Kin("partner_relative", 1, 1, partner_sex="M"), "F", "sister-in-law", "золовка"),
-    (kinship.Kin("relative_partner", 2, 2, partner_sex="M"), "F", "first cousin's wife", "жена двоюродного брата"),
+    (kinship.Kin("spouse_relative", 1, 1, spouse_sex="M"), "F", "sister-in-law", "золовка"),
+    (kinship.Kin("relative_spouse", 2, 2, relative_sex="M"), "F", "first cousin's wife", "жена двоюродного брата"),
 ])
 def test_kinship_naming(kin, sex, en, ru):
     assert kinship.describe(kin, sex, "en") == en and kinship.describe(kin, sex, "ru") == ru

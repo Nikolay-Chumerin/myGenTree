@@ -93,7 +93,7 @@ def build_report(tree, scope, focus_id=None, depth=None, fields=DEFAULT_FIELDS, 
     ordered = sorted(selected, key=order)
     anchors = {pid: f"p{n}" for n, pid in enumerate(ordered, start=1)}
     writer = _EntryWriter(tree, set(fields), anchors, name_of, t, native, words)
-    kin = kinship.Kinship(tree, focus_id) if "kinship" in fields and focus_id else None
+    kin = tree_ops.kinship(tree, focus_id) if "kinship" in fields and focus_id else None
 
     def kinship_of(pid):
         found = kin and kin.find(pid)

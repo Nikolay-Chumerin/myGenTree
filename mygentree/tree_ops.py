@@ -3,6 +3,7 @@
 from collections import deque
 
 from . import model
+from .kinship import Kinship
 from .dates import parse_date
 
 
@@ -49,6 +50,16 @@ def partners_of(tree, person_id):
             if pid != person_id:
                 out.append((pid, fam["id"]))
     return out
+
+
+def kinship(tree, focus_id):
+    """A ``kinship.Kinship`` over this tree, to name how people are related to ``focus_id``."""
+    people = tree["people"]
+    return Kinship(focus_id,
+                   parents=lambda pid: parents_of(tree, pid),
+                   children=lambda pid: [child for child, _rel, _fid in children_of(tree, pid)],
+                   partners=lambda pid: [partner for partner, _fid in partners_of(tree, pid)],
+                   sex=lambda pid: people.get(pid, {}).get("sex", ""))
 
 
 def ancestors_of(tree, person_id, include_self=False, max_depth=None):
