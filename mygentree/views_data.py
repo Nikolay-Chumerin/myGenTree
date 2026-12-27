@@ -347,7 +347,7 @@ def download_zip():
         zf.writestr("tree.json", dumps(tree))
         for folder in (st.media_dir, st.portrait_dir):
             for path in sorted(folder.iterdir()):
-                if path.is_file():
+                if path.is_file() and not path.is_symlink():
                     zf.write(path, f"{folder.name}/{path.name}")
     tmp.seek(0)
     return send_file(tmp, mimetype="application/zip", as_attachment=True,

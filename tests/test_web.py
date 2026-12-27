@@ -113,6 +113,14 @@ def test_login_is_blocked_after_repeated_failures(anon):
     assert r.status_code == 429 and b"Too many failed" in r.data
 
 
+def test_backup_zip_skips_symlinks(app, client, tmp_path):
+    secret = tmp_path / "secret.txt"
+    secret.write_text("secret")
+    (storage_of(app).media_dir / "link.png").symlink_to(secret)
+    names = zipfile.ZipFile(io.BytesIO(client.get("/backup/archive.zip").data)).namelist()
+    assert "media/link.png" not in names
+
+
 def test_security_headers(anon):
     h = anon.get("/login").headers
     assert h["X-Frame-Options"] == "DENY" and h["X-Content-Type-Options"] == "nosniff"
