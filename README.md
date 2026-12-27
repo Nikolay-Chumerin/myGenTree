@@ -148,10 +148,12 @@ python3 -m pytest
 - [docs/backup-restore.md](docs/backup-restore.md) – backups, restore, manual recovery
 - [docs/synology.md](docs/synology.md) – Synology DS918+ (DSM 7) deployment
 - [docs/limitations.md](docs/limitations.md) – known limitations
+- [docs/security.md](docs/security.md) – security measures, known risks and mitigations
 - [docs/replication-prompt.md](docs/replication-prompt.md) – prompt for an AI agent to rebuild the system from scratch
 
 ## Security notes
 
 This is a LAN application. Do not expose port 8080 directly to the Internet. If you need remote
 access, put it behind the Synology reverse proxy with HTTPS (set `SESSION_COOKIE_SECURE=true`)
-and a VPN or DSM's own access controls.
+and a VPN or DSM's own access controls. Built-in protections and the remaining risks are listed
+in [docs/security.md](docs/security.md).

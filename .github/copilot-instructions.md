@@ -64,4 +64,7 @@ docker compose up -d --build               # container (needs .env)
   `model.portrait_stem`); go through `Storage.portrait_path` / `free_portrait_name`, never raw paths.
 - Secrets (repository tokens) never go into `DATA_DIR` or the repo: use `CredentialStore`
   (`app.extensions["credentials"]`). The repo is public: never commit binaries or screenshots.
+- `kinship.py` must stay a single standard-library-only file (reusable elsewhere); tree access goes
+  through the `tree_ops.kinship` adapter.
+- Write private files with `storage.write_atomic`; validate file names with `storage.safe_name`.
 - Add tests for new behaviour in the matching `tests/test_*.py` file.

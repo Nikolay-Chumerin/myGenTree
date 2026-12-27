@@ -35,21 +35,22 @@ mygentree/
   desktop.py       desktop launcher: 127.0.0.1, free port, per-run sign-in token, opens the browser
   model.py         plain-dict entities, constructors, name/patronymic/portrait-name helpers
   dates.py         GEDCOM date parser → ParsedDate(sort_key, display(words), year…)
-  storage.py       Storage(data_dir): load/save (atomic, locked), backups, path helpers
+  storage.py       Storage(data_dir): load/save, backups, path_in(); write_atomic(), safe_name()
   credentials.py   per-user token store outside the data dir (CREDENTIALS_DIR/credentials.json, 600)
   tree_ops.py      relationship queries & edits, generations() BFS, family_graph() for the tree view
   validation.py    validate_tree() → [(level, message)]
   gedcom.py        parse/import/export GEDCOM; merge.py: match + resolve external trees
   report.py        format-neutral readable report; report_formats.py: HTML/MD/DOCX/PDF renderers
   family_dates.py  important dates of a scope as text/Markdown/CSV
-  kinship.py       relationship of each person to the focus person, English/Russian terms
+  kinship.py       standalone (stdlib only): Kinship(focus, parents, children, partners, sex).find()
+                   → Kin; describe(kin, sex, lang) → English/Russian term; tree_ops.kinship() adapts
   auth.py          login/logout/prefs, CSRF, login_required, local_url(), web_url()
   forms.py         form parsing/cleaning, uploaded_file(); i18n.py: _(), _n(), TRANSLATIONS["ru"]
   views_people.py  people, families, tree, portraits; views_data.py: media, GEDCOM,
                    report, backup/restore, settings
   templates/  static/ (app.css, tree.js, favicon.svg)  sample_tree.json (fictional)
 tests/ (test_core.py, test_gedcom.py, test_web.py, conftest.py, fixtures/*.ged)
-docs/ (schema, gedcom, backup-restore, synology, limitations)  Dockerfile compose.yaml .env.example
+docs/ (schema, gedcom, backup-restore, synology, limitations, security)  Dockerfile compose.yaml .env.example
 packaging/ (mygentree.spec for PyInstaller, desktop_main.py, smoke_test.py)  .github/workflows/desktop.yml
 ```
 
@@ -209,12 +210,23 @@ load if dangling and cleared when that person is deleted).
   - Fields: dates and relatives (parents, partners, children) by default. Optional: relationship
     to the focus person, places, siblings, other events and unions, other names, notes.
     Names are always included.
-  - Relationship (`kinship.py`, pure): blood kin via the nearest common ancestor (generations up
-    and down), else spouse, else the shortest relative's-partner / partner's-relative path. English
-    terms: great-/N× great-, ordinal cousins "once/twice/N times removed", in-laws, "nephew's wife".
-    Russian: двоюродный/троюродный…, пра-, тесть/тёща/свёкор/свекровь, зять/невестка,
-    шурин/свояченица/деверь/золовка, отчим/мачеха/пасынок/падчерица, "жена племянника"; unknown sex
-    shows both forms "M / F". Shown after the entry heading ("Name — aunt"), never for the focus.
+  - Relationship (`kinship.py`): a single standard-library-only file that other projects can copy.
+    The graph is injected as four callables (`parents(pid)` → `(id, relation)` pairs, `children`,
+    `partners`, `sex`), so it knows nothing about `tree.json`; `tree_ops.kinship(tree, focus)` is the
+    adapter. `Kinship.find(pid)` returns a frozen `Kin(via, up, down, relation, half, spouse_sex,
+    relative_sex)`; `describe(kin, sex, lang)` turns it into a term.
+    - Search order: blood kin via the nearest common ancestor (generations up and down), else spouse,
+      step-sibling (child of a parent's partner), co-parent-in-law (parent of a child's partner), else
+      the shortest relative's-partner / partner's-relative / partner's-relative's-partner path.
+    - English: "3rd great-grandfather" style greats, ordinal cousins "once/twice/N times removed",
+      half-/step-siblings, parents-/children-/siblings-in-law, "nephew's wife", "son-in-law's father".
+    - Russian (ru.wikipedia «Свойство»): двоюродный/троюродный…, пра-, единокровный/единоутробный,
+      сводный брат, тесть/тёща (wife's parents), свёкор/свекровь (husband's parents), зять (husband
+      of a daughter/sister), невестка (son's/brother's wife), шурин/свояченица (wife's siblings),
+      деверь/золовка (husband's siblings), свояк (husband of the wife's sister), сват/сватья,
+      отчим/мачеха/пасынок/падчерица, descriptive "жена племянника", "жена деверя".
+    - Unknown sex shows both forms "M / F". Shown after the entry heading ("Name — aunt"), never for
+      the focus.
   - Formats: self-contained HTML, Markdown, DOCX and PDF.
   - Output is a numbered list grouped under "Generation −2, −1, 0, +1…" (a single list for scope
     all); the focus person comes first, then people in surname order.
@@ -273,6 +285,10 @@ load if dangling and cleared when that person is deleted).
 
 - One admin account from env: `ADMIN_USERNAME`, plus `ADMIN_PASSWORD_HASH` (Werkzeug scrypt) or a
   dev-only `ADMIN_PASSWORD`. No registration and no password reset.
+- Login throttle: after 5 failed sign-ins from one address within 5 minutes answer 429 without
+  checking credentials; success clears the counter (in memory, per process).
+- Every response: `X-Content-Type-Options: nosniff`, `X-Frame-Options: DENY`,
+  `Referrer-Policy: same-origin`, CSP `frame-ancestors 'none'; object-src 'none'; base-uri 'self'`.
 - Session cookies are HttpOnly and SameSite=Lax; `SESSION_COOKIE_SECURE` is set from env.
 - A session CSRF token is required on every POST, using a hidden field from a shared macro.
 - `next` and `back` redirect targets pass through `local_url()`. Reject schemes, hosts, `//` and
@@ -280,7 +296,12 @@ load if dangling and cleared when that person is deleted).
 - Autoescape everywhere; never render user URLs unless they are http or https.
 - Uploads: allow-listed extension that agrees with the MIME type, server-generated names,
   `MAX_UPLOAD_MB` request limit, 2 MB form memory limit.
-- All file access goes through Storage path helpers that refuse to escape their directory.
+- Stored media are served with the Content-Type of their allow-listed extension (else
+  `application/octet-stream`), never the `mime_type` from tree data.
+- All file access goes through `Storage.path_in(folder, name)`, which rejects hidden names and
+  symlinks escaping the folder; the ZIP backup and repository pulls skip symlinks. Every private file (tree, `.env`, credentials) is written with
+  `storage.write_atomic`: temp file mode 600 in the same directory, fsync, `os.replace`.
+- The desktop launcher only talks to an instance URL of the form `http://127.0.0.1:<port>`.
 - Logs contain no passwords or personal details.
 
 ## Configuration and CLI
