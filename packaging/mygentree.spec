@@ -1,4 +1,5 @@
 # PyInstaller spec for the single-file desktop executable: pyinstaller packaging/mygentree.spec
+import sys
 from pathlib import Path
 
 root = Path(SPECPATH).parent
@@ -22,6 +23,6 @@ exe = EXE(
     a.datas,
     [],
     name="myGenTree",
-    console=True,
+    console=sys.platform != "win32",  # no console window on Windows; the app is closed from the browser
     upx=False,
 )

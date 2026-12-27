@@ -469,7 +469,7 @@ def test_desktop_reopens_the_same_version_and_replaces_another(tmp_path, monkeyp
     monkeypatch.setattr(desktop.os, "kill", lambda p, sig: (killed.append((p, sig)), alive.__setitem__(0, False)))
     monkeypatch.setattr(desktop.webbrowser, "open", opened.append)
     monkeypatch.setattr(waitress, "create_server", lambda app, **kw: type("S", (), {
-        "effective_port": 5678, "run": lambda self: served.append(app)})())
+        "effective_port": 5678, "run": lambda self: (served.append(app), app.config["DESKTOP_QUIT"]())})())
     if outcome == "refused":
         with pytest.raises(SystemExit):
             desktop.main([])

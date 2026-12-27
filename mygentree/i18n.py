@@ -135,6 +135,10 @@ TRANSLATIONS: dict[str, dict[str, str]] = {"ru": {
     "Sign in to open the register.": "Войдите, чтобы открыть реестр.",
     "Username": "Имя пользователя", "Password": "Пароль",
     "Invalid username or password.": "Неверное имя пользователя или пароль.",
+    "Close myGenTree": "Закрыть myGenTree",
+    "myGenTree is closed": "myGenTree закрыт",
+    "You can close this browser tab. To open the family tree again, start myGenTree.":
+        "Эту вкладку браузера можно закрыть. Чтобы снова открыть древо, запустите myGenTree.",
     "Too many failed sign-in attempts. Try again in a few minutes.": "Слишком много неудачных попыток входа. Повторите через несколько минут.",
     "Enter the current 2-step verification code of your NAS account.":
         "Введите текущий код двухэтапной проверки вашей учётной записи NAS.",

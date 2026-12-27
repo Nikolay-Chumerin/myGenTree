@@ -327,7 +327,11 @@ load if dangling and cleared when that person is deleted).
   (`POST /settings/data-dir`, 404 otherwise): an absolute folder path swaps `app.extensions["storage"]`
   and `DATA_DIR` at runtime, moves `desktop-instance.json` along and saves the folder in `desktop.json`; waitress on 127.0.0.1 with a free port (or PORT);
   a random SECRET_KEY and DESKTOP_TOKEN per run; `GET /desktop-login?token=…` signs the browser in
-  (404 on a wrong token or outside desktop mode) and "Sign out" is hidden. The login URL is written
+  (404 on a wrong token or outside desktop mode). "Sign out" is replaced by "Close myGenTree"
+  (`POST /quit`, CSRF-protected, 404 outside desktop mode) that shows a "closed" page and stops the
+  launcher: waitress serves from a daemon thread while the main thread waits on an event (with a
+  timeout, so Ctrl+C works), because waitress only returns after browsers drop keep-alive connections.
+  Without a console (`sys.stderr is None`, Windows build) startup errors use a native message box. The login URL is written
   to `desktop-instance.json` (mode 600, `{"url", "pid"}`) in the data dir; a second start that finds it
   answering `/healthz` with the same version only reopens the browser, and with another version sends
   SIGTERM to the recorded pid, waits up to 10 s for it to stop answering and starts; if that fails it exits
@@ -337,8 +341,8 @@ load if dangling and cleared when that person is deleted).
 
 - Desktop executables: `.github/workflows/desktop.yml` runs on `v*` tags and manually; a matrix of
   `windows-latest`, `ubuntu-22.04` and `macos-latest` installs requirements plus pinned PyInstaller, runs pytest, builds
-  `packaging/mygentree.spec` (one file, console, bundling templates, static and the sample), runs
-  `packaging/smoke_test.py` (start, `/healthz`, desktop login) and uploads the artifact; on a tag a
+  `packaging/mygentree.spec` (one file, no console window on Windows, bundling templates, static and the sample), runs
+  `packaging/smoke_test.py` (start, `/healthz`, desktop login, Close stops the process cleanly) and uploads the artifact; on a tag a
   release job attaches `myGenTree-<version>-windows-x64.exe`, `myGenTree-<version>-linux-x64` and
   `myGenTree-<version>-macos-arm64` (version from `mygentree.__version__`) with `gh release create`. The release job runs even if one build fails and
   uploads with `--clobber` into an existing release, so re-running a failed build completes it.

@@ -62,8 +62,10 @@ Step-by-step Windows instructions (download, SmartScreen, Git for Windows for *S
 
 A single executable that needs no Python, no `.env` and no password: it runs the app on `127.0.0.1`
 (a free port, or `PORT`), opens it in the default browser and signs that browser in with a random
-per-run token. Closing the console window stops the app; starting it again while it runs just
-reopens the browser. If a *different* version is still running on the same data folder (e.g. after an
+per-run token. The Windows build opens no console window: the app is stopped with **Close myGenTree**
+in the page header (instead of *Sign out*), and startup errors appear in a message box. On Linux and
+macOS the launcher prints its address in the terminal; Ctrl+C also stops it. Starting it again while it
+runs just reopens the browser. If a *different* version is still running on the same data folder (e.g. after an
 update), the new one stops the old process first and then starts; only if that fails does it exit with a
 message naming the old one's address and process. From a source install the same launcher is `mygentree desktop [FOLDER]`.
 

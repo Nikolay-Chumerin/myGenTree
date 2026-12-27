@@ -224,6 +224,17 @@ def test_desktop_login_token(app, anon):
     assert "csrf_token" in page and "Sign out" not in page
 
 
+def test_desktop_close_button_stops_the_app(app, client):
+    assert b"Close myGenTree" not in client.get("/people").data
+    assert post(client, "/quit").status_code == 404  # not a desktop instance
+    stopped = []
+    app.config.update(DESKTOP_TOKEN="t", DESKTOP_QUIT=lambda: stopped.append(True))
+    assert b"Close myGenTree" in client.get("/people").data
+    r = post(client, "/quit")
+    assert r.status_code == 200 and b"myGenTree is closed" in r.data and stopped
+    assert client.post("/quit").status_code == 400  # CSRF still required
+
+
 def test_desktop_data_folder_switch(app, client, tmp_path, monkeypatch):
     from mygentree import desktop
     monkeypatch.setenv("XDG_CONFIG_HOME", str(tmp_path / "cfg"))

@@ -168,6 +168,16 @@ def logout():
     return redirect(url_for("auth.login"))
 
 
+@bp.post("/quit")
+def quit_desktop():
+    """Stop the desktop app (``desktop.py`` sets ``DESKTOP_QUIT``); it has no window to close."""
+    stop = current_app.config.get("DESKTOP_QUIT")
+    if not stop:
+        abort(404)
+    stop()
+    return render_template("closed.html")
+
+
 @bp.post("/prefs")
 def prefs():
     """Store UI language / theme in long-lived cookies and return to the previous page."""

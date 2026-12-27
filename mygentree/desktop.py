@@ -4,7 +4,8 @@ usage: myGenTree [DATA_FOLDER]
 
 No password is needed: the browser is signed in through a random per-run token
 (``/desktop-login``). Starting the launcher again while it runs just reopens the browser;
-starting another version stops the running one first.
+starting another version stops the running one first. "Close myGenTree" in the page header
+stops it (the Windows build has no console window).
 A DATA_FOLDER given on the command line, dropped onto the executable or chosen on the
 Settings page is remembered and used by later starts without one.
 """
@@ -15,13 +16,13 @@ import re
 import secrets
 import signal
 import sys
+import threading
 import time
 import urllib.request
 import webbrowser
 from pathlib import Path
 
-from .__main__ import user_config_dir, user_data_dir
-from .storage import write_atomic
+from .storage import user_config_dir, user_data_dir, write_atomic
 
 INSTANCE_FILE = "desktop-instance.json"
 SETTINGS_FILE = "desktop.json"
@@ -84,9 +85,11 @@ def choose_data_dir(args):
 
 
 def fail(message):
-    print(message, file=sys.stderr, flush=True)
-    if getattr(sys, "frozen", False) and os.name == "nt":
-        input("Press Enter to close.")  # a double-clicked console window would vanish at once
+    if sys.stderr is None and os.name == "nt":  # the Windows build has no console window
+        import ctypes
+        ctypes.windll.user32.MessageBoxW(None, message, "myGenTree", 0x10)  # MB_ICONERROR
+    else:
+        print(message, file=sys.stderr, flush=True)
     sys.exit(1)
 
 
@@ -161,16 +164,21 @@ def main(args=None):
                  f"Close its window (or end that process) and start myGenTree {__version__} again.")
 
     token = secrets.token_urlsafe(32)
-    app = create_app({"DATA_DIR": str(data_dir), "SECRET_KEY": secrets.token_hex(32), "DESKTOP_TOKEN": token})
+    stop = threading.Event()
+    app = create_app({"DATA_DIR": str(data_dir), "SECRET_KEY": secrets.token_hex(32), "DESKTOP_TOKEN": token,
+                      "DESKTOP_QUIT": lambda: threading.Timer(0.5, stop.set).start()})  # let the reply reach the browser
     server = create_server(app, host="127.0.0.1", port=int(os.environ.get("PORT", "0")), threads=4, ident="myGenTree")
     url = f"http://127.0.0.1:{server.effective_port}/desktop-login?token={token}"
     write_atomic(instance, json.dumps({"url": url, "pid": os.getpid()}))
     print(f"myGenTree is running at http://127.0.0.1:{server.effective_port}/\n"
-          f"Data folder: {data_dir}\nClose this window (or press Ctrl+C) to stop.", flush=True)
+          f"Data folder: {data_dir}\nUse “Close myGenTree” in the browser (or press Ctrl+C) to stop.", flush=True)
     if not os.environ.get("MYGENTREE_NO_BROWSER"):
         webbrowser.open(url)
+    # waitress only returns once browsers drop their keep-alive connections, so serve from a daemon thread
+    threading.Thread(target=server.run, daemon=True).start()
     try:
-        server.run()
+        while not stop.wait(0.5):  # a timeout keeps Ctrl+C working on Windows
+            pass
     except KeyboardInterrupt:
         pass
     finally:

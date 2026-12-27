@@ -18,11 +18,13 @@ is in [README.ru.md](../README.ru.md#установка-на-windows-локал�
    desktop shortcut: right-click → *Send to* → *Desktop (create shortcut)*.
 3. **Double-click it.** The executable is unsigned, so SmartScreen shows "Windows protected your
    PC". Choose **More info → Run anyway**. If an antivirus quarantines it, allow this file.
-4. **Use the app.** A console window opens, then the default browser opens at
-   `http://127.0.0.1:<port>`, already signed in.
+4. **Use the app.** The default browser opens at `http://127.0.0.1:<port>`, already signed in.
+   There is no console window.
    - The app listens only on this PC.
-   - Keep the console window open while you work. Closing it stops the app.
-   - Starting the `.exe` again while it runs just reopens the browser.
+   - When you are done, press **Close myGenTree** in the page header, then close the tab.
+   - Closing only the browser leaves the app running in the background. Starting the `.exe` again
+     reopens the browser; you can also end `myGenTree.exe` in Task Manager.
+   - If the app cannot start, it shows a message box with the reason.
 
 ## Data location
 
@@ -39,7 +41,7 @@ is in [README.ru.md](../README.ru.md#установка-на-windows-локал�
 
 1. **Install Git for Windows** with the default options.
 2. **Check it:** open *Command Prompt* and run `git --version`.
-3. **Restart myGenTree:** close its console window and start the `.exe` again. The app only sees the
+3. **Restart myGenTree:** press *Close myGenTree* and start the `.exe` again. The app only sees the
    new `PATH` after a restart.
 4. **Start from an empty tree.** Don't add people or load the sample before the first sync: the
    first sync merges the local tree into the shared one.
@@ -70,6 +72,6 @@ is in [README.ru.md](../README.ru.md#установка-на-windows-локал�
 | --- | --- |
 | "git is not installed" on *Sync* | Install Git for Windows and restart the app. |
 | "Could not connect / upload to the data repository" | Check the address, the token's expiry, and the *Contents: Read and write* permission. |
-| The browser does not open | Open the address printed in the console window. |
+| The browser does not open | Start the `.exe` again; a running app reopens the browser. |
 | "Data folder … not found" at start | The saved folder is missing (e.g. an unplugged drive). Reconnect it or start the app with another folder. |
-| The console shows a message and "Press Enter to close." | The app could not start; the message says why (e.g. an older version that could not be stopped). |
+| A "myGenTree" message box appears at start | The app could not start; the message says why (e.g. an older version that could not be stopped). |
