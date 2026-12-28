@@ -13,6 +13,7 @@ from .credentials import CredentialStore, default_dir as default_credentials_dir
 from .storage import Storage
 
 __version__ = "0.9.3"
+__release_date__ = "2026-12-27T07:29:38Z"  # UTC; updated with __version__ at each release
 
 
 def _env_bool(name, default=False):
@@ -117,6 +118,7 @@ def create_app(config=None):
     def inject_helpers():
         return {
             "app_version": __version__,
+            "release_date": __release_date__.replace("T", " ")[:16] + " UTC",
             "schema_version": model.SCHEMA_VERSION,
             "current_user": session.get("user"),
             "request_path": request.path,

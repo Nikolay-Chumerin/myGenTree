@@ -274,7 +274,7 @@ TRANSLATIONS: dict[str, dict[str, str]] = {"ru": {
     "Restore from ZIP": "Восстановить из ZIP",
     # settings
     "Settings & about": "Настройки и о программе", "About": "О программе", "This installation": "Эта установка",
-    "Application version": "Версия приложения", "Schema version": "Версия схемы", "Data directory": "Каталог данных",
+    "Application version": "Версия приложения", "Release date": "Дата выпуска", "Schema version": "Версия схемы", "Data directory": "Каталог данных",
     "Upload limit": "Лимит загрузки", "Secure cookies": "Защищённые cookie", "on": "вкл",
     "off (HTTP development mode)": "выкл (режим HTTP для разработки)", "Records": "Записи", "Appearance": "Оформление",
     "Sample data": "Пример данных",
