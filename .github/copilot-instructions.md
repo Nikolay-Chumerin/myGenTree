@@ -68,3 +68,12 @@ docker compose up -d --build               # container (needs .env)
   through the `tree_ops.kinship` adapter.
 - Write private files with `storage.write_atomic`; validate file names with `storage.safe_name`.
 - Add tests for new behaviour in the matching `tests/test_*.py` file.
+
+## Git workflow
+
+- Every new feature or fix goes on its own branch off `main`, named with a type prefix:
+  `feature/…`, `fix/…` (also `docs/…`, `refactor/…`, `chore/…` as appropriate).
+- Merge into `main` only after the full test suite (`python3 -m pytest`) and any other
+  evaluation pass on the branch; never commit work directly to `main`.
+- After merging, bump the version if needed (user-visible change): update `__version__` in
+  `mygentree/__init__.py`, commit as `Release X.Y.Z`, and tag `vX.Y.Z`.
