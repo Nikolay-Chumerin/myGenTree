@@ -136,6 +136,14 @@ def search_people(tree, query):
 
 # ---------- tree layout data ----------
 
+def children_by_age(tree, fam):
+    """A family's child links, oldest first; children without a known birth date keep their order, last."""
+    def key(child):
+        person = tree["people"].get(child["person_id"])
+        return parse_date((model.event_of(person, "BIRT") or {}).get("date", "") if person else "").sort_key()
+    return sorted(fam["children"], key=key)
+
+
 def pedigree(tree, person_id, depth, native=False, words=None):
     """Nested dict: {person, parents: [pedigree...]} up to `depth` generations."""
     node = person_summary(tree, person_id, native, words)
@@ -164,7 +172,7 @@ def descendants(tree, person_id, depth, native=False, words=None):
                 "partner": person_summary(tree, partner_ids[0], native, words) if partner_ids else None,
                 "children": [],
             }
-            for child in fam["children"]:
+            for child in children_by_age(tree, fam):
                 if child["person_id"] in tree["people"]:
                     sub = descendants(tree, child["person_id"], depth - 1, native, words)
                     sub["relation"] = child["relation"]
@@ -203,12 +211,14 @@ def generations(tree, person_id, depth=None, up=True, down=True, partners=True):
 
 def family_graph(tree, person_id, depth, native=False, words=None):
     """Everyone connected to person_id within `depth` generations up or down, plus the families
-    linking them: {people: {id: summary}, families: [{id, partners, children: [{id, relation}]}]}."""
+    linking them: {people: {id: summary}, families: [{id, partners, children: [{id, relation}]}]};
+    each family's children are listed oldest first."""
     gen = generations(tree, person_id, depth)
     families = []
     for fam in tree["families"].values():
         partners = [p for p in fam["partners"] if p in gen]
-        children = [{"id": c["person_id"], "relation": c["relation"]} for c in fam["children"] if c["person_id"] in gen]
+        children = [{"id": c["person_id"], "relation": c["relation"]} for c in children_by_age(tree, fam)
+                    if c["person_id"] in gen]
         if partners or children:
             families.append({"id": fam["id"], "partners": partners, "children": children})
     people = {pid: {**person_summary(tree, pid, native, words), "surname": tree["people"][pid]["surname"]} for pid in gen}
