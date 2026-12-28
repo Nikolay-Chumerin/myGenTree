@@ -348,9 +348,18 @@ dl.events { margin: 0; } .event { display: grid; grid-template-columns: 9rem 1fr
 #tree-svg .card-accent { fill: var(--ink-3); }
 #tree-svg .sex-M .card-accent { fill: var(--sky); } #tree-svg .sex-F .card-accent { fill: var(--rose); } #tree-svg .sex-X .card-accent { fill: var(--moss); }
 #tree-svg .name { font-family: var(--serif); font-size: 15px; fill: var(--ink); }
-#tree-svg .dates, #tree-svg .union { font-family: var(--mono); font-size: 11px; fill: var(--ink-3); }
+#tree-svg .dates { font-family: var(--mono); font-size: 11px; fill: var(--ink-3); }
 #tree-svg .rel { font-family: var(--sans); font-size: 10px; fill: var(--brass); text-transform: uppercase; letter-spacing: .08em; }
-#tree-svg a { cursor: pointer; } #tree-svg a:hover .name, #tree-svg a:hover .union { fill: var(--oxblood); }
+#tree-svg a { cursor: pointer; } #tree-svg a:hover .name { fill: var(--oxblood); }
+/* union node: a quiet dot between the partners and their children */
+#tree-svg .union-node { cursor: pointer; outline: none; }
+#tree-svg .union-node.leaf { cursor: inherit; }
+#tree-svg .union-hit { fill: transparent; }
+#tree-svg .union-dot { fill: var(--ink-3); stroke: var(--ink-3); stroke-width: 1.4; transition: fill .15s, stroke .15s; }
+#tree-svg .union-node.open .union-dot { fill: var(--paper-2); }
+#tree-svg .union-count { font-family: var(--mono); font-size: 10px; fill: var(--ink-3); pointer-events: none; }
+#tree-svg .union-node:not(.leaf):hover .union-dot, #tree-svg .union-node:focus-visible .union-dot { stroke: var(--oxblood); fill: var(--oxblood); }
+#tree-svg .union-node:not(.leaf):hover .union-count { fill: var(--oxblood); }
 #tree-svg .mourning { fill: none; stroke: #000; stroke-width: 4.5; }
 #tree-svg .photo-ring { fill: var(--paper-2); stroke: var(--rule); stroke-width: 1; }
 #tree-svg .edit { opacity: 0; transition: opacity .15s; }

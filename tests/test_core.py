@@ -257,6 +257,21 @@ def test_pedigree_and_descendants_handle_missing_data():
     assert tree_ops.pedigree(tree, gp["id"], 0)["parents"] == []
 
 
+def test_family_children_are_listed_oldest_first():
+    tree, gp, p, c = make_tree()
+    fam = tree_ops.families_as_partner(tree, p["id"])[0]
+    undated = model.new_person(given_names="Undated")
+    elder = model.new_person(given_names="Elder", events=[model.new_event("BIRT", "1975")])
+    younger = model.new_person(given_names="Younger", events=[model.new_event("BIRT", "JAN 1990")])
+    for x in (undated, younger, elder):
+        tree["people"][x["id"]] = x
+        tree_ops.add_child(tree, fam["id"], x["id"])
+    expected = [elder["id"], c["id"], younger["id"], undated["id"]]
+    graph = tree_ops.family_graph(tree, p["id"], 2)
+    assert [ch["id"] for ch in next(f for f in graph["families"] if f["id"] == fam["id"])["children"]] == expected
+    assert [ch["id"] for ch in tree_ops.descendants(tree, p["id"], 1)["unions"][0]["children"]] == expected
+
+
 # ---------- validation ----------
 
 def test_validation_detects_problems():
