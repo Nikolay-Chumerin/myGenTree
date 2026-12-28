@@ -957,6 +957,13 @@ def test_settings_reject_bad_values(app, client, data, status):
     assert post(client, "/settings", **data).status_code == status
 
 
+def test_settings_show_release_date(app, client, monkeypatch):
+    import mygentree
+    monkeypatch.setattr(mygentree, "__release_date__", "2031-02-03T04:05:06Z")
+    html = client.get("/settings").get_data(as_text=True)
+    assert "Release date</dt><dd class=\"mono\">2031-02-03 04:05 UTC</dd>" in html
+
+
 @pytest.mark.parametrize("mode,living_shown,deceased_shown,ribbon_mode", [
     (None, False, True, "deceased"), ("none", False, False, "none"), ("both", True, True, "both")])
 def test_life_status_setting(app, client, mode, living_shown, deceased_shown, ribbon_mode):
