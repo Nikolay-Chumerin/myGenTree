@@ -17,7 +17,8 @@ is in [README.ru.md](../README.ru.md#установка-на-windows-локал�
 2. **Move it to a permanent folder,** for example `C:\Users\<you>\myGenTree`. Optionally create a
    desktop shortcut: right-click → *Send to* → *Desktop (create shortcut)*.
 3. **Double-click it.** The executable is unsigned, so SmartScreen shows "Windows protected your
-   PC". Choose **More info → Run anyway**. If an antivirus quarantines it, allow this file.
+   PC". Choose **More info → Run anyway**. If an antivirus quarantines it, see
+   [Antivirus warnings](#antivirus-warnings).
 4. **Use the app.** The default browser opens at `http://127.0.0.1:<port>`, already signed in.
    There is no console window.
    - The app listens only on this PC.
@@ -66,11 +67,31 @@ is in [README.ru.md](../README.ru.md#установка-на-windows-локал�
 - **Remove:** delete the `.exe`. Delete `%APPDATA%\myGenTree` and `%LOCALAPPDATA%\myGenTree` only if
   you no longer need the tree. Download a backup ZIP first.
 
+## Antivirus warnings
+
+The `.exe` is built by GitHub Actions from this repository's source with PyInstaller. Such
+self-unpacking executables are sometimes reported as a trojan (e.g. `Trojan:Win32/Wacatac`) by
+Microsoft Defender and other engines: a false positive, because malware is packaged the same way.
+The build compiles its own PyInstaller bootloader and embeds version information, which avoids most
+of these reports, but a new release can still be flagged until Microsoft has classified it.
+
+- **Restore the file:** *Windows Security → Virus & threat protection → Protection history*, select
+  the entry, *Actions → Allow on device* (or *Restore*).
+- **Report the false positive** so Defender stops flagging that release for everyone: upload the
+  `.exe` at <https://www.microsoft.com/en-us/wdsi/filesubmission> as *Software developer* /
+  *Incorrectly detected as malware*. Microsoft usually clears it within a few days.
+- **Check it yourself:** upload the file to <https://www.virustotal.com>; a handful of hits out of
+  ~70 engines is typical for false positives.
+- **Remove the warnings for good:** only a code-signing certificate does this (Azure Artifact
+  Signing, SignPath for open-source projects, or a commercial certificate). It is not set up because
+  it requires a paid subscription or a verified identity.
+
 ## Troubleshooting
 
 | Symptom | Fix |
 | --- | --- |
 | "git is not installed" on *Sync* | Install Git for Windows and restart the app. |
+| Console windows flash during *Sync* | Fixed in 0.9.6: git now runs without a window. Update the app. |
 | "Could not connect / upload to the data repository" | Check the address, the token's expiry, and the *Contents: Read and write* permission. |
 | The browser does not open | Start the `.exe` again; a running app reopens the browser. |
 | "Data folder … not found" at start | The saved folder is missing (e.g. an unplugged drive). Reconnect it or start the app with another folder. |

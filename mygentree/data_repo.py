@@ -9,6 +9,10 @@ from urllib.parse import urlsplit, urlunsplit
 # GitHub (and Gitea) accept any user name with a token as the password; git needs a non-empty one
 TOKEN_USERNAME = "x-access-token"
 
+# the Windows desktop build has no console, so each git (and the ssh/https helpers it starts) would
+# otherwise pop up a console window of its own
+_NO_WINDOW = getattr(subprocess, "CREATE_NO_WINDOW", 0)
+
 
 class DataRepoError(Exception):
     pass
@@ -56,7 +60,8 @@ def _env(ssh_key="", username="", password=""):
 def _git(cmd, env, url="", timeout=300):
     """Run ``cmd``; return stdout or raise DataRepoError with git's last lines (password removed)."""
     try:
-        result = subprocess.run(cmd, env=env, capture_output=True, text=True, timeout=timeout)
+        result = subprocess.run(cmd, env=env, capture_output=True, text=True, timeout=timeout,
+                                creationflags=_NO_WINDOW)
     except FileNotFoundError:
         raise DataRepoError("git is not installed") from None
     except subprocess.TimeoutExpired:
