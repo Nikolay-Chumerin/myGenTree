@@ -688,7 +688,7 @@ def test_data_repo_credentials_stay_out_of_args_and_messages(monkeypatch):
     seen = {}
 
     def fake_run(cmd, env, **kw):
-        seen.update(cmd=cmd, env=env)
+        seen.update(cmd=cmd, env=env, flags=kw.get("creationflags"))
         return subprocess.CompletedProcess(cmd, 128, "", "fatal: could not read from https://u:tok@host/r.git\n")
 
     monkeypatch.setattr(data_repo.subprocess, "run", fake_run)
@@ -698,6 +698,7 @@ def test_data_repo_credentials_stay_out_of_args_and_messages(monkeypatch):
     assert seen["env"]["GIT_CONFIG_VALUE_0"] == "Authorization: Basic dTp0b2s="
     assert "tok" not in " ".join(seen["cmd"][:-2]) and "--branch" in seen["cmd"]
     assert "BatchMode=yes" in seen["env"]["GIT_SSH_COMMAND"]
+    assert seen["flags"] == getattr(subprocess, "CREATE_NO_WINDOW", 0)  # no console pop-ups on Windows
 
 
 def test_sync_merge_combines_edits_to_different_details():
