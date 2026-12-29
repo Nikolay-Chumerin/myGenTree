@@ -98,7 +98,10 @@ pyinstaller packaging/mygentree.spec              # -> dist/myGenTree[.exe]
 python packaging/smoke_test.py dist/myGenTree     # optional check
 ```
 
-The executables are unsigned, so Windows SmartScreen asks for confirmation on first start; on macOS
+The executables are unsigned, so Windows SmartScreen asks for confirmation on first start. To avoid the
+antivirus false positives ("Trojan:Win32/…") that PyInstaller's stock bootloader triggers, the Windows build
+compiles its own bootloader and carries a version resource; only code signing removes the SmartScreen prompt
+(see [docs/windows.md](docs/windows.md#antivirus-warnings)). On macOS
 run `chmod +x myGenTree-*-macos-arm64 && xattr -d com.apple.quarantine myGenTree-*-macos-arm64` once. PDF export
 uses Arial on Windows; on Linux install DejaVu fonts (or set `PDF_FONT`). The Linux binary needs glibc 2.35+.
 Don't run the desktop app and a server instance on the same data folder at the same time.

@@ -340,8 +340,10 @@ load if dangling and cleared when that person is deleted).
 ## Deployment
 
 - Desktop executables: `.github/workflows/desktop.yml` runs on `v*` tags and manually; a matrix of
-  `windows-latest`, `ubuntu-22.04` and `macos-latest` installs requirements plus pinned PyInstaller, runs pytest, builds
-  `packaging/mygentree.spec` (one file, no console window on Windows, a Windows icon rendered at build
+  `windows-latest`, `ubuntu-22.04` and `macos-latest` installs requirements plus pinned PyInstaller (on Windows from the sdist with
+  `PYINSTALLER_COMPILE_BOOTLOADER=1`, so the bootloader is not the widely reused stock one that antivirus
+  engines flag), runs pytest, builds
+  `packaging/mygentree.spec` (one file, no console window on Windows, a Windows version resource from `__version__`, a Windows icon rendered at build
   time from `favicon.svg` by `packaging/make_icon.py` with resvg-py + Pillow at 16–256 px, bundling templates, static and the sample), runs
   `packaging/smoke_test.py` (start, `/healthz`, desktop login, Close stops the process cleanly) and uploads the artifact; on a tag a
   release job attaches `myGenTree-<version>-windows-x64.exe`, `myGenTree-<version>-linux-x64` and
@@ -359,7 +361,8 @@ load if dangling and cleared when that person is deleted).
   - shared folder; project folder with compose and `.env`; build;
   - verify health; LAN access only; update without data loss;
   - back up with Hyper Backup; optional HTTPS reverse proxy.
-- `docs/windows.md`: download from the latest release, SmartScreen "Run anyway", data and token
+- `docs/windows.md`: download from the latest release, SmartScreen "Run anyway", antivirus false
+  positives (restore from quarantine, report to Microsoft, code signing as the only full fix), data and token
   locations, Git for Windows for *Sync* (restart the app afterwards), start from an empty tree before
   the first sync, owner-issued fine-grained tokens vs. collaborator classic tokens, troubleshooting.
 - `README.ru.md`: a short Russian guide for family members (what the app does, everyday use with the

@@ -32,7 +32,17 @@ jobs:
           python-version: "3.12"
       - name: Install dependencies
         # pillow + resvg-py only render the Windows icon (packaging/make_icon.py)
-        run: python -m pip install -r requirements-dev.txt pyinstaller==6.22.3 pillow==13.0.0 resvg-py==0.6.0
+        run: python -m pip install -r requirements-dev.txt pillow==13.0.0 resvg-py==0.6.0
+      - name: Install PyInstaller
+        if: runner.os != 'Windows'
+        run: python -m pip install pyinstaller==6.22.3
+      - name: Install PyInstaller with a freshly compiled bootloader
+        # antivirus engines flag the stock precompiled bootloader, which malware reuses
+        # ("Trojan:Win32/..." false positives); one built here has its own fingerprint
+        if: runner.os == 'Windows'
+        env:
+          PYINSTALLER_COMPILE_BOOTLOADER: "1"
+        run: python -m pip install --verbose --no-cache-dir --no-binary=pyinstaller pyinstaller==6.22.3
       - name: Test
         run: python -m pytest
       - name: Build
