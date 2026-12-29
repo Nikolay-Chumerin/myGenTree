@@ -171,6 +171,9 @@ small, .small { font-size: .85rem; }
 .crop-frame.dragging { cursor: grabbing; }
 .crop-frame img { pointer-events: none; user-select: none; }
 .portrait-dialog input[type=range] { width: 100%; }
+.picture-dialog { width: min(44rem, 94vw); max-height: 90vh; }
+.picture-pick { display: block; width: 100%; padding: 0; border: 0; background: none; cursor: pointer; }
+.picture-pick:hover img, .picture-pick:focus-visible img { border-color: var(--oxblood); }
 .with-avatar { white-space: nowrap; }
 .avatar { display: inline-block; width: 28px; height: 28px; border-radius: 50%; object-fit: cover; vertical-align: middle; margin-right: .5rem; box-shadow: 0 0 0 1px var(--rule); background: var(--paper-2); }
 .avatar.empty { display: inline-block; background: repeating-linear-gradient(45deg, var(--paper-2) 0 3px, var(--paper-3) 3px 4px); }

@@ -1,5 +1,6 @@
 """Dashboard (people register), tree, people, families."""
 
+import filecmp
 import re
 import shutil
 
@@ -50,12 +51,19 @@ def stored_file(folder, filename):
         return None
 
 
-def remove_portrait_file(person):
-    path = stored_file("portraits", person["portrait"])
-    if path:
-        path.unlink(missing_ok=True)
-    person["portrait"] = ""
-    person["portrait_crop"] = {}
+def release_portrait_file(tree, filename):
+    """Delete portrait file ``filename`` unless someone in ``tree`` still uses it (shared group photos)."""
+    if filename and not tree_ops.portrait_users(tree, filename):
+        path = stored_file("portraits", filename)
+        if path:
+            path.unlink(missing_ok=True)
+
+
+def remove_portrait(tree, person):
+    """Drop the person's main portrait; its file goes too when nobody else uses it."""
+    filename = person["portrait"]
+    person["portrait"], person["portrait_crop"] = "", {}
+    release_portrait_file(tree, filename)
 
 
 def remove_media_file(media):
@@ -64,22 +72,27 @@ def remove_media_file(media):
         path.unlink(missing_ok=True)
 
 
-def sync_portrait_name(person):
-    """Keep the portrait file named after the person's current name and birth date."""
+def sync_portrait_names(tree, person):
+    """Keep the portrait files only this person uses named after their current name and birth date."""
     st = storage()
-    current = person["portrait"]
-    if not current:
-        return
-    ext = current.rsplit(".", 1)[-1]
     stem = model.portrait_stem(person)
-    if re.fullmatch(rf"{re.escape(stem)}(-\d+)?\.{re.escape(ext)}", current):
-        return
-    old = stored_file("portraits", current)
-    if not old or not old.exists():
-        return
-    new_name = st.free_portrait_name(stem, ext)
-    old.rename(st.portrait_path(new_name))
-    person["portrait"] = new_name
+
+    def renamed(current):
+        ext = current.rsplit(".", 1)[-1]
+        if re.fullmatch(rf"{re.escape(stem)}(-\d+)?\.{re.escape(ext)}", current) or \
+                [p["id"] for p in tree_ops.portrait_users(tree, current)] != [person["id"]]:
+            return current
+        old = stored_file("portraits", current)
+        if not old or not old.exists():
+            return current
+        new_name = st.free_portrait_name(stem, ext)
+        old.rename(st.portrait_path(new_name))
+        return new_name
+
+    if person["portrait"]:
+        person["portrait"] = renamed(person["portrait"])
+    for photo in person["photos"]:
+        photo["file"] = renamed(photo["file"])
 
 
 def depth_arg(default=DEFAULT_DEPTH):
@@ -210,9 +223,17 @@ def person_view(pid):
                 siblings[c["person_id"]] = tree["people"][c["person_id"]]
     media, missing_media = _attachments(tree, person)
     others = [p for p in tree_ops.search_people(tree, "") if p["id"] != pid]
+    photos = model.photo_files(person)
+    users = {}  # picture -> names of the other people it is used for
+    for p in others:
+        for filename in model.photo_files(p):
+            users.setdefault(filename, []).append(name(p))
+    pictures = sorted(((f, names) for f, names in users.items() if f not in photos and _portrait_file(f)),
+                      key=lambda item: (-len(item[1]), item[0]))
     events = sorted(person["events"], key=lambda e: parse_date(e["date"]).sort_key())
     return render_template("person.html", person=person, tree=tree, parents=parents, unions=unions,
                            siblings=list(siblings.values()), media=media, missing_media=missing_media, others=others, events=events,
+                           photos=photos, photo_users=users, pictures=pictures,
                            child_families=tree_ops.families_as_child(tree, pid),
                            child_patronymic_hint=child_patronymic_hint(person))
 
@@ -223,7 +244,7 @@ def person_edit(pid):
     person = get_or_404(tree, "people", pid)
     if request.method == "POST":
         forms.apply_person_form(person, request.form)
-        sync_portrait_name(person)
+        sync_portrait_names(tree, person)
         save(tree)
         flash(_("Person saved."))
         return redirect(local_url(request.form.get("back"), url_for("people.person_view", pid=pid)))
@@ -239,7 +260,8 @@ def person_delete(pid):
     if request.method == "POST":
         orphaned_media = tree_ops.delete_person(tree, pid)
         save(tree)
-        remove_portrait_file(person)
+        for filename in model.photo_files(person):
+            release_portrait_file(tree, filename)
         for media in orphaned_media:
             remove_media_file(media)
         flash(_("Deleted {name}.", name=name(person)))
@@ -259,13 +281,118 @@ def portrait_upload(pid):
 
 
 def _new_portrait(tree, person, ext, write):
-    """Replace the person's portrait with a file ``<name stem>.<ext>`` that ``write(path)`` fills."""
-    remove_portrait_file(person)
-    person["portrait"] = storage().free_portrait_name(model.portrait_stem(person), ext)
-    write(storage().portrait_path(person["portrait"]))
+    """Make a new picture (written by ``write(path)``) the main portrait; the old one is kept as a photo."""
+    _make_main(person, _store_picture(tree, person, ext, write))
     save(tree)
     flash(_("Portrait saved."))
     return redirect(url_for("people.person_view", pid=person["id"]))
+
+
+def _store_picture(tree, person, ext, write):
+    """Name of a new picture in portraits/: ``write(path)`` fills ``<name stem>.<ext>``, but when the tree
+    already uses a file with the same content (a group photo uploaded for each person on it) that one is
+    kept instead, so every picture is stored once."""
+    st = storage()
+    filename = st.free_portrait_name(model.portrait_stem(person), ext)
+    path = st.portrait_path(filename)
+    write(path)
+    for used in sorted({f for p in tree["people"].values() for f in model.photo_files(p)}):
+        existing = _portrait_file(used)
+        if existing and filecmp.cmp(existing, path, shallow=False):
+            path.unlink()
+            return used
+    return filename
+
+
+def _make_main(person, filename):
+    """Make ``filename`` the main portrait. The previous main portrait stays among the other photos;
+    each photo keeps its own circle position, so switching back and forth loses nothing."""
+    if person["portrait"] == filename:
+        return
+    kept = next((ph for ph in person["photos"] if ph["file"] == filename), None)
+    photos = [ph for ph in person["photos"] if ph["file"] != filename]
+    if person["portrait"]:
+        photos.insert(0, {"file": person["portrait"], "crop": person["portrait_crop"]})
+    person["photos"], person["portrait"] = photos, filename
+    person["portrait_crop"] = kept["crop"] if kept else {}
+    person["portrait_crop"] = model.portrait_crop(person) or {}
+
+
+def _portrait_file(filename):
+    """Path of a file in portraits/ if it exists, else None."""
+    path = stored_file("portraits", filename)
+    return path if path and path.is_file() else None
+
+
+@bp.post("/people/<pid>/photos")
+def photo_upload(pid):
+    """Keep another photo of the person; it becomes the portrait only when there is none yet."""
+    tree = load()
+    person = get_or_404(tree, "people", pid)
+    file, ext = forms.uploaded_file(request.files, PORTRAIT_TYPES)
+    filename = _store_picture(tree, person, ext, file.save)
+    if not person["portrait"]:
+        _make_main(person, filename)
+    elif filename not in model.photo_files(person):
+        person["photos"].append({"file": filename, "crop": {}})
+    save(tree)
+    flash(_("Photo added."))
+    return redirect(url_for("people.person_view", pid=pid))
+
+
+def _own_photo(person, filename):
+    if filename not in model.photo_files(person):
+        abort(400, _("This is not one of the person's photos."))
+    return filename
+
+
+@bp.post("/people/<pid>/photos/main")
+def photo_main(pid):
+    tree = load()
+    person = get_or_404(tree, "people", pid)
+    _make_main(person, _own_photo(person, request.form.get("file", "")))
+    save(tree)
+    flash(_("Main portrait changed."))
+    return redirect(url_for("people.person_view", pid=pid))
+
+
+@bp.post("/people/<pid>/photos/delete")
+def photo_delete(pid):
+    """Remove one photo from the person; the file is deleted once nobody uses it."""
+    tree = load()
+    person = get_or_404(tree, "people", pid)
+    filename = _own_photo(person, request.form.get("file", ""))
+    if filename == person["portrait"]:
+        remove_portrait(tree, person)
+    else:
+        person["photos"] = [ph for ph in person["photos"] if ph["file"] != filename]
+        release_portrait_file(tree, filename)
+    save(tree)
+    flash(_("Photo removed."))
+    return redirect(url_for("people.person_view", pid=pid))
+
+
+@bp.post("/people/<pid>/portrait/reuse")
+def portrait_reuse(pid):
+    """Make a picture already used for someone else (e.g. a group photo) this person's portrait too,
+    then open the editor to place their own circle on it."""
+    tree = load()
+    person = get_or_404(tree, "people", pid)
+    filename = request.form.get("file", "")
+    if not tree_ops.portrait_users(tree, filename) or not _portrait_file(filename):
+        abort(400, _("Unknown picture."))
+    _make_main(person, filename)
+    save(tree)
+    flash(_("Portrait saved."))
+    return redirect(url_for("people.person_view", pid=pid, adjust=1))
+
+
+@bp.get("/portraits/<filename>")
+def picture_file(filename):
+    """Any picture in portraits/ that the tree uses (main portraits and kept photos)."""
+    if not tree_ops.portrait_users(load(), filename) or not _portrait_file(filename):
+        abort(404)
+    return send_from_directory(storage().portrait_dir, filename, mimetype=PORTRAIT_TYPES.get(extension(filename)))
 
 
 @bp.post("/people/<pid>/portrait/crop")
@@ -328,7 +455,7 @@ def portrait_file(pid):
 def portrait_delete(pid):
     tree = load()
     person = get_or_404(tree, "people", pid)
-    remove_portrait_file(person)
+    remove_portrait(tree, person)
     save(tree)
     flash(_("Portrait removed."))
     return redirect(url_for("people.person_view", pid=pid))

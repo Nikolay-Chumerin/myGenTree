@@ -71,6 +71,48 @@
       {{ event_list(events) }}
     </section>
     {% if person.notes %}<section class="card"><h2>{{ _("Notes") }}</h2><p class="prose">{{ person.notes }}</p></section>{% endif %}
+    <section class="card" id="photos">
+      <h2>{{ _("Photos") }}</h2>
+      {% if photos %}
+      <ul class="media-grid">
+        {% for f in photos %}{% set main = f == person.portrait %}
+          <li>
+            <a href="{{ url_for('people.picture_file', filename=f) }}"><img src="{{ url_for('people.picture_file', filename=f) }}" alt="" loading="lazy"></a>
+            {% if main %}<span class="pill">{{ _("Main portrait") }}</span>{% endif %}
+            {% if photo_users[f] %}<span class="media-title">{{ _("Also used for {names}", names=photo_users[f]|join(', ')) }}</span>{% endif %}
+            <div class="actions">
+              {% if not main %}<form method="post" action="{{ url_for('people.photo_main', pid=person.id) }}">{{ csrf() }}<input type="hidden" name="file" value="{{ f }}">
+                <button class="btn btn-sm" type="submit">{{ _("Make main") }}</button></form>{% endif %}
+              <form method="post" action="{{ url_for('people.photo_delete', pid=person.id) }}">{{ csrf() }}<input type="hidden" name="file" value="{{ f }}">
+                <button class="btn btn-sm btn-danger-ghost" type="submit">{{ _("Remove") }}</button></form>
+            </div>
+          </li>
+        {% endfor %}
+      </ul>
+      {% endif %}
+      <div class="actions">
+        <form method="post" action="{{ url_for('people.photo_upload', pid=person.id) }}" enctype="multipart/form-data" class="portrait-form">
+          {{ csrf() }}
+          <label class="btn btn-sm">{{ _("Add photo") }}
+            <input type="file" name="file" accept=".jpg,.jpeg,.png,.gif,.webp" class="visually-hidden" onchange="this.form.submit()"></label>
+        </form>
+        {% if pictures %}<button class="btn btn-sm btn-ghost" type="button" id="picture-choose">{{ _("Choose an existing picture") }}</button>{% endif %}
+      </div>
+    </section>
+    {% if pictures %}
+    <dialog class="portrait-dialog picture-dialog" id="picture-dialog">
+      <h2>{{ _("Choose a picture") }}</h2>
+      <p class="hint">{{ _("Pictures of other people, e.g. a group photo. It is stored once; this person gets their own circle on it.") }}</p>
+      <ul class="media-grid">
+        {% for f, names in pictures %}
+          <li><form method="post" action="{{ url_for('people.portrait_reuse', pid=person.id) }}">{{ csrf() }}<input type="hidden" name="file" value="{{ f }}">
+            <button class="picture-pick" type="submit" title="{{ _('Use as portrait') }}"><img src="{{ url_for('people.picture_file', filename=f) }}" alt="" loading="lazy"></button></form>
+            <span class="media-title">{{ names|join(', ') }}</span></li>
+        {% endfor %}
+      </ul>
+      <div class="actions"><button class="btn btn-ghost" type="button" data-close>{{ _("Cancel") }}</button></div>
+    </dialog>
+    {% endif %}
     {{ media_block(media, 'person', person.id, back, missing_media) }}
     {% if person.gedcom_extra or person.gedcom_id %}
     <details class="card subtle"><summary>{{ _("GEDCOM details") }}</summary>
@@ -185,7 +227,15 @@
   </aside>
 </div>
 {% endblock %}
-{% block scripts %}{% if person.portrait %}<script>
+{% block scripts %}<script>
+  /* picture picker: reuse a picture already stored for someone else */
+  (function () {
+    var dialog = document.getElementById("picture-dialog"), open = document.getElementById("picture-choose");
+    if (!dialog || !open || !dialog.showModal) { if (open) open.hidden = true; return; }
+    open.addEventListener("click", function () { dialog.showModal(); });
+    dialog.querySelector("[data-close]").addEventListener("click", function () { dialog.close(); });
+  })();
+</script>{% if person.portrait %}<script>
   /* portrait editor: drag to move the focal point, wheel/slider to zoom; same maths as model.portrait_style */
   (function () {
     var dialog = document.getElementById("portrait-dialog"), open = document.getElementById("portrait-adjust");
@@ -206,6 +256,12 @@
     function measure() { if (img.naturalWidth) { fr.value = (img.naturalWidth / img.naturalHeight).toFixed(4); apply(); } }
     if (img.complete) measure(); else img.addEventListener("load", measure);
     open.addEventListener("click", function () { dialog.showModal(); measure(); });
+    var params = new URLSearchParams(location.search);
+    if (params.has("adjust")) {  /* a reused picture: place this person's circle on it right away */
+      params.delete("adjust");
+      history.replaceState(null, "", location.pathname + (params.toString() ? "?" + params : "") + location.hash);
+      dialog.showModal(); measure();
+    }
     dialog.querySelector("[data-close]").addEventListener("click", function () { dialog.close(); });
     dialog.addEventListener("close", function () {  /* Cancel or Esc: drop unsaved changes */
       fx.value = initial[0]; fy.value = initial[1]; fz.value = initial[2]; apply();

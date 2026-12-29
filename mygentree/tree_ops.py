@@ -102,6 +102,11 @@ def media_references(tree, media_id):
     return refs
 
 
+def portrait_users(tree, filename):
+    """People whose main portrait or kept photos use ``filename`` in portraits/ (e.g. a group photo)."""
+    return [p for p in tree["people"].values() if filename in model.photo_files(p)]
+
+
 def person_summary(tree, person_id, native=False, words=None):
     """Small dict used by templates and the tree JSON."""
     p = tree["people"][person_id]

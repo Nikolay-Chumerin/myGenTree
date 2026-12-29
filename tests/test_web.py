@@ -495,8 +495,11 @@ def test_portrait_lifecycle(app, client):
     data = client.get(f"/api/tree.json?focus={c['id']}").get_json()
     assert data["portrait"] is True and data["deceased"] is False
 
-    # replacing drops the old file; a second person with the same name and birthday gets a suffix
+    # replacing keeps the old picture as another photo; a second person with the same name and birthday gets a suffix
     assert upload(c["id"], "new.jpg", "image/jpeg", b"JPG").status_code == 302
+    assert sorted(f.name for f in st.portrait_dir.iterdir()) == ["Chi_Ld_1980-03-12.jpg", "Chi_Ld_1980-03-12.png"]
+    assert st.load()["people"][c["id"]]["photos"] == [{"file": "Chi_Ld_1980-03-12.png", "crop": {}}]
+    assert post(client, f"/people/{c['id']}/photos/delete", file="Chi_Ld_1980-03-12.png").status_code == 302
     assert sorted(f.name for f in st.portrait_dir.iterdir()) == ["Chi_Ld_1980-03-12.jpg"]
     twin = model.new_person(given_names="Chi", surname="Ld", events=[model.new_event("BIRT", "12 MAR 1980")])
     tree = st.load(); tree["people"][twin["id"]] = twin; st.save(tree)
@@ -527,8 +530,60 @@ def test_portrait_lifecycle(app, client):
 
     assert post(client, f"/people/{twin['id']}/portrait/delete").status_code == 302
     assert not (st.portrait_dir / "Chi_Ld_1980-03-12.gif").exists()
+    assert st.load()["people"][twin["id"]]["photos"] == [{"file": "Chi_Ld_1980-03-12-2.jpg", "crop": {}}]
     assert post(client, f"/people/{c['id']}/delete").status_code == 302
+    assert post(client, f"/people/{twin['id']}/delete").status_code == 302
     assert list(st.portrait_dir.iterdir()) == []
+
+
+def test_photos_are_kept_and_group_pictures_shared(app, client):
+    tree, gp, p, c = seeded(app)
+    st = storage_of(app)
+
+    def upload(pid, url, data):
+        return client.post(f"/people/{pid}/{url}", data={"csrf_token": client.tok, "file": (io.BytesIO(data), "x.jpg", "image/jpeg")},
+                           content_type="multipart/form-data")
+
+    def person(pid):
+        return st.load()["people"][pid]
+
+    # several photos per person: the first becomes the portrait, later ones are kept beside it
+    assert upload(p["id"], "photos", b"one").status_code == 302
+    assert upload(p["id"], "photos", b"two").status_code == 302
+    assert upload(p["id"], "photos", b"two").status_code == 302  # the same picture again is not stored twice
+    one, two = "Par_Ent_1950.jpg", "Par_Ent_1950-2.jpg"
+    assert (person(p["id"])["portrait"], person(p["id"])["photos"]) == (one, [{"file": two, "crop": {}}])
+    post(client, f"/people/{p['id']}/portrait/crop", x="20", y="30", zoom="2", ratio="1")
+    assert post(client, f"/people/{p['id']}/photos/main", file=two).status_code == 302
+    assert person(p["id"])["portrait"] == two and person(p["id"])["portrait_crop"] == {}
+    assert post(client, f"/people/{p['id']}/photos/main", file=one).status_code == 302
+    assert person(p["id"])["portrait_crop"] == {"x": 20, "y": 30, "zoom": 2, "ratio": 1}  # each photo keeps its circle
+    assert post(client, f"/people/{p['id']}/photos/main", file="nope.jpg").status_code == 400
+
+    # a group photo is stored once; each person on it has their own circle
+    html = client.get(f"/people/{c['id']}").get_data(as_text=True)
+    assert f"/portraits/{one}" in html and "Choose an existing picture" in html
+    assert post(client, f"/people/{c['id']}/portrait/reuse", file="unused.jpg").status_code == 400
+    r = post(client, f"/people/{c['id']}/portrait/reuse", file=one)
+    assert r.status_code == 302 and "adjust=1" in r.headers["Location"]
+    post(client, f"/people/{c['id']}/portrait/crop", x="80", y="40", zoom="6", ratio="1")
+    assert person(c["id"])["portrait"] == one and person(c["id"])["portrait_crop"]["x"] == 80
+    assert person(p["id"])["portrait_crop"]["x"] == 20
+    assert upload(gp["id"], "portrait", b"one").status_code == 302  # uploading the same picture reuses the file
+    assert person(gp["id"])["portrait"] == one
+    assert sorted(f.name for f in st.portrait_dir.iterdir()) == sorted([one, two])
+    assert "Also used for" in client.get(f"/people/{c['id']}").get_data(as_text=True)
+
+    # renaming a person leaves shared files alone; files go only when nobody uses them any more
+    post(client, f"/people/{c['id']}/edit", given_names="Kid", surname="Ld", sex="F")
+    assert person(c["id"])["portrait"] == one
+    assert post(client, f"/people/{c['id']}/portrait/delete").status_code == 302
+    assert post(client, f"/people/{gp['id']}/delete").status_code == 302
+    assert (st.portrait_dir / one).exists()
+    assert client.get(f"/portraits/{one}").status_code == 200
+    assert post(client, f"/people/{p['id']}/delete").status_code == 302
+    assert list(st.portrait_dir.iterdir()) == []
+    assert client.get(f"/portraits/{one}").status_code == 404
 
 
 def test_media_path_traversal_in_data_is_refused(app, client):
@@ -849,12 +904,12 @@ def test_portrait_can_be_recentred_and_zoomed(app, client):
     assert post(client, crop_url, x="10", y="20", zoom="2", ratio="1.5").status_code == 400  # no portrait yet
     client.post(f"/people/{pid}/portrait", data={"csrf_token": client.tok, "file": (io.BytesIO(b"PNG"), "a.png", "image/png")},
                 content_type="multipart/form-data")
-    assert post(client, crop_url, x="10", y="120", zoom="9", ratio="1.5").status_code == 302
-    assert st.load()["people"][pid]["portrait_crop"] == {"x": 10, "y": 100, "zoom": 5, "ratio": 1.5}  # clamped
-    style = "object-position: 10% 100%; transform-origin: 10% 100%; transform: scale(5)"
+    assert post(client, crop_url, x="10", y="120", zoom="90", ratio="1.5").status_code == 302
+    assert st.load()["people"][pid]["portrait_crop"] == {"x": 10, "y": 100, "zoom": 20, "ratio": 1.5}  # clamped
+    style = "object-position: 10% 100%; transform-origin: 10% 100%; transform: scale(20)"
     assert style in client.get(f"/people/{pid}").get_data(as_text=True)
     assert style in client.get("/people").get_data(as_text=True)
-    assert client.get(f"/api/tree.json?focus={pid}").get_json()["crop"] == {"x": 10, "y": 100, "zoom": 5, "ratio": 1.5}
+    assert client.get(f"/api/tree.json?focus={pid}").get_json()["crop"] == {"x": 10, "y": 100, "zoom": 20, "ratio": 1.5}
     assert post(client, crop_url, x="nan", y="1", zoom="1", ratio="1").status_code == 302
     assert st.load()["people"][pid]["portrait_crop"] == {}
     assert post(client, crop_url, x="abc").status_code == 400

@@ -193,6 +193,7 @@ def normalize_tree(tree):
                 full["given_names"], full["patronymic"] = model.split_patronymic(full["given_names"])
             if coll == "people":
                 full["alternative_names"] = model.distinct_alternative_names(full)
+                full["photos"] = model.clean_photos(full)
             full["id"] = rid
             tree[coll][rid] = full
     if not isinstance(tree["start_person"], str) or tree["start_person"] not in tree["people"]:

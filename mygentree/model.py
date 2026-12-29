@@ -76,6 +76,7 @@ def new_person(**fields):
         "media": [],
         "portrait": "",
         "portrait_crop": {},
+        "photos": [],  # other kept photos: {"file": name in portraits/, "crop": portrait_crop-like dict}
         "living": False,
         "gedcom_id": "",
         "gedcom_extra": [],
@@ -209,7 +210,7 @@ def _with_maiden(person, name, words):
     return name
 
 
-PORTRAIT_ZOOM_MAX = 5.0
+PORTRAIT_ZOOM_MAX = 20.0  # high enough to pick one face out of a group photo
 
 
 def portrait_crop(person):
@@ -227,6 +228,21 @@ def portrait_crop(person):
     clamp = lambda v, lo, hi: min(max(v, lo), hi)
     return {"x": round(clamp(x, 0, 100), 2), "y": round(clamp(y, 0, 100), 2),
             "zoom": round(clamp(zoom, 1, PORTRAIT_ZOOM_MAX), 3), "ratio": round(clamp(ratio, 0, 20), 4)}
+
+
+def photo_files(person):
+    """Every portrait file the person uses: the main portrait first, then the other kept photos."""
+    return ([person["portrait"]] if person.get("portrait") else []) + [ph["file"] for ph in person.get("photos", [])]
+
+
+def clean_photos(person):
+    """The person's ``photos`` list without malformed entries, repeats or the main portrait."""
+    seen, out = {person.get("portrait") or ""}, []
+    for ph in person.get("photos") if isinstance(person.get("photos"), list) else []:
+        if isinstance(ph, dict) and isinstance(ph.get("file"), str) and ph["file"] not in seen:
+            seen.add(ph["file"])
+            out.append({"file": ph["file"], "crop": ph["crop"] if isinstance(ph.get("crop"), dict) else {}})
+    return out
 
 
 def portrait_style(crop):

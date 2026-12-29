@@ -27,8 +27,9 @@ older files (top level, people, families, events) are dropped on load.
 | `patronymic` | string | Отчество, e.g. `Петрович`. Trees saved before this field existed are migrated on load: a last given name ending in a patronymic suffix (`-вич`, `-вна`, `-ична`, `-ич`, `-ovich`, `-evna`, …) moves here. The edit form suggests one from the father's given name (`model.patronymic_from`), and quick-added children get it filled in. |
 | `surname` | string | Current / primary surname. |
 | `native_given_names`, `native_surname` | string | Same name in the native script (e.g. Cyrillic). Shown first when the UI language is Russian. |
-| `portrait` | string | File name of the portrait in `data/portraits/`, or `""`. Named `<Given_Surname>_<birth date>.<ext>` (e.g. `Ivan_Petrov_1950-03-12.jpg`, `-2` suffix on collisions, `unknown` when no birth date); renamed automatically when the name or birth date changes. |
-| `portrait_crop` | object | How the portrait sits in its circle, set with *Adjust* on the profile: `x`, `y` focal point in percent (0–100), `zoom` (1–5, 1 = cover) and `ratio` (image width/height). `{}` means centred; reset when a new portrait is set. |
+| `portrait` | string | File name of the main portrait in `data/portraits/`, or `""`. Named `<Given_Surname>_<birth date>.<ext>` (e.g. `Ivan_Petrov_1950-03-12.jpg`, `-2` suffix on collisions, `unknown` when no birth date) after the person who added it; renamed automatically when the name or birth date changes, unless other people use the file too. A file may be shared by several people (a group photo), each with their own `portrait_crop`; it is deleted when nobody uses it any more. |
+| `portrait_crop` | object | How the portrait sits in its circle, set with *Adjust* on the profile: `x`, `y` focal point in percent (0–100), `zoom` (1–20, 1 = cover) and `ratio` (image width/height). `{}` means centred; a newly set portrait starts centred. |
+| `photos` | `{file, crop}[]` | Other photos kept besides the main portrait: `file` in `data/portraits/`, `crop` like `portrait_crop` (restored when the photo is made the main portrait again). Replacing the portrait moves the old one here. |
 | `birth_surname` | string | Maiden name, if different; shown in brackets after the surname. |
 | `alternative_names` | string[] | Aliases, spellings. On load, variants whose words all appear in the main name fields or in an earlier variant (in any order, case- and ё/е-insensitive) are dropped. |
 | `sex` | `"M"`, `"F"`, `"X"`, `"U"` or `""` | |
@@ -76,7 +77,7 @@ data/
   settings.json       display options, e.g. {"life_status": "deceased", "date_format": "iso"}
                       (life_status: none | deceased | both; date_format: iso = 1980-03-12 | text = 12 March 1980)
   media/              uploaded files, named <uuid>.<ext>
-  portraits/          one portrait per person, named <Given_Surname>_<birth date>.<ext>
+  portraits/          portraits and photos (each stored once, possibly shared), named <Given_Surname>_<birth date>.<ext>
   backups/            tree-YYYYmmddTHHMMSSZ-<label>.json safety copies
   tmp/                pending GEDCOM imports (transient)
 ```

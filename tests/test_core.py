@@ -351,6 +351,15 @@ def test_portrait_stem_is_name_and_birthdate():
     assert model.portrait_stem(model.new_person()) == "unnamed_unknown"
 
 
+def test_photos_are_cleaned_on_load():
+    tree = model.empty_tree()
+    tree["people"]["a"] = {"portrait": "main.jpg", "photos": [
+        {"file": "main.jpg"}, {"file": "b.jpg", "crop": "bad"}, {"file": "b.jpg"}, "junk", {"crop": {}}]}
+    person = normalize_tree(tree)["people"]["a"]
+    assert person["photos"] == [{"file": "b.jpg", "crop": {}}]
+    assert model.photo_files(person) == ["main.jpg", "b.jpg"]
+
+
 def test_display_name_brackets_a_differing_maiden_surname():
     p = model.new_person(given_names="Мария", surname="Иванова", birth_surname="Петрова")
     assert model.display_name(p) == "Мария Иванова (Петрова)"
