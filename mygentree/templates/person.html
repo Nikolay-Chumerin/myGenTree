@@ -1,16 +1,20 @@
 {% extends "base.html" %}
 {% from "_macros.html" import csrf, person_link, lifespan, sex_badge, relate_fields, event_list, media_block %}
+{% from "_person_fields.html" import person_fields, person_fields_script %}
 {% block title %}{{ display_name(person) }}{% endblock %}
 {% block content %}
-{% set back = url_for('people.person_view', pid=person.id) %}
+{% set here = url_for('people.person_view', pid=person.id) %}
+{% set cancel_url = back or here %}
+<div class="profile{% if editing %} editing{% endif %}" id="profile" data-pid="{{ person.id }}" data-confirm="{{ _('Discard unsaved changes?') }}">
 <div class="page-head profile-head">
   <figure class="portrait{% if not person.portrait %} empty{% endif %}">
     {% if person.portrait %}
       <a class="photo" href="{{ url_for('people.portrait_file', pid=person.id) }}"><img src="{{ url_for('people.portrait_file', pid=person.id) }}" alt="{{ display_name(person) }}" style="{{ portrait_style(person) }}"></a>
     {% else %}
-      <label class="initials" for="portrait-file" title="{{ _('Add portrait') }}"><span aria-hidden="true">{{ initials(person) }}</span><small>{{ _("add photo") }}</small></label>
+      <label class="initials edit-only" for="portrait-file" title="{{ _('Add portrait') }}"><span aria-hidden="true">{{ initials(person) }}</span><small>{{ _("add photo") }}</small></label>
+      <span class="initials view-only"><span aria-hidden="true">{{ initials(person) }}</span></span>
     {% endif %}
-    <figcaption>
+    <figcaption class="edit-only">
       <form method="post" action="{{ url_for('people.portrait_upload', pid=person.id) }}" enctype="multipart/form-data" class="portrait-form">
         {{ csrf() }}
         {% set plabel = _("Replace portrait") if person.portrait else _("Add portrait") %}
@@ -50,15 +54,17 @@
       {% if person.alternative_names %}<span class="muted">· {{ _("also") }} {{ person.alternative_names|join(', ') }}</span>{% endif %}</p>
   </div>
   <div class="hero-actions">
-    <a class="btn btn-primary" href="{{ url_for('people.tree_view', focus=person.id) }}">{{ _("Show in tree") }}</a>
-    <a class="btn" href="{{ url_for('people.person_edit', pid=person.id) }}">{{ _("Edit") }}</a>
-    <a class="btn wide-only" href="{{ url_for('data.export_page', focus=person.id) }}">{{ _("Export") }}</a>
-    <a class="btn btn-danger-ghost wide-only" href="{{ url_for('people.person_delete', pid=person.id) }}">{{ _("Delete") }}</a>
+    <a class="btn btn-primary view-only" href="{{ url_for('people.tree_view', focus=person.id) }}">{{ _("Show in tree") }}</a>
+    <a class="btn view-only" id="edit-toggle" href="{{ url_for('people.person_view', pid=person.id, edit=1) }}">{{ _("Edit") }}</a>
+    <a class="btn wide-only view-only" href="{{ url_for('data.export_page', focus=person.id) }}">{{ _("Export") }}</a>
+    <button class="btn btn-primary edit-only" type="submit" form="person-form">{{ _('Save changes') }}</button>
+    <a class="btn btn-ghost edit-only" data-cancel href="{{ cancel_url }}">{{ _("Cancel") }}</a>
+    <a class="btn btn-danger-ghost wide-only edit-only" href="{{ url_for('people.person_delete', pid=person.id) }}">{{ _("Delete") }}</a>
     {# phones: the rarely used actions go into a menu so the bar stays one row #}
     <details class="more-menu phone-only"><summary class="btn" title="{{ _('More actions') }}" aria-label="{{ _('More actions') }}">⋯</summary>
       <div class="menu">
         <a href="{{ url_for('data.export_page', focus=person.id) }}">{{ _("Export") }}</a>
-        <a class="danger" href="{{ url_for('people.person_delete', pid=person.id) }}">{{ _("Delete") }}</a>
+        <a class="danger edit-only" href="{{ url_for('people.person_delete', pid=person.id) }}">{{ _("Delete") }}</a>
       </div>
     </details>
   </div>
@@ -66,12 +72,21 @@
 
 <div class="profile-grid">
   <div class="stack">
-    <section class="card">
+    <section class="card view-only">
       <h2>{{ _("Events") }}</h2>
       {{ event_list(events) }}
     </section>
-    {% if person.notes %}<section class="card"><h2>{{ _("Notes") }}</h2><p class="prose">{{ person.notes }}</p></section>{% endif %}
-    <section class="card" id="photos">
+    {% if person.notes %}<section class="card view-only"><h2>{{ _("Notes") }}</h2><p class="prose">{{ person.notes }}</p></section>{% endif %}
+    {# the person's own details, edited in place; the cards below have their own quick actions #}
+    <form method="post" action="{{ url_for('people.person_edit', pid=person.id) }}" class="editor stack edit-only" id="person-form">
+      {{ csrf() }}{% if back %}<input type="hidden" name="back" value="{{ back }}">{% endif %}
+      {{ person_fields(person, patronymic_hint) }}
+      <div class="actions sticky-actions">
+        <button class="btn btn-primary" type="submit">{{ _('Save changes') }}</button>
+        <a class="btn btn-ghost" data-cancel href="{{ cancel_url }}">{{ _("Cancel") }}</a>
+      </div>
+    </form>
+    <section class="card{% if not photos %} edit-only{% endif %}" id="photos">
       <h2>{{ _("Photos") }}</h2>
       {% if photos %}
       <ul class="media-grid">
@@ -80,7 +95,7 @@
             <a href="{{ url_for('people.picture_file', filename=f) }}"><img src="{{ url_for('people.picture_file', filename=f) }}" alt="" loading="lazy"></a>
             {% if main %}<span class="pill">{{ _("Main portrait") }}</span>{% endif %}
             {% if photo_users[f] %}<span class="media-title">{{ _("Also used for {names}", names=photo_users[f]|join(', ')) }}</span>{% endif %}
-            <div class="actions">
+            <div class="actions edit-only">
               {% if not main %}<form method="post" action="{{ url_for('people.photo_main', pid=person.id) }}">{{ csrf() }}<input type="hidden" name="file" value="{{ f }}">
                 <button class="btn btn-sm" type="submit">{{ _("Make main") }}</button></form>{% endif %}
               <form method="post" action="{{ url_for('people.photo_delete', pid=person.id) }}">{{ csrf() }}<input type="hidden" name="file" value="{{ f }}">
@@ -90,7 +105,7 @@
         {% endfor %}
       </ul>
       {% endif %}
-      <div class="actions">
+      <div class="actions edit-only">
         <form method="post" action="{{ url_for('people.photo_upload', pid=person.id) }}" enctype="multipart/form-data" class="portrait-form">
           {{ csrf() }}
           <label class="btn btn-sm">{{ _("Add photo") }}
@@ -113,7 +128,7 @@
       <div class="actions"><button class="btn btn-ghost" type="button" data-close>{{ _("Cancel") }}</button></div>
     </dialog>
     {% endif %}
-    {{ media_block(media, 'person', person.id, back, missing_media) }}
+    {{ media_block(media, 'person', person.id, here, missing_media) }}
     {% if person.gedcom_extra or person.gedcom_id %}
     <details class="card subtle"><summary>{{ _("GEDCOM details") }}</summary>
       {% if person.gedcom_id %}<p>{{ _("Original reference:") }} <code>{{ person.gedcom_id }}</code></p>{% endif %}
@@ -132,14 +147,14 @@
       </ul>
       {% if siblings %}<h3>{{ _("Siblings") }}</h3><ul class="plain">{% for s in siblings %}<li>{{ person_link(s) }} {{ lifespan(s) }}</li>{% endfor %}</ul>{% endif %}
       {% for fam in child_families %}
-        <div class="actions">
+        <div class="actions edit-only">
         <form method="post" action="{{ url_for('people.family_unlink', fid=fam.id) }}" class="inline">{{ csrf() }}
-          <input type="hidden" name="person_id" value="{{ person.id }}"><input type="hidden" name="as" value="child"><input type="hidden" name="back" value="{{ back }}">
+          <input type="hidden" name="person_id" value="{{ person.id }}"><input type="hidden" name="as" value="child"><input type="hidden" name="back" value="{{ here }}">
           <button class="btn btn-sm btn-ghost" type="submit">{{ _("Unlink from parents") }}</button></form>
         <a class="btn btn-sm btn-ghost" href="{{ url_for('people.family_edit', fid=fam.id) }}">{{ _("Edit parents' union") }}</a>
         </div>
       {% endfor %}
-      <details class="add-rel"><summary>{{ _("Add parent") }}</summary>
+      <details class="add-rel edit-only"><summary>{{ _("Add parent") }}</summary>
         <form method="post" action="{{ url_for('people.person_relate', pid=person.id) }}" class="stack">
           {{ csrf() }}<input type="hidden" name="role" value="parent">
           {% if child_families %}<input type="hidden" name="family_id" value="{{ child_families[0].id }}">{% endif %}
@@ -147,7 +162,7 @@
           <button class="btn btn-sm" type="submit">{{ _("Add parent") }}</button>
         </form>
       </details>
-      <details class="add-rel"><summary>{{ _("Add sibling") }}</summary>
+      <details class="add-rel edit-only"><summary>{{ _("Add sibling") }}</summary>
         <form method="post" action="{{ url_for('people.person_relate', pid=person.id) }}" class="stack">
           {{ csrf() }}<input type="hidden" name="role" value="sibling">
           {{ relate_fields(others, surname=person.surname, living=true) }}
@@ -167,14 +182,14 @@
             {% for c, rel in u.children %}<li>{{ person_link(c) }} {% if rel != 'birth' %}<span class="pill">{{ _(rel) }}</span>{% endif %} {{ lifespan(c) }}</li>
             {% else %}<li class="muted">{{ _("No children recorded.") }}</li>{% endfor %}
           </ul>
-          <div class="actions">
+          <div class="actions edit-only">
             <a class="btn btn-sm btn-ghost" href="{{ url_for('people.family_edit', fid=u.family.id) }}">{{ _("Edit union") }}</a>
             {% if u.partner %}<form method="post" action="{{ url_for('people.family_unlink', fid=u.family.id) }}" class="inline">{{ csrf() }}
-              <input type="hidden" name="person_id" value="{{ u.partner.id }}"><input type="hidden" name="as" value="partner"><input type="hidden" name="back" value="{{ back }}">
+              <input type="hidden" name="person_id" value="{{ u.partner.id }}"><input type="hidden" name="as" value="partner"><input type="hidden" name="back" value="{{ here }}">
               <button class="btn btn-sm btn-ghost" type="submit">{{ _("Unlink partner") }}</button></form>{% endif %}
           </div>
           {% if not u.partner %}
-          <details class="add-rel" {% if u.children %}open{% endif %}><summary>{{ _("Specify partner") }}</summary>
+          <details class="add-rel edit-only" {% if u.children %}open{% endif %}><summary>{{ _("Specify partner") }}</summary>
             <form method="post" action="{{ url_for('people.person_relate', pid=person.id) }}" class="stack">
               {{ csrf() }}<input type="hidden" name="role" value="partner"><input type="hidden" name="family_id" value="{{ u.family.id }}">
               {{ relate_fields(others, sex=partner_sex, living=false, relation=false) }}
@@ -184,7 +199,7 @@
           </details>
           {% set targets = unions|rejectattr('family.id', 'equalto', u.family.id)|list %}
           {% if targets %}
-          <form method="post" action="{{ url_for('people.family_merge', fid=u.family.id) }}" class="merge-union">
+          <form method="post" action="{{ url_for('people.family_merge', fid=u.family.id) }}" class="merge-union edit-only">
             {{ csrf() }}<input type="hidden" name="person_id" value="{{ person.id }}">
             <label>{{ _("Move these children into") }}
               <select name="into">{% for t in targets %}<option value="{{ t.family.id }}">{% if t.partner %}{{ _("union with {name}", name=display_name(t.partner)) }}{% else %}{{ _("another union with unknown partner") }}{% endif %}</option>{% endfor %}</select></label>
@@ -192,7 +207,7 @@
           </form>
           {% endif %}
           {% endif %}
-          <details class="add-rel"><summary>{{ _("Add child to this union") }}</summary>
+          <details class="add-rel edit-only"><summary>{{ _("Add child to this union") }}</summary>
             <form method="post" action="{{ url_for('people.person_relate', pid=person.id) }}" class="stack">
               {{ csrf() }}<input type="hidden" name="role" value="child"><input type="hidden" name="family_id" value="{{ u.family.id }}">
               {{ relate_fields(others, surname=person.surname, patronymic_hint=u.patronymic_hint, living=true) }}
@@ -201,7 +216,7 @@
           </details>
         </div>
       {% else %}<p class="muted">{{ _("No unions recorded.") }}</p>{% endfor %}
-      <details class="add-rel"><summary>{{ _("Add partner") }}</summary>
+      <details class="add-rel edit-only"><summary>{{ _("Add partner") }}</summary>
         <form method="post" action="{{ url_for('people.person_relate', pid=person.id) }}" class="stack">
           {{ csrf() }}<input type="hidden" name="role" value="partner">
           {{ relate_fields(others, sex=partner_sex, living=false, relation=false) }}
@@ -215,7 +230,7 @@
           <button class="btn btn-sm" type="submit">{{ _("Add partner") }}</button>
         </form>
       </details>
-      <details class="add-rel"><summary>{{ _("Add child (new union)") }}</summary>
+      <details class="add-rel edit-only"><summary>{{ _("Add child (new union)") }}</summary>
         <form method="post" action="{{ url_for('people.person_relate', pid=person.id) }}" class="stack">
           {{ csrf() }}<input type="hidden" name="role" value="child">
           {{ relate_fields(others, surname=person.surname, patronymic_hint=child_patronymic_hint, living=true) }}
@@ -226,8 +241,42 @@
     <p class="muted small">ID <code>{{ person.id }}</code></p>
   </aside>
 </div>
+</div>
 {% endblock %}
-{% block scripts %}<script>
+{% block scripts %}{{ person_fields_script() }}<script>
+  /* one page to view and edit: "Edit" reveals the details form and the quick actions in place.
+     Edit mode is kept per person across the reloads that quick actions (add photo, relate…) cause. */
+  (function () {
+    var page = document.getElementById("profile"), form = document.getElementById("person-form");
+    var key = "mygentree-edit:" + page.dataset.pid, store = window.sessionStorage;
+    var params = new URLSearchParams(location.search);
+    function set(on) { page.classList.toggle("editing", on); try { on ? store.setItem(key, "1") : store.removeItem(key); } catch (e) {} }
+    var stored = false; try { stored = store.getItem(key) === "1"; } catch (e) {}
+    if (params.has("edit") || stored) set(true);
+    if (params.has("edit")) {
+      params.delete("edit");
+      history.replaceState(null, "", location.pathname + (params.toString() ? "?" + params : "") + location.hash);
+    }
+    var dirty = false;
+    form.addEventListener("input", function () { dirty = true; });
+    form.addEventListener("change", function () { dirty = true; });
+    form.addEventListener("submit", function () { dirty = false; set(false); });
+    document.getElementById("edit-toggle").addEventListener("click", function (e) {
+      e.preventDefault(); set(true);
+      var first = form.querySelector("input:not([type=hidden])"); if (first) first.focus();
+    });
+    document.querySelectorAll("[data-cancel]").forEach(function (a) {
+      a.addEventListener("click", function (e) {
+        if (dirty && !confirm(page.dataset.confirm)) { e.preventDefault(); return; }
+        set(false);
+        if (a.getAttribute("href") === location.pathname) { e.preventDefault(); location.replace(location.pathname); }
+      });
+    });
+    /* other forms on the page reload it and would drop edits in the details form */
+    document.addEventListener("submit", function (e) {
+      if (e.target !== form && dirty && !confirm(page.dataset.confirm)) e.preventDefault();
+    }, true);
+  })();
   /* picture picker: reuse a picture already stored for someone else */
   (function () {
     var dialog = document.getElementById("picture-dialog"), open = document.getElementById("picture-choose");

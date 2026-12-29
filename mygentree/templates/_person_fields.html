@@ -1,0 +1,57 @@
+{# the person's own details (names, status, events, notes): the new-person page and the profile's edit mode #}
+{% from "_macros.html" import event_rows %}
+{% macro person_fields(person, patronymic_hint=none, autofocus=false) %}
+  <section class="card">
+    <h2>{{ _("Names") }}</h2>
+    <div class="row">
+      <label>{{ _("Given names") }} <input name="given_names" value="{{ person.given_names }}"{% if autofocus %} autofocus{% endif %}></label>
+      <label>{{ _("Patronymic") }} <input name="patronymic" value="{{ person.patronymic }}">
+        {% if patronymic_hint %}{% set hint = patronymic_hint.F if person.sex == 'F' else patronymic_hint.M %}<button type="button" class="btn btn-sm btn-ghost hint-btn" id="patronymic-hint" data-m="{{ patronymic_hint.M }}" data-f="{{ patronymic_hint.F }}" data-label="{{ _('From father’s name:') }}" {% if person.patronymic == hint %}hidden{% endif %}>{{ _('From father’s name:') }} {{ hint }}</button>{% endif %}</label>
+      <label>{{ _("Surname") }} <input name="surname" value="{{ person.surname }}"></label>
+      <label>{{ _("Birth surname") }} <input name="birth_surname" value="{{ person.birth_surname }}" placeholder="{{ _('if different') }}"></label>
+    </div>
+    <div class="row">
+      <label>{{ _("Given names (native spelling)") }} <input name="native_given_names" value="{{ person.native_given_names }}" lang="ru"></label>
+      <label>{{ _("Surname (native spelling)") }} <input name="native_surname" value="{{ person.native_surname }}" lang="ru"></label>
+    </div>
+    <div class="row">
+      <label>{{ _("Sex") }} <select name="sex">{% for k, v in SEX_LABELS.items() %}<option value="{{ k }}" {% if person.sex == k %}selected{% endif %}>{{ _(v) }}</option>{% endfor %}</select></label>
+      {% set status = 'deceased' if event_of(person, 'DEAT') else ('living' if person.living else 'unknown') %}
+      <label>{{ _("Status") }} <select name="status">
+        {% for value in ['living', 'deceased', 'unknown'] %}<option value="{{ value }}" data-m="{{ status_label(value, 'M') }}" data-f="{{ status_label(value, 'F') }}" data-u="{{ status_label(value, '') }}" {% if status == value %}selected{% endif %}>{{ status_label(value, person.sex) }}</option>{% endfor %}
+      </select> <small class="muted">{{ _("a death date is optional") }}</small></label>
+    </div>
+    <label>{{ _("Alternative names") }} <small class="muted">{{ _("one per line") }}</small><textarea name="alternative_names" rows="2">{{ person.alternative_names|join('\n') }}</textarea></label>
+  </section>
+  <section class="card">
+    <h2>{{ _("Events") }}</h2>
+    {{ event_rows(person.events, PERSON_EVENT_TYPES) }}
+  </section>
+  <section class="card">
+    <h2>{{ _("Notes") }}</h2>
+    <label>{{ _("Notes") }} <textarea name="notes" rows="5">{{ person.notes }}</textarea></label>
+  </section>
+{% endmacro %}
+
+{% macro person_fields_script() %}<script>
+  /* status wording follows the sex chosen in the form (Russian: жив/жива, умер/умерла) */
+  (function () {
+    var sex = document.querySelector('select[name="sex"]'), status = document.querySelector('select[name="status"]');
+    if (!sex || !status) return;
+    sex.addEventListener("change", function () {
+      var key = sex.value === "M" ? "m" : sex.value === "F" ? "f" : "u";
+      Array.prototype.forEach.call(status.options, function (o) { o.textContent = o.dataset[key]; });
+    });
+  })();
+  /* patronymic suggested from the father's given name, in the form matching the chosen sex */
+  (function () {
+    var btn = document.getElementById("patronymic-hint");
+    if (!btn) return;
+    var field = document.querySelector('input[name="patronymic"]'), sex = document.querySelector('select[name="sex"]');
+    function value() { return sex.value === "F" ? btn.dataset.f : btn.dataset.m; }
+    function refresh() { btn.textContent = btn.dataset.label + " " + value(); btn.hidden = field.value.trim() === value(); }
+    sex.addEventListener("change", refresh);
+    field.addEventListener("input", refresh);
+    btn.addEventListener("click", function () { field.value = value(); refresh(); field.focus(); });
+  })();
+</script>{% endmacro %}

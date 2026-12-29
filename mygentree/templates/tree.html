@@ -84,4 +84,4 @@
 </details>
 {% endif %}
 {% endblock %}
-{% block scripts %}{% if focus %}<script src="{{ url_for('static', filename='tree.js') }}" data-person-url="{{ url_for('people.person_view', pid='PID') }}" data-edit-url="{{ url_for('people.person_edit', pid='PID') }}" data-portrait-url="{{ url_for('people.portrait_file', pid='PID') }}" data-tree-url="{{ url_for('people.tree_view', focus='PID') }}" data-delete-url="{{ url_for('people.person_delete', pid='PID') }}"></script>{% endif %}{% endblock %}
+{% block scripts %}{% if focus %}<script src="{{ url_for('static', filename='tree.js') }}" data-person-url="{{ url_for('people.person_view', pid='PID') }}" data-edit-url="{{ url_for('people.person_view', pid='PID', edit=1) }}" data-portrait-url="{{ url_for('people.portrait_file', pid='PID') }}" data-tree-url="{{ url_for('people.tree_view', focus='PID') }}" data-delete-url="{{ url_for('people.person_delete', pid='PID') }}"></script>{% endif %}{% endblock %}

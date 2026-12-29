@@ -76,7 +76,7 @@
 {% endmacro %}
 
 {% macro media_block(media, owner_type, owner_id, back, missing=[]) %}
-<section class="card">
+<section class="card{% if not media %} edit-only{% endif %}">
   <h2>{{ _("Media") }}</h2>
   {% if media %}
   <ul class="media-grid">
@@ -90,7 +90,7 @@
           <a class="doc" href="{{ url_for('data.media_file', mid=m.id) }}">{{ m.mime_type or 'file' }}</a>
         {% endif %}
         <span class="media-title">{{ m.title }}</span>
-        <div class="actions">
+        <div class="actions edit-only">
           {% if owner_type == 'person' and m.mime_type.startswith('image/') and m.id not in missing %}
           <form method="post" action="{{ url_for('people.portrait_from_media', pid=owner_id, mid=m.id) }}">{{ csrf() }}
             <button class="btn btn-sm" type="submit">{{ _("Use as portrait") }}</button></form>
@@ -102,7 +102,7 @@
     {% endfor %}
   </ul>
   {% endif %}
-  <form method="post" action="{{ url_for('data.media_upload') }}" enctype="multipart/form-data" class="inline-form">
+  <form method="post" action="{{ url_for('data.media_upload') }}" enctype="multipart/form-data" class="inline-form edit-only">
     {{ csrf() }}
     <input type="hidden" name="owner_type" value="{{ owner_type }}"><input type="hidden" name="owner_id" value="{{ owner_id }}"><input type="hidden" name="back" value="{{ back }}">
     <label>{{ _("File") }} <input type="file" name="file" accept=".jpg,.jpeg,.png,.gif,.webp,.pdf" required></label>
