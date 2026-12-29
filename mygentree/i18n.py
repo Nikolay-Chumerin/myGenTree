@@ -325,6 +325,14 @@ TRANSLATIONS: dict[str, dict[str, str]] = {"ru": {
     "Reset": "Сбросить", "Drag the photo to centre it; the mouse wheel or the slider zooms.":
     "Перетащите снимок, чтобы выровнять его в круге; колесо мыши или ползунок меняют масштаб.", "Use as portrait": "Сделать портретом", "add photo": "добавить фото",
     "file missing": "файл отсутствует",
+    "Photos": "Фотографии", "Main portrait": "Основной портрет", "Make main": "Сделать основным",
+    "Add photo": "Добавить фото", "Also used for {names}": "Также используется для: {names}",
+    "Choose an existing picture": "Выбрать имеющийся снимок", "Choose a picture": "Выбор снимка",
+    "Pictures of other people, e.g. a group photo. It is stored once; this person gets their own circle on it.":
+    "Снимки других людей, например групповое фото. Снимок хранится один раз, а у этого человека будет на нём свой круг.",
+    "Photo added.": "Фотография добавлена.", "Photo removed.": "Фотография удалена.",
+    "Main portrait changed.": "Основной портрет изменён.", "Unknown picture.": "Неизвестный снимок.",
+    "This is not one of the person's photos.": "Это не фотография данного человека.",
     "This attachment is not an image file stored on this server.": "Это вложение не является файлом изображения, хранящимся на этом сервере.", "Portrait removed.": "Портрет удалён.",
     "File attached.": "Файл прикреплён.", "File removed.": "Файл удалён.", "No file selected.": "Файл не выбран.",
     "File type not allowed. Allowed: {types}.": "Недопустимый тип файла. Разрешены: {types}.",

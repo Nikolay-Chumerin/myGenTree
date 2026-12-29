@@ -104,13 +104,11 @@ def validate_tree(tree, media_dir=None, portrait_dir=None):
             err(f"person:{pid}", "person is their own ancestor (ancestry cycle)")
 
     for pid, p in people.items():
-        name = p["portrait"]
-        if not name:
-            continue
-        if not safe_name(name):
-            err(f"person:{pid}", f"unsafe portrait path {name!r}")
-        elif portrait_dir is not None and not (portrait_dir / name).exists():
-            warn(f"person:{pid}", f"portrait file {name!r} is missing on disk")
+        for name in model.photo_files(p):
+            if not safe_name(name):
+                err(f"person:{pid}", f"unsafe portrait path {name!r}")
+            elif portrait_dir is not None and not (portrait_dir / name).exists():
+                warn(f"person:{pid}", f"portrait file {name!r} is missing on disk")
 
     for mid, m in media.items():
         label = f"media:{mid}"

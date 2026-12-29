@@ -71,7 +71,8 @@ load if dangling and cleared when that person is deleted).
     `native_surname`
   - `alternative_names[]`, `sex` (`M|F|X|U|""`), `events[]`, `notes`,
     `media[]` (ids)
-  - `living` (bool), `portrait` (basename), `portrait_crop` ({x, y, zoom, ratio} or {})
+  - `living` (bool), `portrait` (basename), `portrait_crop` ({x, y, zoom, ratio} or {}),
+    `photos[]` (other kept photos `{file, crop}`)
   - `gedcom_id`, `gedcom_extra[]` (raw unknown sub-lines)
 - **Family**: `id`, `partners[]` (0–2), `children[]` of `{person_id, relation: birth|adopted|foster|step}`,
   `events[]`, `notes`, `media[]`, `gedcom_id`, `gedcom_extra[]`.
@@ -148,9 +149,13 @@ load if dangling and cleared when that person is deleted).
     still lacks a partner; a sibling joins the person's (birth-first) parents' union, or a new union
     with no partners that holds both.
   - Event table editor.
-- **Portraits**: one per person.
-  - Upload, use an attached image as the portrait, delete.
-  - The profile has an *Adjust* dialog: drag the focal point and zoom, stored as `portrait_crop`.
+- **Portraits**: one main portrait per person plus other kept photos.
+  - Upload, use an attached image as the portrait, delete; replacing keeps the old portrait as a photo.
+  - A *Photos* card adds photos, makes one the main portrait (each keeps its own crop) or removes one.
+  - Pictures are stored once: *Choose an existing picture* reuses another person's picture (a group
+    photo) and opens *Adjust*; an upload identical to a used file reuses that file. A file is deleted
+    when nobody uses it and renamed with a person only while that person alone uses it.
+  - The profile has an *Adjust* dialog: drag the focal point and zoom (up to 20×), stored as `portrait_crop`.
   - Shown on the profile, in lists and on tree cards.
 - **Families**: edit partners, children (with relation), events and notes; unlink a member; merge
   one of a person's unions into another of their unions; delete with confirmation.

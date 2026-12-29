@@ -635,7 +635,7 @@ def _sync(rc):
 def _sync_files(st, repo, tree):
     """Make the repository's portraits/ and media/ hold exactly the files the tree uses (this copy's
     file wins when both have one); returns (repository file, local path) pairs missing here."""
-    needed = {("portraits", p["portrait"]) for p in tree["people"].values() if p["portrait"]}
+    needed = {("portraits", f) for p in tree["people"].values() for f in model.photo_files(p)}
     needed |= {("media", m["path"]) for m in tree["media"].values() if m["path"]}
     for folder in ("portraits", "media"):
         (repo / folder).mkdir(exist_ok=True)
@@ -662,7 +662,7 @@ def _sync_files(st, repo, tree):
 SYNC_FIELD_LABELS = {
     **dict(f for f in merge.FIELDS if "." not in f[0]),
     "alternative_names": "Other names", "events": "Events", "media": "Files", "portrait": "Portrait",
-    "portrait_crop": "Portrait", "living": "Living", "partners": "Partners", "children": "Children",
+    "portrait_crop": "Portrait", "photos": "Photos", "living": "Living", "partners": "Partners", "children": "Children",
     "title": "Title", "path": "File", "mime_type": "Type", "relation": "Relation", "date": "Date", "place": "Place",
     "description": "Description", "type": "Type", "gedcom_id": "GEDCOM", "gedcom_extra": "GEDCOM",
     "gedcom_unknown_records": "GEDCOM", "start_person": "Start person (the tree opens on them)",
