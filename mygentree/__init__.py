@@ -12,8 +12,8 @@ from .dates import display_date
 from .credentials import CredentialStore, default_dir as default_credentials_dir
 from .storage import Storage
 
-__version__ = "0.10.0"
-__release_date__ = "2026-12-29T07:32:10Z"
+__version__ = "0.11.0"
+__release_date__ = "2026-12-29T08:08:47Z"
 
 
 def _env_bool(name, default=False):
