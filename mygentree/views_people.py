@@ -192,7 +192,7 @@ def person_new():
         save(tree)
         flash(_("Person created."))
         return redirect(url_for("people.person_view", pid=person["id"]))
-    return render_template("person_edit.html", person=person, tree=tree, is_new=True)
+    return render_template("person_edit.html", person=person, tree=tree)
 
 
 @bp.get("/people/<pid>")
@@ -235,7 +235,9 @@ def person_view(pid):
                            siblings=list(siblings.values()), media=media, missing_media=missing_media, others=others, events=events,
                            photos=photos, photo_users=users, pictures=pictures,
                            child_families=tree_ops.families_as_child(tree, pid),
-                           child_patronymic_hint=child_patronymic_hint(person))
+                           child_patronymic_hint=child_patronymic_hint(person),
+                           editing=bool(request.args.get("edit")), back=local_url(request.args.get("back"), ""),
+                           patronymic_hint=model.patronymic_hints(tree_ops.father_of(tree, pid)))
 
 
 @bp.route("/people/<pid>/edit", methods=["GET", "POST"])
@@ -248,9 +250,9 @@ def person_edit(pid):
         save(tree)
         flash(_("Person saved."))
         return redirect(local_url(request.form.get("back"), url_for("people.person_view", pid=pid)))
-    return render_template("person_edit.html", person=person, tree=tree, is_new=False,
-                           patronymic_hint=model.patronymic_hints(tree_ops.father_of(tree, pid)),
-                           back=local_url(request.args.get("back"), ""))
+    # viewing and editing share the profile page; this URL opens it in edit mode
+    back = local_url(request.args.get("back"), "")
+    return redirect(url_for("people.person_view", pid=pid, edit=1, **({"back": back} if back else {})))
 
 
 @bp.route("/people/<pid>/delete", methods=["GET", "POST"])

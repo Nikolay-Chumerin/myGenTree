@@ -140,6 +140,13 @@ load if dangling and cleared when that person is deleted).
   - Depth defaults to 3, maximum 8.
 - **People** (`/people`): the register overview (counts, validation summary, surnames, recent
   activity) on top of the list with substring search (surname-first, sorted), profile, create/edit/delete.
+  - The profile is the only person page, viewed and edited in place. View mode shows the details
+    read-only and hides every editing control (marked `edit-only`). **Edit** (`?edit=1`; `GET
+    /people/<id>/edit` redirects there, keeping `back`) swaps Events/Notes for the details form (names,
+    sex, status, alternative names, event table, notes; posts to `person_edit`) and shows the portrait,
+    photo, media and relative actions, Save changes / Cancel / Delete. Edit mode is remembered per person
+    in `sessionStorage` across the reloads of those quick actions; saving or cancelling ends it, and
+    leaving the page with unsaved details asks first. New people use a separate form with the same fields.
   - On phones the profile puts a smaller portrait beside the name, uses icon-only portrait buttons, moves
     Export/Delete into a ⋯ menu and keeps each button group on one (swipeable) row.
   - Delete asks for confirmation, removes the person from every family and drops empty families.

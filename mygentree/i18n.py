@@ -181,13 +181,13 @@ TRANSLATIONS: dict[str, dict[str, str]] = {"ru": {
     "Add child": "Добавить ребёнка", "No unions recorded.": "Союзы не записаны.", "Add partner": "Добавить партнёра",
     "Add child (new union)": "Добавить ребёнка (новый союз)",
     # person edit
-    "New person": "Новый человек", "New record": "Новая запись", "Edit record": "Изменение записи",
+    "New person": "Новый человек", "New record": "Новая запись",
     "Names": "Имена", "Given names (native spelling)": "Имя (в родном написании)", "Surname (native spelling)": "Фамилия (в родном написании)", "Birth surname": "Фамилия при рождении", "if different": "если отличается",
     "Status": "Статус", "Living": "Жив(а)", "Living (male)": "Жив", "Living (female)": "Жива",
     "Deceased": "Умер(ла)", "Deceased (male)": "Умер", "Deceased (female)": "Умерла",
     "a death date is optional": "дата смерти необязательна", "Alternative names": "Другие имена",
     "one per line": "по одному в строке",
-    "Create person": "Создать", "Save changes": "Сохранить",
+    "Create person": "Создать", "Save changes": "Сохранить", "Discard unsaved changes?": "Отменить несохранённые изменения?",
     "Cancel": "Отмена",
     # event editor
     "Type": "Тип", "Date": "Дата", "Place": "Место", "Description": "Описание",

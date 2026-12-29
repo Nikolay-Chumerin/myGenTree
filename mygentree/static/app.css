@@ -181,6 +181,8 @@ small, .small { font-size: .85rem; }
 /* long forms keep their submit bar in view */
 .sticky-actions { position: sticky; bottom: 0; z-index: 5; padding: .7rem 0; background: var(--paper); border-top: 1px solid var(--rule); }
 .grid-2 { display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap: 1.2rem; }
+/* the profile is one page for viewing and editing: edit-only controls appear in edit mode */
+.profile:not(.editing) .edit-only, .profile.editing .view-only { display: none !important; }
 .profile-grid { display: grid; grid-template-columns: minmax(0, 1.6fr) minmax(280px, 1fr); gap: 1.4rem; align-items: start; }
 @media (max-width: 820px) { .profile-grid { grid-template-columns: 1fr; } }
 .stack > * + * { margin-top: 1.2rem; }

@@ -303,7 +303,7 @@ def test_pages_render_with_partial_data(app, client):
     blank = model.new_person(surname="Nameless")  # no events, no sex
     tree["people"][blank["id"]] = blank
     storage_of(app).save(tree)
-    for url in ["/", "/people", f"/people/{gp['id']}", f"/people/{blank['id']}", f"/people/{c['id']}/edit",
+    for url in ["/", "/people", f"/people/{gp['id']}", f"/people/{blank['id']}", f"/people/{c['id']}?edit=1",
                 f"/tree?focus={c['id']}&depth=5", f"/tree?focus={gp['id']}&mode=descendants&depth=3",
                 f"/tree?focus={blank['id']}", "/tree?depth=junk", "/people?q=chi", "/settings"]:
         r = client.get(url)
@@ -352,7 +352,7 @@ def test_person_can_be_marked_deceased_without_a_date(app, client):
     person = st.load()["people"][pid]
     assert person["living"] is False and model.event_of(person, "DEAT")["date"] == ""
     assert client.get(f"/api/tree.json?focus={pid}").get_json()["deceased"] is True
-    html = client.get(f"/people/{pid}/edit").get_data(as_text=True)
+    html = client.get(f"/people/{pid}/edit", follow_redirects=True).get_data(as_text=True)
     assert 'data-u="Deceased" selected>Deceased</option>' in html and 'name="living"' not in html
     # another status drops the undated death again; a dated death is kept regardless of the status
     post(client, f"/people/{pid}/edit", given_names="Old", surname="Timer", **{"ev-0-type": "DEAT"})
@@ -826,17 +826,30 @@ def test_native_name_shown_first_in_russian_ui(client):
 
 def test_person_editor_has_save_button_at_top_and_bottom(app, client):
     tree, gp, p, c = seeded(app)
-    html = client.get(f"/people/{p['id']}/edit").get_data(as_text=True)
+    html = client.get(f"/people/{p['id']}/edit", follow_redirects=True).get_data(as_text=True)
     assert html.count(">Save changes</button>") == 2
     assert 'id="person-form"' in html and 'type="submit" form="person-form"' in html
     assert 'class="actions sticky-actions"' in html
+
+
+def test_profile_is_the_editor(app, client):
+    tree, gp, p, c = seeded(app)
+    r = client.get(f"/people/{p['id']}/edit?back=/people")
+    assert r.status_code == 302 and r.headers["Location"] == f"/people/{p['id']}?edit=1&back=/people"
+    assert client.get(f"/people/{p['id']}/edit?back=https://evil.example").headers["Location"] == f"/people/{p['id']}?edit=1"
+    view = client.get(f"/people/{p['id']}").get_data(as_text=True)
+    assert 'class="profile"' in view and 'id="person-form"' in view  # the details form is there, hidden until "Edit"
+    assert 'class="actions edit-only"' in view and 'class="add-rel edit-only"' in view
+    editing = client.get(f"/people/{p['id']}?edit=1&back=/people").get_data(as_text=True)
+    assert 'class="profile editing"' in editing
+    assert 'name="back" value="/people"' in editing and 'data-cancel href="/people"' in editing
 
 
 def test_person_status_select_sets_living_flag(app, client):
     st = storage_of(app)
     pid = post(client, "/people/new", given_names="Liv", surname="Ing", status="living").headers["Location"].rsplit("/", 1)[-1]
     assert st.load()["people"][pid]["living"] is True
-    assert 'data-u="Living" selected>Living</option>' in client.get(f"/people/{pid}/edit").get_data(as_text=True)
+    assert 'data-u="Living" selected>Living</option>' in client.get(f"/people/{pid}/edit", follow_redirects=True).get_data(as_text=True)
     post(client, f"/people/{pid}/edit", given_names="Liv", surname="Ing", status="unknown")
     person = st.load()["people"][pid]
     assert person["living"] is False and model.event_of(person, "DEAT") is None
@@ -859,7 +872,7 @@ def test_patronymic_suggested_from_father(app, client):
     assert anna["patronymic"] == "Юрьевна"  # filled in for a quick-added child
     anna["patronymic"] = ""
     tree = st.load(); tree["people"][anna["id"]] = anna; st.save(tree)
-    page = client.get(f"/people/{anna['id']}/edit").get_data(as_text=True)
+    page = client.get(f"/people/{anna['id']}/edit", follow_redirects=True).get_data(as_text=True)
     assert 'id="patronymic-hint" data-m="Юрьевич" data-f="Юрьевна"' in page
     assert "From father’s name: Юрьевна" in page
 
@@ -1255,7 +1268,7 @@ def test_edit_and_delete_started_in_the_tree_return_there(app, client):
     from urllib.parse import quote
     tree, gp, p, c = seeded(app)
     back = f"/tree?focus={p['id']}#sel={c['id']}"
-    page = client.get(f"/people/{c['id']}/edit?back={quote(back)}").get_data(as_text=True)
+    page = client.get(f"/people/{c['id']}/edit?back={quote(back)}", follow_redirects=True).get_data(as_text=True)
     assert f'name="back" value="{back}"' in page
     r = post(client, f"/people/{c['id']}/edit", given_names="Chi", surname="Ld", sex="M", back=back)
     assert r.headers["Location"] == back
