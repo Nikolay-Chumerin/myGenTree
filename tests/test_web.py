@@ -279,6 +279,20 @@ def test_pages_render_on_empty_tree(client, url):
     assert r.status_code == 200, r.get_data(as_text=True)[:500]
 
 
+def test_page_titles_contain_no_markup(client):
+    for url in ("/", "/tree", "/people", "/people/new", "/data", "/settings"):
+        title = re.search(r"<title>(.*?)</title>", client.get(url).get_data(as_text=True), re.S).group(1)
+        assert "<" not in title, (url, title)
+
+
+def test_error_page_goes_back_to_local_referrer_only(client):
+    html = client.get("/people/nope", headers={"Referer": "http://localhost/tree?focus=x"}).get_data(as_text=True)
+    assert 'href="/tree?focus=x">Go back' in html and "history.back" not in html
+    for ref in ({}, {"Referer": "http://evil.example/tree"}):
+        html = client.get("/people/nope", headers=ref).get_data(as_text=True)
+        assert "Go back" not in html and 'href="/people">People' in html
+
+
 @pytest.mark.parametrize("old,new", [("/overview?q=x", "/people?q=x"), ("/gedcom/import", "/data#import"),
                                      ("/export?focus=x", "/data?focus=x#export"), ("/backup", "/data#backup")])
 def test_merged_sections_redirect_old_urls(client, old, new):

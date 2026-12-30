@@ -57,6 +57,14 @@ def local_url(target, default):
     return target
 
 
+def referrer_url(default):
+    """The referring page when it is on this site (and not the current page), else ``default``."""
+    parts = urlsplit(request.referrer or "")
+    if parts.netloc != request.host or parts.path == request.path:
+        return default
+    return local_url(parts.path + ("?" + parts.query if parts.query else ""), default)
+
+
 def web_url(url):
     """``url`` if it is an http(s) link that is safe to render as ``href``, else ''."""
     return url if urlsplit((url or "").strip()).scheme.lower() in ("http", "https") else ""
