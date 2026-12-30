@@ -14,26 +14,31 @@
   {%- if sex -%}<abbr class="sex sex-{{ sex }}" title="{{ _(SEX_LABELS[sex]) }}">{{ sex }}</abbr>{%- endif -%}
 {%- endmacro %}
 
-{% macro person_select(name, people, label=None, required=false, exclude=None, selected="") %}
+{% macro person_select(name, people, label=None, required=false, exclude=None, selected="", attrs="", after="") %}
   <label>{{ label or _('Existing person') }}
-    <select name="{{ name }}" {% if required %}required{% endif %}>
+    <select name="{{ name }}" {% if required %}required{% endif %}{{ attrs }}>
       <option value="">{{ _("— choose —") }}</option>
       {% for p in by_surname(people) %}{% if p.id != exclude %}
         <option value="{{ p.id }}"{% if p.id == selected %} selected{% endif %}>{{ surname_first(p) }}{% set b = event_of(p, 'BIRT') %}{% if b and b.date %} · {{ display_date(b.date) }}{% endif %}</option>
       {% endif %}{% endfor %}
-    </select>
+    </select>{{ after }}
   </label>
 {% endmacro %}
 
 {# fields of a quick relate form (POST /people/<pid>/relate): pick an existing person or describe a new one;
-   living=none leaves out the "living" box, relation=false the relation type #}
-{% macro relate_fields(people, sex=none, surname="", patronymic_hint="", born_hint="", living=none, relation=true) %}
-  {{ person_select('existing_id', people) }}
+   living=none leaves out the "living" box, relation=false the relation type; ``values`` (the submitted form)
+   refills a form that failed and marks its errors #}
+{% macro relate_fields(people, sex=none, surname="", patronymic_hint="", born_hint="", living=none, relation=true, values=none) %}
+  {% set v = values or {} %}
+  {% if v.get('back') %}<input type="hidden" name="back" value="{{ v.get('back') }}">{% endif %}
+  {{ person_select('existing_id', people, selected=v.get('existing_id', ''), attrs=error_attrs('existing_id') if values else '',
+                   after=error_text('existing_id') if values else '') }}
   <p class="or">{{ _("or create") }}</p>
-  <div class="row"><label>{{ _("Given names") }} <input name="new_given"></label><label>{{ _("Patronymic") }} <input name="new_patronymic"{% if patronymic_hint %} placeholder="{{ patronymic_hint }}"{% endif %}></label><label>{{ _("Surname") }} <input name="new_surname"{% if surname %} value="{{ surname }}"{% endif %}></label></div>
-  <div class="row"><label>{{ _("Sex") }} <select name="new_sex">{% for k, v in SEX_LABELS.items() %}<option value="{{ k }}"{% if sex is not none and k == sex %} selected{% endif %}>{{ _(v) }}</option>{% endfor %}</select></label>
-    <label>{{ _("Born") }} <input name="new_birth" class="mono"{% if born_hint %} placeholder="{{ born_hint }}"{% endif %}></label>{% if living is not none %}<label class="check"><input type="checkbox" name="new_living"{% if living %} checked{% endif %}> {{ _("living") }}</label>{% endif %}</div>
-  {% if relation %}<label class="relation">{{ _("Relation") }} <select name="relation"><option value="birth">{{ _("biological") }}</option><option value="adopted">{{ _("adopted") }}</option><option value="foster">{{ _("foster") }}</option><option value="step">{{ _("step") }}</option></select></label>{% endif %}
+  <div class="row"><label>{{ _("Given names") }} <input name="new_given" value="{{ v.get('new_given', '') }}"{{ error_attrs('new_given') if values }}>{{ error_text('new_given') if values }}</label><label>{{ _("Patronymic") }} <input name="new_patronymic"{% if patronymic_hint %} placeholder="{{ patronymic_hint }}"{% endif %} value="{{ v.get('new_patronymic', '') }}"></label><label>{{ _("Surname") }} <input name="new_surname" value="{{ v.get('new_surname', surname) if values else surname }}"></label></div>
+  {% set sex = v.get('new_sex', sex) if values else sex %}
+  <div class="row"><label>{{ _("Sex") }} <select name="new_sex">{% for k, val in SEX_LABELS.items() %}<option value="{{ k }}"{% if sex is not none and k == sex %} selected{% endif %}>{{ _(val) }}</option>{% endfor %}</select></label>
+    <label>{{ _("Born") }} <input name="new_birth" class="mono" value="{{ v.get('new_birth', '') }}"{% if born_hint %} placeholder="{{ born_hint }}"{% endif %}></label>{% if living is not none %}{% set living = v.get('new_living') if values else living %}<label class="check"><input type="checkbox" name="new_living"{% if living %} checked{% endif %}> {{ _("living") }}</label>{% endif %}</div>
+  {% if relation %}{% set chosen = v.get('relation', 'birth') %}<label class="relation">{{ _("Relation") }} <select name="relation">{% for r, label in [('birth', _("biological")), ('adopted', _("adopted")), ('foster', _("foster")), ('step', _("step"))] %}<option value="{{ r }}"{% if r == chosen %} selected{% endif %}>{{ label }}</option>{% endfor %}</select></label>{% endif %}
 {% endmacro %}
 
 {% macro event_rows(events, types, blank=2) %}
@@ -44,10 +49,10 @@
     {% set rows = events|list + ([none] * blank) %}
     {% for ev in rows %}{% set i = loop.index0 %}
       <tr>
-        <td><select name="ev-{{ i }}-type" aria-label="{{ _('Event type') }}">
+        <td><select name="ev-{{ i }}-type" aria-label="{{ _('Event type') }}"{{ error_attrs('ev-%d-type' % i) }}>
           <option value="">—</option>
           {% for code, label in types.items() %}<option value="{{ code }}" {% if ev and ev.type == code %}selected{% endif %}>{{ _(label) }}</option>{% endfor %}
-        </select></td>
+        </select>{{ error_text('ev-%d-type' % i) }}</td>
         <td><input name="ev-{{ i }}-date" value="{{ ev.date if ev else '' }}" placeholder="{{ _('e.g. 1850-03-12 or ABT 1850') }}" aria-label="{{ _('Date') }}" class="mono"></td>
         <td><input name="ev-{{ i }}-place" value="{{ ev.place if ev else '' }}" aria-label="{{ _('Place') }}"></td>
         <td><input name="ev-{{ i }}-description" value="{{ ev.description if ev else '' }}" aria-label="{{ _('Description') }}"></td>

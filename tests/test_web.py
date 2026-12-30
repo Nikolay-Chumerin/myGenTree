@@ -411,9 +411,9 @@ def test_person_and_family_lifecycle(app, client):
     # cycle: making Anne a parent of Byron must be refused
     anne_id = tree_ops.children_of(tree, ada_id)[0][0]
     r = post(client, f"/people/{byron_id}/relate", role="parent", existing_id=anne_id)
-    assert r.status_code == 400
+    assert r.status_code == 422
     r = post(client, f"/people/{ada_id}/relate", role="partner", existing_id=ada_id)
-    assert r.status_code == 400
+    assert r.status_code == 422
 
     # edit family events + child relation
     r = post(client, f"/families/{fam['id']}/edit", notes="Married 1835", **{
@@ -433,7 +433,7 @@ def test_person_and_family_lifecycle(app, client):
     assert st.load()["people"][ada_id]["patronymic"] == "Байроновна"
     assert "Ada Байроновна Lovelace" in client.get(f"/people/{ada_id}").get_data(as_text=True)
     assert post(client, f"/people/{ada_id}/edit", given_names="Ada", sex="Z").status_code == 400
-    assert post(client, f"/people/{ada_id}/edit", given_names="", surname="").status_code == 400
+    assert post(client, f"/people/{ada_id}/edit", given_names="", surname="").status_code == 422
 
     # unlink partner, delete person: references stay consistent
     william_id = tree_ops.partners_of(tree, ada_id)[0][0]
@@ -492,6 +492,46 @@ def test_deleting_a_person_removes_their_own_media(app, client):
     tree = st.load()
     assert own not in tree["media"] and shared in tree["media"] and len(tree["media"]) == 2
     assert sorted(f.name for f in st.media_dir.iterdir()) == sorted(m["path"] for m in tree["media"].values())
+
+
+def test_failed_person_save_keeps_the_input(app, client):
+    tree, gp, p, c = seeded(app)
+    st = storage_of(app)
+    before = st.load()
+    events = {"ev-0-type": "BIRT", "ev-0-date": "ABT 1950", "ev-1-type": "RESI", "ev-1-place": "Riga",
+              "ev-2-type": "OCCU", "ev-2-description": "Smith", "ev-3-date": "1970", "ev-3-place": "Typeless"}
+    r = post(client, f"/people/{p['id']}/edit", given_names="", surname="", notes="kept note", **events)
+    html = r.get_data(as_text=True)
+    assert r.status_code == 422 and st.load() == before
+    assert 'class="profile editing" id="profile"' in html and "data-dirty" in html and "Nothing was saved" in html
+    assert re.search(r'name="given_names" value=""[^>]*aria-invalid="true" aria-describedby="err-given_names"', html)
+    assert 'id="err-given_names"' in html and "kept note" in html
+    for value in ("ABT 1950", "Riga", "Smith", "1970", "Typeless"):
+        assert f'value="{value}"' in html
+    assert re.search(r'name="ev-3-type"[^>]*aria-invalid="true"', html) and "Choose what kind of event this is." in html
+
+    r = post(client, "/people/new", given_names="", **events)
+    assert r.status_code == 422 and 'value="Typeless"' in r.get_data(as_text=True) and st.load() == before
+    fid = next(iter(tree["families"]))
+    r = post(client, f"/families/{fid}/edit", notes="n", **{"ev-0-date": "1975"})
+    assert r.status_code == 422 and 'value="1975"' in r.get_data(as_text=True) and st.load() == before
+
+
+def test_failed_relate_form_is_shown_again_filled_in(app, client):
+    tree, gp, p, c = seeded(app)
+    st = storage_of(app)
+    before = st.load()
+    fid = next(f["id"] for f in tree["families"].values() if p["id"] in f["partners"])
+    r = post(client, f"/people/{p['id']}/relate", role="child", family_id=fid, new_surname="", new_patronymic="Kidovich", new_birth="ABT 1990",
+             relation="adopted", back="/tree")
+    html = r.get_data(as_text=True)
+    assert r.status_code == 422 and st.load() == before
+    form = re.search(r'<details class="add-rel edit-only"\s*open><summary>Add child to this union</summary>.*?</details>', html, re.S).group(0)
+    assert 'value="Kidovich"' in form and 'value="ABT 1990"' in form and '<option value="adopted" selected>' in form
+    assert 'name="back" value="/tree"' in form and re.search(r'name="new_given" value=""[^>]*aria-invalid="true"', form)
+    assert html.count('aria-invalid="true"') == 1  # only the submitted form is marked
+    r = post(client, f"/people/{p['id']}/relate", role="partner", existing_id=p["id"])
+    assert r.status_code == 422 and "cannot be related to themselves" in r.get_data(as_text=True)
 
 
 def test_one_click_destructive_forms_ask_first(app, client):

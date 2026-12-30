@@ -115,7 +115,7 @@ otherwise.
 
 ### Phase 1 — Never lose work
 
-- [ ] **1.1 Form-level validation that keeps input** (F1) · M · `feature/inline-validation`
+- [x] **1.1 Form-level validation that keeps input** (F1) · M · `feature/inline-validation`
   - *Change:*
     - Add a `forms.FormError(field, message)` exception, raised by `apply_person_form`,
       `parse_events` and the relate parsing instead of calling `abort(400)` for user mistakes. Keep

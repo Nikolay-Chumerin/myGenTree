@@ -4,7 +4,7 @@
   <section class="card">
     <h2>{{ _("Names") }}</h2>
     <div class="row">
-      <label>{{ _("Given names") }} <input name="given_names" value="{{ person.given_names }}"{% if autofocus %} autofocus{% endif %}></label>
+      <label>{{ _("Given names") }} <input name="given_names" value="{{ person.given_names }}"{% if autofocus %} autofocus{% endif %}{{ error_attrs('given_names') }}>{{ error_text('given_names') }}</label>
       <label>{{ _("Patronymic") }} <input name="patronymic" value="{{ person.patronymic }}">
         {% if patronymic_hint %}{% set hint = patronymic_hint.F if person.sex == 'F' else patronymic_hint.M %}<button type="button" class="btn btn-sm btn-ghost hint-btn" id="patronymic-hint" data-m="{{ patronymic_hint.M }}" data-f="{{ patronymic_hint.F }}" data-label="{{ _('From father’s name:') }}" {% if person.patronymic == hint %}hidden{% endif %}>{{ _('From father’s name:') }} {{ hint }}</button>{% endif %}</label>
       <label>{{ _("Surname") }} <input name="surname" value="{{ person.surname }}"></label>

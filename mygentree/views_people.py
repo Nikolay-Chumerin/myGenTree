@@ -1,5 +1,6 @@
 """Dashboard (people register), tree, people, families."""
 
+import copy
 import filecmp
 import re
 import shutil
@@ -187,7 +188,11 @@ def person_new():
     tree = load()
     person = model.new_person()
     if request.method == "POST":
-        forms.apply_person_form(person, request.form)
+        try:
+            forms.apply_person_form(person, request.form)
+        except forms.FormError as exc:
+            forms.show_errors(exc)
+            return render_template("person_edit.html", person=person, tree=tree), 422
         tree["people"][person["id"]] = person
         save(tree)
         flash(_("Person created."))
@@ -199,6 +204,12 @@ def person_new():
 def person_view(pid):
     tree = load()
     person = get_or_404(tree, "people", pid)
+    return _render_profile(tree, person, editing=bool(request.args.get("edit")), back=local_url(request.args.get("back"), ""))
+
+
+def _render_profile(tree, person, editing=False, back="", **extra):
+    """The profile page; ``extra`` reopens a failed form (``dirty``, ``form_person``, ``relate_open``, ``relate_values``)."""
+    pid = person["id"]
     parents = [(tree["people"][p], rel) for p, rel in tree_ops.parents_of(tree, pid) if p in tree["people"]]
 
     def child_patronymic_hint(father):
@@ -236,8 +247,8 @@ def person_view(pid):
                            photos=photos, photo_users=users, pictures=pictures,
                            child_families=tree_ops.families_as_child(tree, pid),
                            child_patronymic_hint=child_patronymic_hint(person),
-                           editing=bool(request.args.get("edit")), back=local_url(request.args.get("back"), ""),
-                           patronymic_hint=model.patronymic_hints(tree_ops.father_of(tree, pid)))
+                           editing=editing, back=back, patronymic_hint=model.patronymic_hints(tree_ops.father_of(tree, pid)),
+                           **extra)
 
 
 @bp.route("/people/<pid>/edit", methods=["GET", "POST"])
@@ -245,7 +256,15 @@ def person_edit(pid):
     tree = load()
     person = get_or_404(tree, "people", pid)
     if request.method == "POST":
-        forms.apply_person_form(person, request.form)
+        draft = copy.deepcopy(person)
+        try:
+            forms.apply_person_form(draft, request.form)
+        except forms.FormError as exc:
+            # the page keeps showing the saved record; only the details form shows the rejected input
+            forms.show_errors(exc)
+            return _render_profile(tree, person, editing=True, back=local_url(request.form.get("back"), ""),
+                                   dirty=True, form_person=draft), 422
+        person.update(draft)
         sync_portrait_names(tree, person)
         save(tree)
         flash(_("Person saved."))
@@ -470,7 +489,7 @@ def _target_person(tree, form):
         return get_or_404(tree, "people", existing), False
     given, surname = forms.clean(form.get("new_given"), 200), forms.clean(form.get("new_surname"), 200)
     if not given and not surname:
-        abort(400, _("Choose an existing person or enter a name for a new one."))
+        raise forms.FormError("new_given", _("Choose an existing person or enter a name for a new one."))
     sex = forms.checked_sex(forms.clean(form.get("new_sex"), 1))
     patronymic = forms.clean(form.get("new_patronymic"), 200)
     if not patronymic:
@@ -492,9 +511,26 @@ def person_relate(pid):
     relation = request.form.get("relation", "birth")
     if relation not in model.CHILD_RELATIONS:
         abort(400, "invalid relation")
+    try:
+        other, created = _relate(tree, pid, role, relation)
+    except forms.FormError as exc:
+        # show the profile again with the submitted form open and filled in; nothing was saved
+        forms.show_errors(exc)
+        tree = load()
+        family_id = request.form.get("family_id", "")
+        key = f"{role}-{family_id}" if role in ("partner", "child") and family_id else role
+        return _render_profile(tree, tree["people"][pid], editing=True,
+                               relate_open=key, relate_values=request.form), 422
+    save(tree)
+    flash(_("Added {role}: {name}.", role=_(role), name=name(other)))
+    return redirect(local_url(request.form.get("back"), url_for("people.person_view", pid=pid)))
+
+
+def _relate(tree, pid, role, relation):
+    """Link ``pid`` to the person chosen or described in the relate form; FormError for user mistakes."""
     other, created = _target_person(tree, request.form)
     if other["id"] == pid:
-        abort(400, _("A person cannot be related to themselves."))
+        raise forms.FormError("existing_id", _("A person cannot be related to themselves."))
     try:
         if role == "parent":
             # without a chosen family, join the person's parents' union that still lacks a partner;
@@ -510,7 +546,7 @@ def person_relate(pid):
                 tree_ops.add_child(tree, fam["id"], pid, relation)
         elif role == "partner":
             if any(other["id"] in f["partners"] for f in tree_ops.families_as_partner(tree, pid)):
-                abort(400, _("These two people are already partners."))
+                raise forms.FormError("existing_id", _("These two people are already partners."))
             fam_id = request.form.get("family_id")
             if fam_id:
                 fam = _own_family(tree, fam_id, pid)
@@ -543,10 +579,8 @@ def person_relate(pid):
             if father:
                 other["patronymic"] = model.patronymic_from(father["given_names"], other["sex"])
     except ValueError as exc:
-        abort(400, str(exc))
-    save(tree)
-    flash(_("Added {role}: {name}.", role=_(role), name=name(other)))
-    return redirect(local_url(request.form.get("back"), url_for("people.person_view", pid=pid)))
+        raise forms.FormError(None, str(exc)) from exc
+    return other, created
 
 
 # ---------- families ----------
@@ -563,16 +597,22 @@ def _own_family(tree, fid, pid):
 def family_edit(fid):
     tree = load()
     family = get_or_404(tree, "families", fid)
+    failed = False
     if request.method == "POST":
-        forms.apply_family_form(family, request.form)
-        save(tree)
-        flash(_("Family saved."))
-        return redirect(local_url(request.form.get("back"), url_for("people.family_edit", fid=fid)))
+        try:
+            forms.apply_family_form(family, request.form)
+        except forms.FormError as exc:
+            forms.show_errors(exc)
+            failed = True
+        else:
+            save(tree)
+            flash(_("Family saved."))
+            return redirect(local_url(request.form.get("back"), url_for("people.family_edit", fid=fid)))
     partners = [tree["people"][p] for p in family["partners"] if p in tree["people"]]
     children = [(tree["people"][c["person_id"]], c["relation"]) for c in family["children"] if c["person_id"] in tree["people"]]
     media, missing_media = _attachments(tree, family)
     return render_template("family_edit.html", family=family, tree=tree, partners=partners, children=children,
-                           media=media, missing_media=missing_media, relations=model.CHILD_RELATIONS)
+                           media=media, missing_media=missing_media, relations=model.CHILD_RELATIONS), 422 if failed else 200
 
 
 @bp.post("/families/<fid>/unlink")

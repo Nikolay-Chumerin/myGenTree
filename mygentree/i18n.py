@@ -320,6 +320,8 @@ TRANSLATIONS: dict[str, dict[str, str]] = {"ru": {
     "Family saved.": "Союз сохранён.", "Relationship removed.": "Связь удалена.",
     "Family deleted; the people in it were kept.": "Союз удалён; люди сохранены.",
     "A person needs at least a given name or a surname.": "Нужно указать хотя бы имя или фамилию.",
+    "Nothing was saved. Please correct the following:": "Ничего не сохранено. Исправьте, пожалуйста:",
+    "Choose what kind of event this is.": "Выберите тип события.",
     "Choose an existing person or enter a name for a new one.": "Выберите существующего человека или введите имя нового.",
     "A person cannot be related to themselves.": "Нельзя связать человека с самим собой.",
     "These two people are already partners.": "Эти люди уже партнёры.",

@@ -1,7 +1,10 @@
-/* Shared form behaviour. Upload forms (enctype=multipart/form-data): refuse files over the server's
+/* Shared form behaviour. A form shown again after an error focuses its first invalid field. Upload forms (enctype=multipart/form-data): refuse files over the server's
    limit before sending them, and show a busy state while the upload runs. */
 (function () {
   var body = document.body, max = parseInt(body.dataset.maxUpload, 10) || 0;
+
+  var invalid = document.querySelector('[aria-invalid="true"]');
+  if (invalid) { invalid.focus(); invalid.scrollIntoView({ block: "center" }); }
 
   function tooLarge(form) {
     var total = 0;
