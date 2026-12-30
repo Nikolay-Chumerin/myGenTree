@@ -1,5 +1,5 @@
 {% extends "base.html" %}
-{% from "_macros.html" import csrf, person_select %}
+{% from "_macros.html" import csrf, person_picker %}
 {% block title %}{{ _("Data") }}{% endblock %}
 {% block content %}
 <div class="page-head"><div><p class="eyebrow">{{ _("Portability") }}</p><h1>{{ _("Data") }}</h1></div></div>
@@ -40,7 +40,7 @@
       <label class="check"><input type="radio" name="scope" value="{{ s }}" {% if s == ('family' if focus else 'all') %}checked{% endif %}> {{ scope_labels[s] }}</label>
       {% endfor %}
     </fieldset>
-    {{ person_select('focus', people, label=_('Focus person (for ancestors / descendants)'), selected=focus) }}
+    {{ person_picker('focus', people, label=_('Focus person (for ancestors / descendants)'), selected=focus) }}
     <label>{{ _("Generations from the focus person") }}
       <input type="number" name="depth" min="0" max="99" placeholder="{{ _('unlimited') }}">
     </label>
@@ -68,7 +68,7 @@
       <label class="check"><input type="radio" name="scope" value="{{ s }}" {% if s == ('descendants' if focus else 'all') %}checked{% endif %}> {{ scope_labels[s] }}</label>
       {% endfor %}
     </fieldset>
-    {{ person_select('focus', people, label=_('Focus person (for ancestors / descendants)'), selected=focus) }}
+    {{ person_picker('focus', people, label=_('Focus person (for ancestors / descendants)'), selected=focus) }}
     <fieldset class="choice"><legend>{{ _("Events") }}</legend>
       {% for e in date_types %}
       <label class="check"><input type="checkbox" name="types" value="{{ e }}" {% if e in default_date_types %}checked{% endif %}> {{ _(EVENT_LABELS[e]) }}</label>
@@ -99,7 +99,7 @@
       <label class="check"><input type="radio" name="scope" value="ancestors"> {{ _("Ancestors of the focus person (and the person)") }}</label>
       <label class="check"><input type="radio" name="scope" value="descendants"> {{ _("Descendants of the focus person (and their partners' unions)") }}</label>
     </fieldset>
-    {{ person_select('focus', people, label=_('Focus person (for ancestors / descendants)'), selected=focus) }}
+    {{ person_picker('focus', people, label=_('Focus person (for ancestors / descendants)'), selected=focus) }}
     <button class="btn btn-primary" type="submit">{{ _("Download .ged") }}</button>
   </form>
 </section>

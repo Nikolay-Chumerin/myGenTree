@@ -19,7 +19,7 @@
     <select name="{{ name }}" {% if required %}required{% endif %}{{ attrs }}>
       <option value="">{{ _("— choose —") }}</option>
       {% for p in by_surname(people) %}{% if p.id != exclude %}
-        <option value="{{ p.id }}"{% if p.id == selected %} selected{% endif %}>{{ surname_first(p) }}{% set b = event_of(p, 'BIRT') %}{% if b and b.date %} · {{ display_date(b.date) }}{% endif %}</option>
+        <option value="{{ p.id }}"{% if p.id == selected %} selected data-label="{{ display_name(p) }}"{% endif %}>{{ surname_first(p) }}{% set b = event_of(p, 'BIRT') %}{% if b and b.date %} · {{ display_date(b.date) }}{% endif %}</option>
       {% endif %}{% endfor %}
     </select>{{ after }}
   </label>
@@ -36,7 +36,7 @@
   {% else %}
     {% set chosen = (people|selectattr('id', 'equalto', selected)|first) if selected else none %}
     <label>{{ label or _('Existing person') }}
-      <input type="hidden" name="{{ name }}" value="{{ chosen.id if chosen else '' }}" data-label="{{ surname_first(chosen) if chosen else '' }}"{% if required %} data-required{% endif %}{{ attrs }}>
+      <input type="hidden" name="{{ name }}" value="{{ chosen.id if chosen else '' }}" data-label="{{ display_name(chosen) if chosen else '' }}"{% if required %} data-required{% endif %}{{ attrs }}>
       <span class="picker-fallback"><input type="search" name="q" form="people-search" aria-label="{{ _('Search people') }}" placeholder="{{ _('Search people…') }}">
         <button class="btn btn-ghost" form="people-search">{{ _("Find on the people list") }}</button></span>{{ after }}
     </label>

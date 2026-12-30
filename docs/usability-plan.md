@@ -162,7 +162,7 @@ otherwise.
     - The picker can be used with the keyboard alone and on a phone.
   - *Tests:* the profile HTML has no `<option>` per person once over the threshold; a relate post with
     `existing_id` still works.
-- [ ] **2.3 Use the picker everywhere** · S · *Depends:* 2.2
+- [x] **2.3 Use the picker everywhere** · S · *Depends:* 2.2
   - *Change:* the tree's *Focus*, *Settings → Start person*, the export *Focus person* fields and the
     tree's relate dialog (`tree.html`, `tree.js`).
   - *Accept:* no `person_select` with the full tree is left (`grep person_select` finds only the macro
