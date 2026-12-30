@@ -77,3 +77,4 @@ docker compose up -d --build               # container (needs .env)
   evaluation pass on the branch; never commit work directly to `main`.
 - After merging, bump the version if needed (user-visible change): update `__version__` and
   `__release_date__` (UTC, ISO `YYYY-MM-DDTHH:MM:SSZ`) in `mygentree/__init__.py`, commit as `Release X.Y.Z`, and tag `vX.Y.Z`.
+- After each tag bump, push `main` and the new tag to both remotes (`github` and `nas`).
