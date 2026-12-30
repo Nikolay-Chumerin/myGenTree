@@ -342,6 +342,17 @@
     cs.forEach(function (c, i) { if (items[i]) merge(real, shifted(c, offs[i])); });
     return { offs: offs, contour: real };
   }
+  /* which side a person's first union opens to: away from the rest of the sibling row (before, for the
+     first of several shown siblings), so a partner sits beside the child and not between siblings */
+  function firstUnionSide(n) {
+    var fam = n.parent && n.parent.isU && n.dir > 0 ? n.parent : shown(n, -1)[0];
+    if (!fam) return 1;
+    var row = shown(fam, 1).filter(function (k) { return k !== n; }).concat([n]);
+    if (row.length < 2) return 1;
+    var order = families[fam.d.id].children.map(function (ch) { return ch.id; });
+    var mine = order.indexOf(n.d.id);
+    return row.every(function (k) { return k === n || order.indexOf(k.d.id) > mine; }) ? -1 : 1;
+  }
   /* contour of n's subtree relative to n; sets k.o (offset from n) on every shown kid.
      `phantom`: for a union reached from one of its children, that child's own contour; it keeps
      its place in birth order among its siblings, and n.pc records where it lands */
@@ -350,10 +361,11 @@
     own[n.gen] = [-breadth(n) / 2, breadth(n) / 2];
     var a = unionSpan(gap);
     if (!n.isU) {
-      /* own unions first, each halfway to its partner: alternately after and before the person,
-         or all away from the union a partner was reached through */
+      /* own unions first, each halfway to its partner: alternately after and before the person
+         (starting away from the siblings), or all away from the union a partner was reached through */
+      var first = n.out ? 0 : firstUnionSide(n);
       shown(n, 1).forEach(function (u, i) {
-        var s = n.out || (i % 2 ? -1 : 1), c;
+        var s = n.out || (i % 2 ? -first : first), c;
         u.flip = s;
         c = contour(u, gap);
         u.o = families[u.d.id].partners.length < 2 ? 0 : s * a;  /* no other partner: straight on */

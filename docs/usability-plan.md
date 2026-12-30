@@ -337,6 +337,15 @@ steps above.
     move is dropped.
   - *Tests:* `test_new_partner_takes_on_the_chosen_children`,
     `test_new_partner_without_chosen_children_starts_an_empty_union`.
+- [x] **Partners beside, not between, siblings in the tree** · S · `fix/child-partner-placement`
+  - *Problem:* a child's partner was always drawn after the child, so in a row of siblings it sat
+    between brother and sister and looked like another child of the family.
+  - *Change:* the first union of a child opens away from the other siblings shown, so the first
+    child's partner goes before the child and the others' after. Siblings stay together, and only
+    a middle child's partner still sits inside the row. A union reached through a partner keeps its
+    old placement.
+  - *Tests:* layout only (`tree.js`); checked in the browser in both orientations, including after
+    opening the focus person's siblings.
 
 ---
 
