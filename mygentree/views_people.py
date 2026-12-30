@@ -682,7 +682,11 @@ def family_edit(fid):
     partners = [tree["people"][p] for p in family["partners"] if p in tree["people"]]
     children = [(tree["people"][c["person_id"]], c["relation"]) for c in family["children"] if c["person_id"] in tree["people"]]
     media, missing_media = _attachments(tree, family)
-    return render_template("family_edit.html", family=family, tree=tree, partners=partners, children=children,
+    # where the user came from (e.g. a profile); the page's own forms come back here with it
+    back = local_url(request.values.get("back"), "")
+    if back.split("?")[0].split("#")[0] == request.path:
+        back = ""
+    return render_template("family_edit.html", family=family, tree=tree, partners=partners, children=children, back=back,
                            media=media, missing_media=missing_media, relations=model.CHILD_RELATIONS), 422 if failed else 200
 
 

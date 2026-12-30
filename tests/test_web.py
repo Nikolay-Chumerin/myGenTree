@@ -580,7 +580,8 @@ def test_edit_forms_guard_unsaved_changes(app, client):
     guard = re.compile(r'<form [^>]*data-guard(?P<dirty> data-dirty)?>')
     for path in (f"/people/{p['id']}", "/people/new", f"/families/{fid}/edit"):
         html = client.get(path).get_data(as_text=True)
-        assert [m["dirty"] for m in guard.finditer(html)] == [None], path
+        found = [m["dirty"] for m in guard.finditer(html)]
+        assert found == [None] * (1 + html.count('class="add-rel union-edit')), path
         assert 'data-discard="Discard unsaved changes?"' in html
     for path in ("/people/new", f"/families/{fid}/edit"):  # rejected input is still unsaved
         html = post(client, path, given_names="", **{"ev-0-date": "1975"}).get_data(as_text=True)
@@ -1596,3 +1597,31 @@ def test_creating_a_likely_duplicate_asks_first(app, client):
     assert any(ch[0] == c["id"] for ch in tree_ops.children_of(st.load(), gp["id"]))
     post(client, f"/people/{p['id']}/relate", **rel, dup_choice="new")
     assert len(st.load()["people"]) == count + 3
+
+
+def test_union_edited_in_place_on_the_profile(app, client):
+    tree, gp, p, c = seeded(app)
+    st = storage_of(app)
+    fid = next(f for f in tree["families"] if c["id"] in [ch["person_id"] for ch in tree["families"][f]["children"]])
+    html = client.get(f"/people/{p['id']}").get_data(as_text=True)
+    form = re.search(r'<details class="add-rel union-edit edit-only" id="union-' + fid + r'">.*?</details>', html, re.S).group(0)
+    assert f'action="/families/{fid}/edit"' in form and f'name="rel-{c["id"]}"' in form and 'name="ev-0-type"' in form
+    assert f'value="/people/{p["id"]}#union-{fid}"' in form
+    child_html = client.get(f"/people/{c['id']}").get_data(as_text=True)
+    assert f'id="union-{fid}"' in child_html and "Edit parents&#39; union" in child_html
+
+    r = post(client, f"/families/{fid}/edit", back=f"/people/{p['id']}#union-{fid}", notes="Wed in spring",
+             **{"ev-0-type": "MARR", "ev-0-date": "около 1975", f"rel-{c['id']}": "adopted"})
+    assert r.status_code == 302 and r.headers["Location"].endswith(f"/people/{p['id']}#union-{fid}")
+    fam = st.load()["families"][fid]
+    assert fam["notes"] == "Wed in spring" and fam["events"][0]["date"] == "ABT 1975"
+    assert [ch["relation"] for ch in fam["children"] if ch["person_id"] == c["id"]] == ["adopted"]
+    assert post(client, f"/families/{fid}/edit", back="https://evil.com").headers["Location"].endswith(f"/families/{fid}/edit")
+
+    # the union's own page keeps working and offers the way back
+    html = client.get(f"/families/{fid}/edit?back=/people/{c['id']}").get_data(as_text=True)
+    assert f'name="back" value="/people/{c["id"]}"' in html and f'href="/people/{c["id"]}">Back<' in html
+    assert f'/families/{fid}/edit?back=/people/{c["id"]}' in html.replace("%2F", "/")  # its own forms keep the way back
+    assert f'href="/people/{p["id"]}">Back to Par Ent' in html
+    html = client.get(f"/families/{fid}/edit?back=//evil.com").get_data(as_text=True)
+    assert "evil.com" not in html

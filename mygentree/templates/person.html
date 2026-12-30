@@ -1,5 +1,5 @@
 {% extends "base.html" %}
-{% from "_macros.html" import csrf, confirm_submit, person_link, lifespan, sex_badge, relate_fields, event_list, media_block %}
+{% from "_macros.html" import csrf, confirm_submit, person_link, lifespan, sex_badge, relate_fields, event_list, media_block, union_editor %}
 {% from "_person_fields.html" import person_fields, person_fields_script %}
 {% block title %}{{ display_name(person) }}{% endblock %}
 {% block content %}
@@ -153,8 +153,8 @@
         <form method="post" action="{{ url_for('people.family_unlink', fid=fam.id) }}" class="inline">{{ csrf() }}
           <input type="hidden" name="person_id" value="{{ person.id }}"><input type="hidden" name="as" value="child"><input type="hidden" name="back" value="{{ here }}">
           <button class="btn btn-sm btn-ghost" type="submit">{{ _("Unlink from parents") }}</button></form>
-        <a class="btn btn-sm btn-ghost" href="{{ url_for('people.family_edit', fid=fam.id) }}">{{ _("Edit parents' union") }}</a>
         </div>
+        {{ union_editor(fam, tree.people, here, _("Edit parents' union")) }}
       {% endfor %}
       <details class="add-rel edit-only"{{ rel_open('parent') }}><summary>{{ _("Add parent") }}</summary>
         <form method="post" action="{{ url_for('people.person_relate', pid=person.id) }}" class="stack">
@@ -184,12 +184,12 @@
             {% for c, rel in u.children %}<li>{{ person_link(c) }} {% if rel != 'birth' %}<span class="pill">{{ _(rel) }}</span>{% endif %} {{ lifespan(c) }}</li>
             {% else %}<li class="muted">{{ _("No children recorded.") }}</li>{% endfor %}
           </ul>
-          <div class="actions edit-only">
-            <a class="btn btn-sm btn-ghost" href="{{ url_for('people.family_edit', fid=u.family.id) }}">{{ _("Edit union") }}</a>
-            {% if u.partner %}<form method="post" action="{{ url_for('people.family_unlink', fid=u.family.id) }}" class="inline">{{ csrf() }}
+          {% if u.partner %}<div class="actions edit-only">
+            <form method="post" action="{{ url_for('people.family_unlink', fid=u.family.id) }}" class="inline">{{ csrf() }}
               <input type="hidden" name="person_id" value="{{ u.partner.id }}"><input type="hidden" name="as" value="partner"><input type="hidden" name="back" value="{{ here }}">
-              <button class="btn btn-sm btn-ghost" type="submit">{{ _("Unlink partner") }}</button></form>{% endif %}
-          </div>
+              <button class="btn btn-sm btn-ghost" type="submit">{{ _("Unlink partner") }}</button></form>
+          </div>{% endif %}
+          {{ union_editor(u.family, tree.people, here) }}
           {% if not u.partner %}
           {% set key = 'partner-' ~ u.family.id %}
           <details class="add-rel edit-only" {% if u.children or relate_open == key %}open{% endif %}><summary>{{ _("Specify partner") }}</summary>
