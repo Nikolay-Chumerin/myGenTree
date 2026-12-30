@@ -183,7 +183,7 @@ otherwise.
     - Without JavaScript, keep two blank rows.
   - *Accept:* five events can be added without saving in between; removing is obvious and reversible.
   - *Tests:* posting more than two new events and removed rows (as now) still works.
-- [ ] **3.2 Event rows as cards on phones** · S · *Depends:* 3.1
+- [x] **3.2 Event rows as cards on phones** · S · *Depends:* 3.1
   - *Change:* below 640 px each event row becomes a stacked card (Type and Date on one line; Place,
     Description and Notes below) instead of a table that scrolls sideways. CSS only (grid on `tr`/`td`
     with `display:grid`).

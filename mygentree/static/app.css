@@ -433,6 +433,18 @@ dl.events { margin: 0; } .event { display: grid; grid-template-columns: 9rem 1fr
 @media (max-width: 640px) {
   .masthead { gap: .6rem; } .quicksearch { order: 5; width: 100%; margin-left: 0; } .quicksearch input { width: 100%; } .quicksearch .picker-list { left: 0; min-width: 0; }
   .event { grid-template-columns: 1fr; }
+  /* event rows become cards: Type and Date side by side, then Place, Description and Notes */
+  .event-editor { overflow-x: visible; }
+  .event-editor thead { display: none; }
+  .event-editor :is(table, tbody) { display: block; width: 100%; }
+  .event-editor tr { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) auto; align-items: end; gap: .3rem .5rem;
+    padding: .5rem 0; border-bottom: 1px dotted var(--rule); }
+  .event-editor td { display: block; padding: 0; min-width: 0; }
+  .event-editor td:nth-child(n+3):not(:last-child) { grid-column: 1 / -1; }
+  .event-editor td:last-child { grid-row: 1; grid-column: 3; }
+  .event-editor td[data-label]::before { content: attr(data-label); display: block; font-size: .7rem; font-weight: 600;
+    color: var(--ink-3); text-transform: uppercase; letter-spacing: .08em; }
+  .event-editor :is(input, select) { min-width: 0; }
 }
 
 /* ---- touch screens: finger-sized controls; 16px fields stop iOS zooming the page on focus ---- */

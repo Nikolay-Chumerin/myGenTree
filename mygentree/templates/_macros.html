@@ -63,14 +63,14 @@
 {# one row of the event editor; i is the row index, or "__i__" in the <template> that forms.js copies #}
 {% macro event_row(i, ev, types, spare=false) %}
       <tr{% if spare %} data-spare{% endif %}>
-        <td><select name="ev-{{ i }}-type" aria-label="{{ _('Event type') }}"{{ error_attrs('ev-%s-type' % i) }}>
+        <td data-label="{{ _('Type') }}"><select name="ev-{{ i }}-type" aria-label="{{ _('Event type') }}"{{ error_attrs('ev-%s-type' % i) }}>
           <option value="">—</option>
           {% for code, label in types.items() %}<option value="{{ code }}" {% if ev and ev.type == code %}selected{% endif %}>{{ _(label) }}</option>{% endfor %}
         </select>{{ error_text('ev-%s-type' % i) }}</td>
-        <td><input name="ev-{{ i }}-date" value="{{ ev.date if ev else '' }}" placeholder="{{ _('e.g. 1850-03-12 or ABT 1850') }}" aria-label="{{ _('Date') }}" class="mono"></td>
-        <td><input name="ev-{{ i }}-place" value="{{ ev.place if ev else '' }}" aria-label="{{ _('Place') }}"></td>
-        <td><input name="ev-{{ i }}-description" value="{{ ev.description if ev else '' }}" aria-label="{{ _('Description') }}"></td>
-        <td><input name="ev-{{ i }}-notes" value="{{ ev.notes if ev else '' }}" aria-label="{{ _('Notes') }}"></td>
+        <td data-label="{{ _('Date') }}"><input name="ev-{{ i }}-date" value="{{ ev.date if ev else '' }}" placeholder="{{ _('e.g. 1850-03-12 or ABT 1850') }}" aria-label="{{ _('Date') }}" class="mono"></td>
+        <td data-label="{{ _('Place') }}"><input name="ev-{{ i }}-place" value="{{ ev.place if ev else '' }}" aria-label="{{ _('Place') }}"></td>
+        <td data-label="{{ _('Description') }}"><input name="ev-{{ i }}-description" value="{{ ev.description if ev else '' }}" aria-label="{{ _('Description') }}"></td>
+        <td data-label="{{ _('Notes') }}"><input name="ev-{{ i }}-notes" value="{{ ev.notes if ev else '' }}" aria-label="{{ _('Notes') }}"></td>
         <td>{% if ev or i == "__i__" %}<label class="check-inline"><input type="checkbox" name="ev-{{ i }}-remove"> <span class="visually-hidden">{{ _("Remove") }}</span>✕</label>{% endif %}</td>
       </tr>
 {% endmacro %}
