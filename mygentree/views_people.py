@@ -5,10 +5,10 @@ import filecmp
 import re
 import shutil
 
-from flask import (Blueprint, abort, current_app, flash, jsonify, redirect, render_template, request,
+from flask import (Blueprint, abort, current_app, flash, g, jsonify, redirect, render_template, request,
                    send_from_directory, url_for)
 
-from . import dates, forms, i18n, model, tree_ops
+from . import dates, forms, i18n, merge, model, tree_ops
 from .auth import local_url
 from .i18n import _
 from .storage import extension
@@ -235,9 +235,13 @@ def person_new():
     if request.method == "POST":
         try:
             forms.apply_person_form(person, request.form)
+            check_duplicates(tree, person, request.form)
         except forms.FormError as exc:
             forms.show_errors(exc)
             return render_template("person_edit.html", person=person, tree=tree), 422
+        except PossibleDuplicates as exc:
+            g.duplicates = exc.matches
+            return render_template("person_edit.html", person=person, tree=tree)
         tree["people"][person["id"]] = person
         save(tree)
         flash(_("Person created."))
@@ -527,9 +531,26 @@ def portrait_delete(pid):
     return redirect(url_for("people.person_view", pid=pid))
 
 
-def _target_person(tree, form):
-    """Existing person by id, or a newly created one from quick-add fields."""
-    existing = form.get("existing_id", "")
+class PossibleDuplicates(Exception):
+    """A person about to be created looks like ``matches``; the form shows them first (``g.duplicates``)."""
+
+    def __init__(self, matches):
+        super().__init__()
+        self.matches = matches
+
+
+def check_duplicates(tree, person, form, exclude=()):
+    """Raise PossibleDuplicates unless the form said "Create anyway" or nobody similar exists."""
+    if not form.get("create_anyway") and form.get("dup_choice") != "new":
+        matches = merge.possible_duplicates(tree, person, exclude)
+        if matches:
+            raise PossibleDuplicates(matches)
+
+
+def _target_person(tree, form, pid):
+    """Existing person by id (a picked "Did you mean" match first), or a newly created one from quick-add fields."""
+    choice = form.get("dup_choice", "")
+    existing = choice if choice and choice != "new" else form.get("existing_id", "")
     if existing:
         return get_or_404(tree, "people", existing), False
     given, surname = forms.clean(form.get("new_given"), 200), forms.clean(form.get("new_surname"), 200)
@@ -544,6 +565,7 @@ def _target_person(tree, form):
     birth = dates.normalize(forms.clean(form.get("new_birth"), 100))
     if birth:
         person["events"].append(model.new_event("BIRT", birth))
+    check_duplicates(tree, person, form, exclude=(pid,))
     tree["people"][person["id"]] = person
     return person, True
 
@@ -558,14 +580,18 @@ def person_relate(pid):
         abort(400, "invalid relation")
     try:
         other, created = _relate(tree, pid, role, relation)
-    except forms.FormError as exc:
+    except (forms.FormError, PossibleDuplicates) as exc:
         # show the profile again with the submitted form open and filled in; nothing was saved
-        forms.show_errors(exc)
+        status = 200 if isinstance(exc, PossibleDuplicates) else 422
+        if status == 200:
+            g.duplicates = exc.matches
+        else:
+            forms.show_errors(exc)
         tree = load()
         family_id = request.form.get("family_id", "")
         key = f"{role}-{family_id}" if role in ("partner", "child") and family_id else role
         return _render_profile(tree, tree["people"][pid], editing=True,
-                               relate_open=key, relate_values=request.form), 422
+                               relate_open=key, relate_values=request.form), status
     save(tree)
     flash(_("Added {role}: {name}.", role=_(role), name=name(other)))
     return redirect(local_url(request.form.get("back"), url_for("people.person_view", pid=pid)))
@@ -573,7 +599,7 @@ def person_relate(pid):
 
 def _relate(tree, pid, role, relation):
     """Link ``pid`` to the person chosen or described in the relate form; FormError for user mistakes."""
-    other, created = _target_person(tree, request.form)
+    other, created = _target_person(tree, request.form, pid)
     if other["id"] == pid:
         raise forms.FormError("existing_id", _("A person cannot be related to themselves."))
     try:

@@ -1570,3 +1570,29 @@ def test_edit_and_delete_started_in_the_tree_return_there(app, client):
     assert f'href="{tree_url}"' in page
     r = post(client, f"/people/{c['id']}/delete?back={quote(tree_url)}")
     assert r.headers["Location"] == tree_url and c["id"] not in storage_of(app).load()["people"]
+
+
+def test_creating_a_likely_duplicate_asks_first(app, client):
+    tree, gp, p, c = seeded(app)
+    st = storage_of(app)
+    count = len(tree["people"])
+    form = dict(given_names="Chi", surname="Ld", status="living", **{"ev-0-type": "BIRT", "ev-0-date": "1980"})
+    r = post(client, "/people/new", **form)
+    html = r.get_data(as_text=True)
+    assert r.status_code == 200 and "Did you mean" in html and f'/people/{c["id"]}"' in html and 'name="create_anyway"' in html
+    assert len(st.load()["people"]) == count
+    assert post(client, "/people/new", **dict(form, **{"ev-0-date": "1975"})).status_code == 302  # another birth year
+    assert post(client, "/people/new", **form, create_anyway="1").status_code == 302
+    assert len(st.load()["people"]) == count + 2
+
+    # relate form: the radios pick the existing person or confirm the new one
+    rel = dict(role="child", relation="birth", new_given="Chi", new_surname="Ld")
+    r = post(client, f"/people/{gp['id']}/relate", **rel)
+    html = r.get_data(as_text=True)
+    assert r.status_code == 200 and f'name="dup_choice" value="{c["id"]}"' in html and 'value="Chi"' in html
+    assert len(st.load()["people"]) == count + 2
+    r = post(client, f"/people/{gp['id']}/relate", **rel, dup_choice=c["id"])
+    assert r.status_code == 302 and len(st.load()["people"]) == count + 2
+    assert any(ch[0] == c["id"] for ch in tree_ops.children_of(st.load(), gp["id"]))
+    post(client, f"/people/{p['id']}/relate", **rel, dup_choice="new")
+    assert len(st.load()["people"]) == count + 3

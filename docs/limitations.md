@@ -8,7 +8,7 @@
   approximated. Media referenced by GEDCOM `OBJE` (e.g. Geni photo URLs) is not copied — such
   attachments show as "file missing"; upload the picture by hand, then use *Use as portrait*. Portraits
   are not exported to GEDCOM (they travel with the ZIP backup instead).
-  Duplicate detection is name + birth year only and never merges automatically.
+  Duplicate detection (on import and when creating a person) is name + birth year only and never merges automatically.
 - **Tree view.** Ancestors and descendants together around one person (no fan chart); layout is a simple
   generational tree without collision-free routing for very wide generations. Printing the graph uses the
   browser's print dialog; for a document, use **Export → Readable report** (linked list of people as HTML, Markdown, DOCX or PDF).
