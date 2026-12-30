@@ -135,8 +135,12 @@ small, .small { font-size: .85rem; }
 .page-wide { max-width: none; padding-top: 1rem; padding-left: clamp(.6rem, 1.2vw, 1.2rem); padding-right: clamp(.6rem, 1.2vw, 1.2rem); }
 .colophon { display: flex; justify-content: space-between; gap: 1rem; flex-wrap: wrap; padding: 1rem clamp(1rem, 3vw, 2.5rem); border-top: 1px solid var(--rule); color: var(--ink-3); font-size: .8rem; }
 
-.flash { background: var(--moss); color: #fff; padding: .6rem 1rem; border-radius: var(--radius); margin-bottom: 1.2rem; animation: rise .35s ease-out; }
-.flash p { margin: 0; }
+.flash { display: flex; align-items: flex-start; gap: .8rem; background: var(--moss); color: #fff; padding: .6rem 1rem; border-radius: var(--radius); margin-bottom: 1.2rem; animation: rise .35s ease-out; transition: opacity .4s; }
+.flash p { margin: 0; flex: 1; }
+.flash-error { background: var(--oxblood); }
+.flash-out { opacity: 0; }
+.flash-close { background: none; border: 0; color: inherit; padding: 0 .2rem; cursor: pointer; line-height: 1.4; opacity: .8; }
+.flash-close:hover, .flash-close:focus-visible { opacity: 1; }
 .form-error { background: var(--oxblood); color: #fff; padding: .6rem .9rem; border-radius: var(--radius); }
 
 /* ---- layout primitives ---- */

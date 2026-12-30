@@ -135,7 +135,7 @@ TRANSLATIONS: dict[str, dict[str, str]] = {"ru": {
     "Sign in to open the register.": "Войдите, чтобы открыть реестр.",
     "Username": "Имя пользователя", "Password": "Пароль",
     "Invalid username or password.": "Неверное имя пользователя или пароль.",
-    "Close myGenTree": "Закрыть myGenTree",
+    "Close myGenTree": "Закрыть myGenTree", "Dismiss": "Закрыть",
     "myGenTree is closed": "myGenTree закрыт",
     "You can close this browser tab. To open the family tree again, start myGenTree.":
         "Эту вкладку браузера можно закрыть. Чтобы снова открыть древо, запустите myGenTree.",

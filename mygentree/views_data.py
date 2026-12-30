@@ -555,7 +555,7 @@ def sync_repo():
     if not rc["url"]:
         abort(404)
     if not _sync_lock.acquire(blocking=False):
-        flash(_("A sync is already running. Try again in a minute."))
+        flash(_("A sync is already running. Try again in a minute."), "error")
         return _to_data_page("sync")
     try:
         return _sync(rc)
@@ -772,14 +772,14 @@ def change_data_dir():
     raw = request.form.get("data_dir", "").strip()
     folder = Path(raw).expanduser()
     if not raw or not folder.is_absolute():
-        flash(_("Enter the full path of a folder."))
+        flash(_("Enter the full path of a folder."), "error")
     elif folder.is_file():
-        flash(_("{path} is a file; choose the folder that holds tree.json.", path=folder))
+        flash(_("{path} is a file; choose the folder that holds tree.json.", path=folder), "error")
     else:
         try:
             desktop.switch_data_dir(current_app, folder)
         except OSError as e:
-            flash(_("Cannot use {path}: {error}", path=folder, error=e.strerror or e))
+            flash(_("Cannot use {path}: {error}", path=folder, error=e.strerror or e), "error")
         else:
             if storage().tree_path.exists():
                 flash(_("Now using the tree in {path}.", path=storage().data_dir))
