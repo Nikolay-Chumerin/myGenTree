@@ -546,6 +546,26 @@ def test_edit_forms_guard_unsaved_changes(app, client):
         assert [m["dirty"] for m in guard.finditer(html)] == [" data-dirty"], path
 
 
+def test_large_trees_get_a_picker_instead_of_a_select_of_everyone(app, client):
+    tree, gp, p, c = seeded(app)
+    from mygentree import PICKER_SELECT_MAX
+    for i in range(PICKER_SELECT_MAX):
+        extra = model.new_person(given_names=f"Extra{i}", surname="Many")
+        tree["people"][extra["id"]] = extra
+    storage_of(app).save(tree)
+    person_option = re.compile(r'<option value="[0-9a-f-]{36}"')
+    for path in (f"/people/{p['id']}", f"/tree?focus={p['id']}"):
+        html = client.get(path).get_data(as_text=True)
+        assert "data-picker" in html and 'name="existing_id" value=""' in html
+        assert not re.search(r'<select name="existing_id"', html) and "Extra7 " not in html
+    assert f'data-exclude="{p["id"]}"' in client.get(f"/people/{p['id']}").get_data(as_text=True)
+    r = post(client, f"/people/{p['id']}/relate", role="sibling", existing_id=gp["id"])
+    html = r.get_data(as_text=True)
+    assert r.status_code == 422 and f'name="existing_id" value="{gp["id"]}" data-label="Parent Grand"' in html
+    r = post(client, f"/people/{c['id']}/relate", role="partner", existing_id=gp["id"])
+    assert r.status_code == 302 and any(set(f["partners"]) == {c["id"], gp["id"]} for f in storage_of(app).load()["families"].values())
+
+
 def test_failed_relate_form_is_shown_again_filled_in(app, client):
     tree, gp, p, c = seeded(app)
     st = storage_of(app)

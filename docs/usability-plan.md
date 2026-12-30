@@ -148,7 +148,7 @@ otherwise.
       Use `tree_ops.search_people`; add birth year and parents' names so namesakes can be told apart.
     - Requires login, as the other `/api` routes do.
   - *Tests:* matching is case- and ё/е-insensitive, `exclude` works, `limit` is capped.
-- [ ] **2.2 Shared combobox component** (F2) · M · *Depends:* 2.1
+- [x] **2.2 Shared combobox component** (F2) · M · *Depends:* 2.1
   - *Change:*
     - Write `static/picker.js`: an ARIA 1.2 combobox (`role="combobox"`, listbox, arrow keys, Enter, Esc)
       bound to a text input and a hidden `<input name="existing_id">`.

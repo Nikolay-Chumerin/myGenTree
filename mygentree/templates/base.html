@@ -9,6 +9,7 @@
 <link rel="icon" href="{{ url_for('static', filename='favicon.svg') }}" type="image/svg+xml">
 </head>
 <body class="{% block bodyclass %}{% endblock %}" data-max-upload="{{ config.MAX_CONTENT_LENGTH }}" data-uploading="{{ _('Uploading…') }}" data-discard="{{ _('Discard unsaved changes?') }}"
+      data-picker-placeholder="{{ _('Type a name…') }}" data-picker-none="{{ _('No one found') }}" data-picker-child-of="{{ _('child of {names}', names='{names}') }}"
       data-upload-too-large="{{ _('This file is larger than the upload limit of {mb} MB.', mb='%g'|format((config.MAX_CONTENT_LENGTH / 1048576)|round(1))) }}">
 {% set other_theme = 'light' if theme == 'dark' else 'dark' %}
 {% if current_user %}
@@ -109,6 +110,8 @@ document.querySelectorAll(".flash").forEach(function (f) {
   arm();
 });
 </script>
+<form id="people-search" action="{{ url_for('people.people_list') }}" method="get" hidden></form>
+<script src="{{ url_for('static', filename='picker.js') }}"></script>
 <script src="{{ url_for('static', filename='forms.js') }}"></script>
 {% block scripts %}{% endblock %}
 </body>
