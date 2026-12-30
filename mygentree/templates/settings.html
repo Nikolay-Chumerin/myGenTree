@@ -70,7 +70,7 @@
     <table class="ledger compact issues"><thead><tr><th>{{ _("Record") }}</th><th>{{ _("Message") }}</th></tr></thead><tbody>
       {% for i in group %}
         {% set kind, rid = i.record.split(':', 1) %}
-        <tr><td>{% if kind == 'person' and rid in tree.people %}<a href="{{ url_for('people.person_view', pid=rid) }}">{{ display_name(tree.people[rid]) }}</a>{% elif kind == 'family' and rid in tree.families %}<a href="{{ url_for('people.family_edit', fid=rid) }}">{{ _("family") }}</a>{% else %}<span class="mono small">{{ i.record }}</span>{% endif %}</td>
+        <tr><td>{% if kind == 'person' and rid in tree.people %}<a href="{{ url_for('people.person_view', pid=rid) }}">{{ display_name(tree.people[rid]) }}</a>{% elif kind == 'family' and rid in tree.families %}<a href="{{ url_for('people.family_edit', fid=rid) }}">{{ _("union") }}</a>{% else %}<span class="mono small">{{ i.record }}</span>{% endif %}</td>
           <td>{{ i.message }}</td></tr>
       {% endfor %}
     </tbody></table>

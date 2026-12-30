@@ -376,7 +376,7 @@ def restore_json():
     tree = _validated_tree(required_file(request.files).read())
     storage().backup("pre-restore")
     save(tree)
-    flash(_("Restored {people} people and {families} families from JSON.", people=len(tree["people"]), families=len(tree["families"])))
+    flash(_("Restored {people} people and {families} unions from JSON.", people=len(tree["people"]), families=len(tree["families"])))
     return _to_data_page("backup")
 
 
@@ -413,7 +413,7 @@ def restore_zip():
         with zf.open(info) as src, open(st.path_in(folder, member), "wb") as dst:
             shutil.copyfileobj(src, dst)
     save(tree)
-    flash(_("Restored {people} people, {families} families and {media} media files.", people=len(tree["people"]), families=len(tree["families"]), media=len(media_members)))
+    flash(_("Restored {people} people, {families} unions and {media} media files.", people=len(tree["people"]), families=len(tree["families"]), media=len(media_members)))
     return _to_data_page("backup")
 
 
@@ -446,7 +446,7 @@ def pull_repo():
             st.save_settings(settings)
         save(tree)
     log.info("pulled the tree from the data repository %s", data_repo.display_url(rc["url"]))
-    flash(_("Pulled {people} people, {families} families and {media} files from the data repository.",
+    flash(_("Pulled {people} people, {families} unions and {media} files from the data repository.",
             people=len(tree["people"]), families=len(tree["families"]), media=len(files)))
     return _to_data_page("backup")
 
@@ -690,7 +690,7 @@ def _record_label(local, remote, coll, rid):
         return name(rec) if rec else rid
     if coll == "families":
         partners = [name(_record(local, remote, "people", p)) for p in rec.get("partners", [])]
-        return _("Family") + (": " + " + ".join(partners) if partners else "")
+        return _("Union") + (": " + " + ".join(partners) if partners else "")
     return _("File") + ": " + (rec.get("title") or rec.get("path") or rid)
 
 

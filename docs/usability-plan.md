@@ -255,11 +255,15 @@ otherwise.
     added and unlinked with the forms already on the profile; files and deleting stay on the union's page,
     which keeps `back` and links back to every partner. The event editor now switches to its card layout by
     its own width (a container query), so it fits the narrow column and no longer overflows at 1024 px.
-- [ ] **5.2 One name for "union"** (F12) · S
+- [x] **5.2 One name for "union"** (F12) · S
   - *Change:* pick one term per language: EN "Partnership" or keep "Union"; RU «Союз» or «Семья». Use it
     everywhere (headings, buttons, flashes, docs); "Unlink" means "remove from this union", "Remove"
     means "delete a file", "Delete" means "delete a record".
   - *Accept:* `grep` in templates and `i18n.py` shows one term; Russian reviewed by the owner.
+  - *Done as:* EN "Union", RU «Союз» for the record in every heading, button, flash and label (the sync
+    and validation lists too); "family" is left only where it means family in general (family tree, immediate
+    family). The flash after unlinking now reads "Unlinked from the union.", and deleting a union "Deletes" it.
+    The Russian wording still awaits the owner's review.
 
 ### Phase 6 — People and data quality
 

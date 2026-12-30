@@ -338,7 +338,7 @@ def person_delete(pid):
         return redirect(local_url(request.args.get("back"), url_for("people.people_list")))
     affected = len(tree_ops.families_as_partner(tree, pid)) + len(tree_ops.families_as_child(tree, pid))
     return render_template("confirm_delete.html", title=_("Delete {name}?", name=name(person)),
-                           details=_("This removes the person and their links in {n} families. Events, notes and media attached to the person are deleted too.", n=affected),
+                           details=_("This removes the person and their links in {n} unions. Events, notes and media attached to the person are deleted too.", n=affected),
                            back=local_url(request.args.get("back"), url_for("people.person_view", pid=pid)))
 
 
@@ -660,7 +660,7 @@ def _own_family(tree, fid, pid):
     """Family ``fid``; 404 if it does not exist, 400 unless ``pid`` is one of its partners."""
     family = get_or_404(tree, "families", fid)
     if pid not in family["partners"]:
-        abort(400, _("That family does not belong to this person."))
+        abort(400, _("That union does not belong to this person."))
     return family
 
 
@@ -677,7 +677,7 @@ def family_edit(fid):
             failed = True
         else:
             save(tree)
-            flash(_("Family saved."))
+            flash(_("Union saved."))
             return redirect(local_url(request.form.get("back"), url_for("people.family_edit", fid=fid)))
     partners = [tree["people"][p] for p in family["partners"] if p in tree["people"]]
     children = [(tree["people"][c["person_id"]], c["relation"]) for c in family["children"] if c["person_id"] in tree["people"]]
@@ -705,7 +705,7 @@ def family_unlink(fid):
     if not fam["partners"] and not fam["children"]:
         tree_ops.delete_family(tree, fid)
     back = local_url(request.form.get("back"), url_for("people.person_view", pid=person_id))
-    saved_with_undo(tree, undo, _("Relationship removed."), back)
+    saved_with_undo(tree, undo, _("Unlinked from the union."), back)
     return redirect(back)
 
 
@@ -732,10 +732,10 @@ def family_delete(fid):
     if request.method == "POST":
         undo = storage().undo_snapshot()
         tree_ops.delete_family(tree, fid)
-        saved_with_undo(tree, undo, _("Family deleted; the people in it were kept."), url_for("people.family_edit", fid=fid))
+        saved_with_undo(tree, undo, _("Union deleted; the people in it were kept."), url_for("people.family_edit", fid=fid))
         return redirect(url_for("people.people_list"))
-    return render_template("confirm_delete.html", title=_("Delete this family?"),
-                           details=_("Removes the union and its {n} event(s); the people stay in the register.", n=len(family["events"])),
+    return render_template("confirm_delete.html", title=_("Delete this union?"),
+                           details=_("Deletes the union and its {n} event(s); the people stay in the register.", n=len(family["events"])),
                            back=url_for("people.family_edit", fid=fid))
 
 
