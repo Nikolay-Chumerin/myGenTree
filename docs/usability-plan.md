@@ -83,7 +83,7 @@ otherwise.
 
 ### Phase 0 — Quick fixes (one release)
 
-- [ ] **0.1 Fix the Data page title and the error page's way back** (F11) · S · `fix/ux-quick-fixes`
+- [x] **0.1 Fix the Data page title and the error page's way back** (F11) · S · `fix/ux-quick-fixes`
   - *Change:*
     - Remove the stray `</div>` from `data.html:3`.
     - In `error.html`, link back to the referring page when it is a local URL (`auth.local_url`, passed by
