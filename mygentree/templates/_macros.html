@@ -96,8 +96,9 @@
 <dl class="events">
   {% for ev in events %}
     <div class="event">
-      <dt>{{ _(EVENT_LABELS.get(ev.type, ev.type)) }}{% if ev.description %} <span class="muted">· {{ ev.description }}</span>{% endif %}</dt>
+      <dt>{{ _(EVENT_LABELS.get(ev.type, ev.type)) }}</dt>
       <dd>
+        {% if ev.description %}<span class="what">{{ ev.description }}</span>{% endif %}
         {% if ev.date %}<span class="mono">{{ display_date(ev.date) }}</span>{% endif %}
         {% if ev.place %}<span class="place">{{ ev.place }}</span>{% endif %}
         {% if ev.notes %}<p class="note">{{ ev.notes }}</p>{% endif %}

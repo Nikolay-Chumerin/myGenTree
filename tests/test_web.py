@@ -1217,6 +1217,17 @@ def test_life_status_setting(app, client, mode, living_shown, deceased_shown, ri
     assert f'data-life-status="{ribbon_mode}"' in client.get("/tree").get_data(as_text=True)
 
 
+def test_profile_event_list_keeps_the_type_apart_from_its_details(app, client):
+    tree, gp, p, c = seeded(app)
+    gp["events"].append(model.new_event("OCCU", "1900", "Old Mill", description="Senior research engineer"))
+    storage_of(app).save(tree)
+    html = client.get(f"/people/{gp['id']}").get_data(as_text=True)
+    dt, dd = re.search(r"<dt>([^<]*)</dt>\s*<dd>(.*?)</dd>", html[html.index("Occupation") - 10:], re.S).groups()
+    assert dt == "Occupation"
+    assert re.findall(r'class="(what|mono|place)">([^<]*)', dd) == [
+        ("what", "Senior research engineer"), ("mono", "1900"), ("place", "Old Mill")]
+
+
 def test_validation_report_is_folded_and_grouped(app, client):
     tree, gp, p, c = seeded(app)
     gp["events"].append(model.new_event("BIRT", "sometime"))  # warning: unparseable date

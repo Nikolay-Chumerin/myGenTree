@@ -314,6 +314,19 @@ otherwise.
     keyboard path, undo.
   - *Accept:* it runs locally with one command, documented in `README.md`.
 
+### Fixes outside the roadmap
+
+Problems reported while the plan was being worked through. Each fix has its own branch, like the
+steps above.
+
+- [x] **Profile event list layout** · S · `fix/event-list-layout`
+  - *Problem:* the event description (an occupation such as "Millwright") was shown next to the type
+    in the narrow label column, where it wrapped onto several lines, while the date and place sat in
+    the value column.
+  - *Change:* the label column holds only the event type. The value column shows the description,
+    date and place in that order, wrapping as whole items, with notes on their own line.
+  - *Tests:* `test_profile_event_list_keeps_the_type_apart_from_its_details`.
+
 ---
 
 ## Manual walk-through after each phase
