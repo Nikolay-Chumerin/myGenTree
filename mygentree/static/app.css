@@ -254,6 +254,10 @@ textarea { resize: vertical; }
 fieldset.choice { border: 1px solid var(--rule); border-radius: var(--radius); padding: .6rem 1rem .9rem; }
 fieldset.choice legend { font-weight: 600; padding: 0 .4rem; }
 fieldset.choice label + label { margin-top: .5rem; }
+fieldset.relate-children { border: 1px solid var(--rule); border-radius: var(--radius); padding: .4rem .8rem .6rem; margin: 0; }
+fieldset.relate-children legend { font-weight: 600; padding: 0 .4rem; }
+fieldset.relate-children label + label { margin-top: .3rem; }
+fieldset.relate-children .hint { margin: .4rem 0 0; }
 .or { text-align: center; color: var(--ink-3); font-size: .8rem; text-transform: uppercase; letter-spacing: .1em; margin: .2rem 0; }
 .inline { display: inline; }
 .inline-form { display: flex; gap: .8rem; align-items: flex-end; flex-wrap: wrap; }

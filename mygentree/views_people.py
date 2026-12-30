@@ -578,7 +578,7 @@ def _relate(tree, pid, role, relation):
                 fam = _own_family(tree, fam_id, pid)
                 tree_ops.add_partner(tree, fam_id, other["id"])
             else:
-                fam = tree_ops.find_or_create_family(tree, [pid, other["id"]])
+                fam = tree_ops.add_partner_with_children(tree, pid, other["id"], request.form.getlist("child_ids"))
         elif role == "child":
             fam_id = request.form.get("family_id")
             if fam_id:

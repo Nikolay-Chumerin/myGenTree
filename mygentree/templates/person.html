@@ -224,12 +224,15 @@
         <form method="post" action="{{ url_for('people.person_relate', pid=person.id) }}" class="stack">
           {{ csrf() }}<input type="hidden" name="role" value="partner">
           {{ relate_fields(others, exclude=person.id, sex=partner_sex, living=false, relation=false, values=relate_values if relate_open == 'partner') }}
-          {% set open_unions = unions|rejectattr('partner')|list %}
-          {% if open_unions %}
-          <label>{{ _("Union") }} <select name="family_id">
-            <option value="">{{ _("new union") }}</option>
-            {% for u in open_unions %}<option value="{{ u.family.id }}">{{ _("existing union with unknown partner") }}{% if u.children %} ({{ u.children|map(attribute='0.given_names')|join(', ') }}){% endif %}</option>{% endfor %}
-          </select></label>
+          {% set lone_children = unions|rejectattr('partner')|map(attribute='children')|sum(start=[]) %}
+          {% if lone_children %}
+          {# children whose other parent is unknown; for a first partner they are most likely theirs too #}
+          {% set chosen = relate_values.getlist('child_ids') if relate_open == 'partner' else none %}
+          {% set by_default = not unions|selectattr('partner')|list %}
+          <fieldset class="relate-children"><legend>{{ _("Children with this partner") }}</legend>
+            {% for c, rel in lone_children %}<label class="check"><input type="checkbox" name="child_ids" value="{{ c.id }}"{% if (chosen is none and by_default) or (chosen is not none and c.id in chosen) %} checked{% endif %}> {{ display_name(c) }} {{ lifespan(c) }}</label>{% endfor %}
+            <p class="hint">{{ _("Ticked children get the new partner as their other parent.") }}</p>
+          </fieldset>
           {% endif %}
           <button class="btn btn-sm" type="submit">{{ _("Add partner") }}</button>
         </form>

@@ -1113,7 +1113,7 @@ def test_unknown_partner_can_be_specified_and_unions_merged(app, client):
     tree_ops.add_child(tree, solo["id"], kid1["id"])
     st.save(tree)
     page = client.get(f"/people/{dad['id']}").get_data(as_text=True)
-    assert "Specify partner" in page and "existing union with unknown partner (Kid1)" in page
+    assert "Specify partner" in page and f'name="child_ids" value="{kid1['id']}" checked' in page
     # the unknown partner of the union with Kid1 becomes Mum; Kid1 stays in the same union
     assert post(client, f"/people/{dad['id']}/relate", role="partner", family_id=solo["id"],
                 existing_id=mum["id"]).status_code == 302
@@ -1134,6 +1134,56 @@ def test_unknown_partner_can_be_specified_and_unions_merged(app, client):
     stranger = tree_ops.find_or_create_family(tree, [kid1["id"]])
     st.save(tree)
     assert post(client, f"/families/{stranger['id']}/merge", into=solo["id"], person_id=dad["id"]).status_code == 400
+
+
+def test_new_partner_takes_on_the_chosen_children(app, client):
+    st = storage_of(app)
+    tree = st.load()
+    dad, kid1, kid2, kid3, mum, ex = (model.new_person(given_names=g) for g in ("Dad", "Kid1", "Kid2", "Kid3", "Mum", "Ex"))
+    for p in (dad, kid1, kid2, kid3, mum, ex):
+        tree["people"][p["id"]] = p
+    solo = tree_ops.find_or_create_family(tree, [dad["id"]])
+    tree_ops.add_child(tree, solo["id"], kid1["id"])
+    tree_ops.add_child(tree, solo["id"], kid2["id"], "adopted")
+    solo["events"].append(model.new_event("MARR", "1990"))
+    st.save(tree)
+    kids = lambda fam: [(c["person_id"], c["relation"]) for c in fam["children"]]
+    # a first partner: the children of the union with an unknown partner are offered, ticked
+    page = client.get(f"/people/{dad['id']}").get_data(as_text=True)
+    assert all(f'name="child_ids" value="{k["id"]}" checked' in page for k in (kid1, kid2))
+    # only some chosen: they move to the new union with their relation; the rest stay
+    post(client, f"/people/{dad['id']}/relate", role="partner", existing_id=mum["id"], child_ids=[kid2["id"]])
+    tree = st.load()
+    new = next(f for f in tree["families"].values() if sorted(f["partners"]) == sorted([dad["id"], mum["id"]]))
+    assert kids(new) == [(kid2["id"], "adopted")] and kids(tree["families"][solo["id"]]) == [(kid1["id"], "birth")]
+    # with another known partner the children are offered but not ticked
+    page = client.get(f"/people/{dad['id']}").get_data(as_text=True)
+    assert f'name="child_ids" value="{kid1["id"]}">' in page
+    # all children of a union chosen: the partner joins that union, which keeps its events; children of
+    # another partnerless union move in and their emptied union goes
+    tree = st.load()
+    other = model.new_family(partners=[dad["id"]])
+    tree["families"][other["id"]] = other
+    tree_ops.add_child(tree, other["id"], kid3["id"])
+    st.save(tree)
+    post(client, f"/people/{dad['id']}/relate", role="partner", existing_id=ex["id"], child_ids=[kid1["id"], kid3["id"]])
+    tree = st.load()
+    fam = tree["families"][solo["id"]]
+    assert fam["partners"] == [dad["id"], ex["id"]] and fam["events"][0]["type"] == "MARR"
+    assert kids(fam) == [(kid1["id"], "birth"), (kid3["id"], "birth")] and other["id"] not in tree["families"]
+
+
+def test_new_partner_without_chosen_children_starts_an_empty_union(app, client):
+    tree, gp, p, c = seeded(app)
+    solo = tree_ops.find_or_create_family(tree, [c["id"]])
+    kid = model.new_person(given_names="Kid")
+    tree["people"][kid["id"]] = kid
+    tree_ops.add_child(tree, solo["id"], kid["id"])
+    storage_of(app).save(tree)
+    post(client, f"/people/{c['id']}/relate", role="partner", new_given="Pat")
+    tree = storage_of(app).load()
+    assert sorted(len(f["children"]) for f in tree_ops.families_as_partner(tree, c["id"])) == [0, 1]
+    assert tree["families"][solo["id"]]["partners"] == [c["id"]]
 
 
 def test_export_page_preselects_focus_person(app, client):
