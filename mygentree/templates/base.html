@@ -60,8 +60,16 @@
 <main class="page {% block pageclass %}{% endblock %}">
   {% with messages = get_flashed_messages(with_categories=true) %}
     {% for category, m in messages %}
-      <div class="flash{{ ' flash-error' if category == 'error' }}" role="{{ 'alert' if category == 'error' else 'status' }}"{% if category != 'error' %} data-autohide{% endif %}>
-        <p>{{ m }}</p><button type="button" class="flash-close" hidden aria-label="{{ _('Dismiss') }}" title="{{ _('Dismiss') }}">✕</button>
+      {% set undo_token = category[5:] if category.startswith('undo:') else '' %}
+      <div class="flash{{ ' flash-error' if category == 'error' }}" role="{{ 'alert' if category == 'error' else 'status' }}"{% if category != 'error' and not undo_token %} data-autohide{% endif %}>
+        <p>{{ m }}</p>
+        {% if undo_token %}
+        <form method="post" action="{{ url_for('people.undo', token=undo_token) }}" class="inline">
+          <input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><input type="hidden" name="back" value="{{ request_path }}">
+          <button type="submit" class="flash-undo">{{ _('Undo') }}</button>
+        </form>
+        {% endif %}
+        <button type="button" class="flash-close" hidden aria-label="{{ _('Dismiss') }}" title="{{ _('Dismiss') }}">✕</button>
       </div>
     {% endfor %}
   {% endwith %}

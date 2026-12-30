@@ -629,12 +629,13 @@ def test_failed_relate_form_is_shown_again_filled_in(app, client):
     assert r.status_code == 422 and "cannot be related to themselves" in r.get_data(as_text=True)
 
 
-def test_one_click_destructive_forms_ask_first(app, client):
+def test_undoable_forms_skip_confirm_but_offer_undo(app, client):
     tree, gp, p, c = seeded(app)
+    st = storage_of(app)
     mate = model.new_person(given_names="Mate")
     tree["people"][mate["id"]] = mate
     tree_ops.find_or_create_family(tree, [p["id"], mate["id"]])
-    storage_of(app).save(tree)
+    st.save(tree)
     for name in ("a.png", "b.png"):
         client.post(f"/people/{c['id']}/portrait", data={"csrf_token": client.tok, "file": (io.BytesIO(b"PNG"), name, "image/png")},
                     content_type="multipart/form-data")
@@ -648,15 +649,59 @@ def test_one_click_destructive_forms_ask_first(app, client):
 
     html = client.get(f"/people/{p['id']}").get_data(as_text=True)
     unlinks = [f for fid in tree["families"] for f in re.findall(r'<form[^>]*action="/families/' + fid + r'/unlink"[^>]*>', html)]
-    assert len(unlinks) == 2 and all("return confirm(" in f for f in unlinks)
-    assert "Unlink Par Ent from their parents?" in html and "Unlink Mate from this union?" in html
+    assert len(unlinks) == 2 and not any("return confirm(" in f for f in unlinks)
     merge = [f for fid in tree["families"] for f in re.findall(r'<form[^>]*action="/families/' + fid + r'/merge"[^>]*>', html)]
     assert merge and all("return confirm(" in f for f in merge)
     html = client.get(f"/people/{c['id']}").get_data(as_text=True)
-    mid = next(iter(storage_of(app).load()["media"]))
+    mid = next(iter(st.load()["media"]))
     for action in (f"/people/{c['id']}/portrait/delete", f"/people/{c['id']}/photos/delete", f"/media/{mid}/delete"):
-        assert all("return confirm(" in f for f in forms(html, action)), action
-    assert "Scan" in forms(html, f"/media/{mid}/delete")[0]
+        assert not any("return confirm(" in f for f in forms(html, action)), action
+
+    before = st.load()
+    r = post(client, f"/media/{mid}/delete", back=f"/people/{c['id']}")
+    assert r.status_code == 302 and mid not in st.load()["media"] and not (st.media_dir / before["media"][mid]["path"]).exists()
+    html = client.get(r.headers["Location"]).get_data(as_text=True)
+    undo = re.search(r'<form method="post" action="(/undo/[0-9a-f]{16})"', html)
+    assert undo and "File removed." in html and ">Undo</button>" in html
+    assert 'data-autohide' not in html.split("File removed.")[0].rsplit('<div class="flash', 1)[1]
+    r = post(client, undo.group(1))
+    assert r.headers["Location"].endswith(f"/people/{c['id']}")
+    assert st.load() == before and (st.media_dir / before["media"][mid]["path"]).read_bytes() == b"PNG"
+    assert "Undone: File removed." in client.get(r.headers["Location"]).get_data(as_text=True)
+    r = post(client, undo.group(1), back="/people")
+    assert r.headers["Location"].endswith("/people")
+    assert "can no longer be undone" in client.get("/people").get_data(as_text=True)
+
+
+def test_undo_person_delete_restores_links_and_portrait(app, client):
+    tree, gp, p, c = seeded(app)
+    st = storage_of(app)
+    client.post(f"/people/{c['id']}/portrait", data={"csrf_token": client.tok, "file": (io.BytesIO(b"PNG"), "a.png", "image/png")},
+                content_type="multipart/form-data")
+    before = st.load()
+    portrait = before["people"][c["id"]]["portrait"]
+    post(client, f"/people/{c['id']}/delete")
+    assert c["id"] not in st.load()["people"] and not (st.portrait_dir / portrait).exists()
+    token = re.search(r'action="/undo/([0-9a-f]{16})"', client.get("/people").get_data(as_text=True)).group(1)
+    r = post(client, f"/undo/{token}")
+    assert r.headers["Location"].endswith(f"/people/{c['id']}")
+    assert st.load() == before and (st.portrait_dir / portrait).read_bytes() == b"PNG"
+
+
+def test_undo_refused_after_later_change(app, client):
+    tree, gp, p, c = seeded(app)
+    st = storage_of(app)
+    post(client, f"/people/{c['id']}/delete")
+    token = re.search(r'action="/undo/([0-9a-f]{16})"', client.get("/people").get_data(as_text=True)).group(1)
+    tree = st.load()
+    tree["people"][p["id"]]["notes"] = "later edit"
+    st.save(tree)
+    post(client, f"/undo/{token}", back="/people")
+    assert c["id"] not in st.load()["people"]
+    assert "the tree has been changed since" in client.get("/people").get_data(as_text=True)
+    for bad in ("nope", "../../tree", "0123456789abcdef"):
+        r = post(client, f"/undo/{bad}", back="//evil.com")
+        assert r.status_code in (302, 404) and "evil" not in r.headers.get("Location", "")
 
 
 def test_portrait_lifecycle(app, client):

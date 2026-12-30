@@ -137,9 +137,9 @@ TRANSLATIONS: dict[str, dict[str, str]] = {"ru": {
     "Invalid username or password.": "Неверное имя пользователя или пароль.",
     "Close myGenTree": "Закрыть myGenTree", "Dismiss": "Закрыть", "Uploading…": "Загрузка…",
     "This file is larger than the upload limit of {mb} MB.": "Файл больше допустимого размера загрузки ({mb} МБ).",
-    "Remove the file “{title}”?": "Удалить файл «{title}»?", "Remove the portrait of {name}?": "Удалить портрет: {name}?",
-    "Remove this photo of {name}?": "Удалить эту фотографию: {name}?",
-    "Unlink {name} from their parents?": "Отвязать {name} от родителей?", "Unlink {name} from this union?": "Отвязать {name} от этого союза?",
+    "Undo": "Отменить", "Undone: {action}": "Отменено: {action}",
+    "This can no longer be undone.": "Это действие уже нельзя отменить.",
+    "This can no longer be undone: the tree has been changed since.": "Это действие уже нельзя отменить: после него дерево изменилось.",
     "Move these children into the chosen union and remove this one?": "Перенести этих детей в выбранный союз и удалить этот?",
     "myGenTree is closed": "myGenTree закрыт",
     "You can close this browser tab. To open the family tree again, start myGenTree.":
@@ -308,9 +308,9 @@ TRANSLATIONS: dict[str, dict[str, str]] = {"ru": {
     "Full names": "Полные имена", "Short names": "Краткие имена",
     "Family tree diagram": "Схема семейного дерева", "Text outline": "Текстовая структура", "unknown partner": "партнёр неизвестен",
     # confirm / errors
-    "Destructive action": "Необратимое действие",
-    "A copy of the previous state is not kept automatically for single edits. Use Backup if you want a snapshot first.":
-        "Для отдельных правок копия предыдущего состояния не сохраняется. Сделайте резервную копию, если нужен снимок.",
+    "Destructive action": "Опасное действие",
+    "You can undo this right afterwards, as long as nothing else is changed first.":
+        "Удаление можно сразу же отменить, если перед этим ничего больше не менять.",
     "Yes, delete": "Да, удалить", "Go back": "Назад",
     "Upload too large": "Слишком большой файл", "The upload exceeds the configured limit of {mb} MB.": "Загрузка превышает установленный лимит {mb} МБ.",
     "Not found": "Не найдено", "That page or record does not exist.": "Такой страницы или записи не существует.",

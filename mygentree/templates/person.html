@@ -25,7 +25,7 @@
       </form>
       {% if person.portrait %}
       <button class="btn btn-sm btn-ghost" type="button" id="portrait-adjust" title="{{ _('Adjust') }}"><span class="ico" aria-hidden="true">✥</span><span class="lbl">{{ _("Adjust") }}</span></button>
-      <form method="post" action="{{ url_for('people.portrait_delete', pid=person.id) }}" class="inline" {{ confirm_submit(_("Remove the portrait of {name}?", name=display_name(person))) }}>{{ csrf() }}
+      <form method="post" action="{{ url_for('people.portrait_delete', pid=person.id) }}" class="inline">{{ csrf() }}
         <button class="btn btn-sm btn-danger-ghost" type="submit" title="{{ _('Remove') }}"><span class="ico" aria-hidden="true">✕</span><span class="lbl">{{ _("Remove") }}</span></button></form>
       {% endif %}
     </figcaption>
@@ -100,7 +100,7 @@
             <div class="actions edit-only">
               {% if not main %}<form method="post" action="{{ url_for('people.photo_main', pid=person.id) }}">{{ csrf() }}<input type="hidden" name="file" value="{{ f }}">
                 <button class="btn btn-sm" type="submit">{{ _("Make main") }}</button></form>{% endif %}
-              <form method="post" action="{{ url_for('people.photo_delete', pid=person.id) }}" {{ confirm_submit(_("Remove this photo of {name}?", name=display_name(person))) }}>{{ csrf() }}<input type="hidden" name="file" value="{{ f }}">
+              <form method="post" action="{{ url_for('people.photo_delete', pid=person.id) }}">{{ csrf() }}<input type="hidden" name="file" value="{{ f }}">
                 <button class="btn btn-sm btn-danger-ghost" type="submit">{{ _("Remove") }}</button></form>
             </div>
           </li>
@@ -150,7 +150,7 @@
       {% if siblings %}<h3>{{ _("Siblings") }}</h3><ul class="plain">{% for s in siblings %}<li>{{ person_link(s) }} {{ lifespan(s) }}</li>{% endfor %}</ul>{% endif %}
       {% for fam in child_families %}
         <div class="actions edit-only">
-        <form method="post" action="{{ url_for('people.family_unlink', fid=fam.id) }}" class="inline" {{ confirm_submit(_("Unlink {name} from their parents?", name=display_name(person))) }}>{{ csrf() }}
+        <form method="post" action="{{ url_for('people.family_unlink', fid=fam.id) }}" class="inline">{{ csrf() }}
           <input type="hidden" name="person_id" value="{{ person.id }}"><input type="hidden" name="as" value="child"><input type="hidden" name="back" value="{{ here }}">
           <button class="btn btn-sm btn-ghost" type="submit">{{ _("Unlink from parents") }}</button></form>
         <a class="btn btn-sm btn-ghost" href="{{ url_for('people.family_edit', fid=fam.id) }}">{{ _("Edit parents' union") }}</a>
@@ -186,7 +186,7 @@
           </ul>
           <div class="actions edit-only">
             <a class="btn btn-sm btn-ghost" href="{{ url_for('people.family_edit', fid=u.family.id) }}">{{ _("Edit union") }}</a>
-            {% if u.partner %}<form method="post" action="{{ url_for('people.family_unlink', fid=u.family.id) }}" class="inline" {{ confirm_submit(_("Unlink {name} from this union?", name=display_name(u.partner))) }}>{{ csrf() }}
+            {% if u.partner %}<form method="post" action="{{ url_for('people.family_unlink', fid=u.family.id) }}" class="inline">{{ csrf() }}
               <input type="hidden" name="person_id" value="{{ u.partner.id }}"><input type="hidden" name="as" value="partner"><input type="hidden" name="back" value="{{ here }}">
               <button class="btn btn-sm btn-ghost" type="submit">{{ _("Unlink partner") }}</button></form>{% endif %}
           </div>

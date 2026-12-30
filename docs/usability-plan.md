@@ -205,7 +205,7 @@ otherwise.
 
 ### Phase 4 — Safety net
 
-- [ ] **4.1 Undo for deletes and unlinks** (F4) · M · `feature/undo`
+- [x] **4.1 Undo for deletes and unlinks** (F4) · M · `feature/undo`
   - *Change:*
     - Before any destructive single-record action (delete person or union, unlink, merge unions, remove
       photo or media), write a snapshot with the existing backup mechanism (`storage` safety backups),
@@ -220,6 +220,9 @@ otherwise.
     file.
   - *Tests:* undo after a delete restores everything; undo after a later edit is refused; pruning works.
   - *Docs:* `docs/backup-restore.md`.
+  - *Done as:* snapshots live in their own `backups/undo/<token>/` folder (tree plus the removed files and a
+    `meta.json`) rather than as `tree-*.json` safety backups, so the restore list stays clean. Merge keeps
+    its confirmation along with delete.
 - [ ] **4.2 Duplicate check when creating people** (F9) · S · *Depends:* 2.1
   - *Change:* when "or create" in a relate form, or the new-person form, matches an existing person (same
     folded given name and surname, and a birth year that is the same or missing), show "Did you mean …?"

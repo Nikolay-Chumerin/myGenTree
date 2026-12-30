@@ -138,7 +138,7 @@
           <form method="post" action="{{ url_for('people.portrait_from_media', pid=owner_id, mid=m.id) }}">{{ csrf() }}
             <button class="btn btn-sm" type="submit">{{ _("Use as portrait") }}</button></form>
           {% endif %}
-          <form method="post" action="{{ url_for('data.media_delete', mid=m.id) }}" {{ confirm_submit(_("Remove the file “{title}”?", title=m.title or m.path)) }}>{{ csrf() }}<input type="hidden" name="back" value="{{ back }}">
+          <form method="post" action="{{ url_for('data.media_delete', mid=m.id) }}">{{ csrf() }}<input type="hidden" name="back" value="{{ back }}">
             <button class="btn btn-sm btn-danger-ghost" type="submit">{{ _("Remove") }}</button></form>
         </div>
       </li>

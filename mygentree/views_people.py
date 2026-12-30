@@ -52,25 +52,28 @@ def stored_file(folder, filename):
         return None
 
 
-def release_portrait_file(tree, filename):
-    """Delete portrait file ``filename`` unless someone in ``tree`` still uses it (shared group photos)."""
+def release_portrait_file(tree, filename, undo):
+    """Remove portrait file ``filename`` (into ``undo``'s snapshot) unless someone in ``tree`` still uses
+    it (shared group photos)."""
     if filename and not tree_ops.portrait_users(tree, filename):
-        path = stored_file("portraits", filename)
-        if path:
-            path.unlink(missing_ok=True)
+        undo.keep("portraits", filename)
 
 
-def remove_portrait(tree, person):
+def remove_portrait(tree, person, undo):
     """Drop the person's main portrait; its file goes too when nobody else uses it."""
     filename = person["portrait"]
     person["portrait"], person["portrait_crop"] = "", {}
-    release_portrait_file(tree, filename)
+    release_portrait_file(tree, filename, undo)
 
 
-def remove_media_file(media):
-    path = stored_file("media", media["path"])
-    if path:
-        path.unlink(missing_ok=True)
+def remove_media_file(media, undo):
+    undo.keep("media", media["path"])
+
+
+def saved_with_undo(tree, undo, message, back):
+    """Save after a destructive action and flash ``message`` with an Undo button (base.html)."""
+    save(tree)
+    flash(message, "undo:" + undo.finish(message, back))
 
 
 def sync_portrait_names(tree, person):
@@ -321,13 +324,13 @@ def person_delete(pid):
     tree = load()
     person = get_or_404(tree, "people", pid)
     if request.method == "POST":
+        undo = storage().undo_snapshot()
         orphaned_media = tree_ops.delete_person(tree, pid)
-        save(tree)
         for filename in model.photo_files(person):
-            release_portrait_file(tree, filename)
+            release_portrait_file(tree, filename, undo)
         for media in orphaned_media:
-            remove_media_file(media)
-        flash(_("Deleted {name}.", name=name(person)))
+            remove_media_file(media, undo)
+        saved_with_undo(tree, undo, _("Deleted {name}.", name=name(person)), url_for("people.person_view", pid=pid))
         return redirect(local_url(request.args.get("back"), url_for("people.people_list")))
     affected = len(tree_ops.families_as_partner(tree, pid)) + len(tree_ops.families_as_child(tree, pid))
     return render_template("confirm_delete.html", title=_("Delete {name}?", name=name(person)),
@@ -425,13 +428,13 @@ def photo_delete(pid):
     tree = load()
     person = get_or_404(tree, "people", pid)
     filename = _own_photo(person, request.form.get("file", ""))
+    undo = storage().undo_snapshot()
     if filename == person["portrait"]:
-        remove_portrait(tree, person)
+        remove_portrait(tree, person, undo)
     else:
         person["photos"] = [ph for ph in person["photos"] if ph["file"] != filename]
-        release_portrait_file(tree, filename)
-    save(tree)
-    flash(_("Photo removed."))
+        release_portrait_file(tree, filename, undo)
+    saved_with_undo(tree, undo, _("Photo removed."), url_for("people.person_view", pid=pid))
     return redirect(url_for("people.person_view", pid=pid))
 
 
@@ -518,9 +521,9 @@ def portrait_file(pid):
 def portrait_delete(pid):
     tree = load()
     person = get_or_404(tree, "people", pid)
-    remove_portrait(tree, person)
-    save(tree)
-    flash(_("Portrait removed."))
+    undo = storage().undo_snapshot()
+    remove_portrait(tree, person, undo)
+    saved_with_undo(tree, undo, _("Portrait removed."), url_for("people.person_view", pid=pid))
     return redirect(url_for("people.person_view", pid=pid))
 
 
@@ -663,6 +666,7 @@ def family_unlink(fid):
     get_or_404(tree, "families", fid)
     person_id = request.form.get("person_id", "")
     get_or_404(tree, "people", person_id)
+    undo = storage().undo_snapshot()
     if request.form.get("as") == "partner":
         tree_ops.remove_partner(tree, fid, person_id)
     else:
@@ -670,9 +674,9 @@ def family_unlink(fid):
     fam = tree["families"][fid]
     if not fam["partners"] and not fam["children"]:
         tree_ops.delete_family(tree, fid)
-    save(tree)
-    flash(_("Relationship removed."))
-    return redirect(local_url(request.form.get("back"), url_for("people.person_view", pid=person_id)))
+    back = local_url(request.form.get("back"), url_for("people.person_view", pid=person_id))
+    saved_with_undo(tree, undo, _("Relationship removed."), back)
+    return redirect(back)
 
 
 @bp.post("/families/<fid>/merge")
@@ -687,8 +691,7 @@ def family_merge(fid):
         tree_ops.merge_families(tree, fid, target["id"])
     except ValueError as exc:
         abort(400, str(exc))
-    save(tree)
-    flash(_("Unions merged."))
+    saved_with_undo(tree, storage().undo_snapshot(), _("Unions merged."), url_for("people.person_view", pid=pid))
     return redirect(url_for("people.person_view", pid=pid))
 
 
@@ -697,11 +700,25 @@ def family_delete(fid):
     tree = load()
     family = get_or_404(tree, "families", fid)
     if request.method == "POST":
+        undo = storage().undo_snapshot()
         tree_ops.delete_family(tree, fid)
-        save(tree)
-        flash(_("Family deleted; the people in it were kept."))
+        saved_with_undo(tree, undo, _("Family deleted; the people in it were kept."), url_for("people.family_edit", fid=fid))
         return redirect(url_for("people.people_list"))
     return render_template("confirm_delete.html", title=_("Delete this family?"),
                            details=_("Removes the union and its {n} event(s); the people stay in the register.", n=len(family["events"])),
                            back=url_for("people.family_edit", fid=fid))
 
+
+@bp.post("/undo/<token>")
+def undo(token):
+    """Reverse a destructive action (see ``Storage.undo``) while nothing has changed since."""
+    meta, problem = storage().undo(token)
+    back = local_url(request.form.get("back"), url_for("people.people_list"))
+    if problem == "changed":
+        flash(_("This can no longer be undone: the tree has been changed since."), "error")
+    elif problem:
+        flash(_("This can no longer be undone."), "error")
+    else:
+        flash(_("Undone: {action}", action=meta["label"]))
+        back = local_url(meta.get("back"), back)
+    return redirect(back)

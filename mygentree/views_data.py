@@ -22,7 +22,7 @@ from .forms import checked_sex, clean, required_file, uploaded_file
 from .i18n import _, current_lang, date_words, prefer_native
 from .storage import SETTINGS, clean_settings, dumps, normalize_tree, safe_name
 from .validation import errors, validate_tree
-from .views_people import get_or_404, load, name, remove_media_file, save, storage, stored_file
+from .views_people import get_or_404, load, name, remove_media_file, save, saved_with_undo, storage, stored_file
 
 bp = Blueprint("data", __name__)
 log = logging.getLogger("mygentree.data")
@@ -98,11 +98,12 @@ def media_file(mid):
 def media_delete(mid):
     tree = load()
     media = get_or_404(tree, "media", mid)
+    undo = storage().undo_snapshot()
     tree_ops.delete_media(tree, mid)
-    save(tree)
-    remove_media_file(media)
-    flash(_("File removed."))
-    return redirect(local_url(request.form.get("back"), url_for("people.people_list")))
+    remove_media_file(media, undo)
+    back = local_url(request.form.get("back"), url_for("people.people_list"))
+    saved_with_undo(tree, undo, _("File removed."), back)
+    return redirect(back)
 
 
 # ---------- GEDCOM ----------
