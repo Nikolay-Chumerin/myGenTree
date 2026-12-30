@@ -132,7 +132,7 @@ otherwise.
     - Nothing is saved.
   - *Tests:* `test_web.py` checks that the response is 422, the form values are echoed and the tree is
     unchanged. Update the existing 400 assertions where the error is the user's.
-- [ ] **1.2 Warn before leaving with unsaved edits** · S · *Depends:* none
+- [x] **1.2 Warn before leaving with unsaved edits** · S · *Depends:* none
   - *Change:*
     - Add a `beforeunload` guard while the profile's details form, a union form or the new-person form
       has unsaved changes. Generalise the `dirty` logic from `person.html` into a small shared script

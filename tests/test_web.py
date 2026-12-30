@@ -517,6 +517,19 @@ def test_failed_person_save_keeps_the_input(app, client):
     assert r.status_code == 422 and 'value="1975"' in r.get_data(as_text=True) and st.load() == before
 
 
+def test_edit_forms_guard_unsaved_changes(app, client):
+    tree, gp, p, c = seeded(app)
+    fid = next(iter(tree["families"]))
+    guard = re.compile(r'<form [^>]*data-guard(?P<dirty> data-dirty)?>')
+    for path in (f"/people/{p['id']}", "/people/new", f"/families/{fid}/edit"):
+        html = client.get(path).get_data(as_text=True)
+        assert [m["dirty"] for m in guard.finditer(html)] == [None], path
+        assert 'data-discard="Discard unsaved changes?"' in html
+    for path in ("/people/new", f"/families/{fid}/edit"):  # rejected input is still unsaved
+        html = post(client, path, given_names="", **{"ev-0-date": "1975"}).get_data(as_text=True)
+        assert [m["dirty"] for m in guard.finditer(html)] == [" data-dirty"], path
+
+
 def test_failed_relate_form_is_shown_again_filled_in(app, client):
     tree, gp, p, c = seeded(app)
     st = storage_of(app)

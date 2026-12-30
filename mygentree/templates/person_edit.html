@@ -10,7 +10,7 @@
     <a class="btn btn-ghost" href="{{ url_for('people.people_list') }}">{{ _("Cancel") }}</a>
   </div>
 </div>
-<form method="post" class="editor stack" id="person-form">
+<form method="post" class="editor stack" id="person-form" data-guard{% if g.form_errors %} data-dirty{% endif %}>
   {{ csrf() }}
   {{ person_fields(person, autofocus=true) }}
   <div class="actions sticky-actions">
