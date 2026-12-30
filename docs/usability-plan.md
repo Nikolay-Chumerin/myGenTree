@@ -104,7 +104,7 @@ otherwise.
     message names the person or file.
   - *Accept:* none of these actions happens on a single click.
   - *Tests:* the markup carries `onsubmit` on those forms.
-- [ ] **0.4 Busy state for uploads** (F8) · S
+- [x] **0.4 Busy state for uploads** (F8) · S
   - *Change:*
     - When an upload form submits, disable its button, show "Uploading…" with a CSS spinner, and set
       `aria-busy`.

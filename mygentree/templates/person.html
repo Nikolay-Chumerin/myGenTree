@@ -19,7 +19,7 @@
         {{ csrf() }}
         {% set plabel = _("Replace portrait") if person.portrait else _("Add portrait") %}
         <label class="btn btn-sm btn-ghost" title="{{ plabel }}"><span class="ico" aria-hidden="true">📷</span><span class="lbl">{{ plabel }}</span>
-          <input type="file" id="portrait-file" name="file" accept=".jpg,.jpeg,.png,.gif,.webp" class="visually-hidden" onchange="this.form.submit()"></label>
+          <input type="file" id="portrait-file" name="file" accept=".jpg,.jpeg,.png,.gif,.webp" class="visually-hidden" onchange="this.form.requestSubmit()"></label>
       </form>
       {% if person.portrait %}
       <button class="btn btn-sm btn-ghost" type="button" id="portrait-adjust" title="{{ _('Adjust') }}"><span class="ico" aria-hidden="true">✥</span><span class="lbl">{{ _("Adjust") }}</span></button>
@@ -109,7 +109,7 @@
         <form method="post" action="{{ url_for('people.photo_upload', pid=person.id) }}" enctype="multipart/form-data" class="portrait-form">
           {{ csrf() }}
           <label class="btn btn-sm">{{ _("Add photo") }}
-            <input type="file" name="file" accept=".jpg,.jpeg,.png,.gif,.webp" class="visually-hidden" onchange="this.form.submit()"></label>
+            <input type="file" name="file" accept=".jpg,.jpeg,.png,.gif,.webp" class="visually-hidden" onchange="this.form.requestSubmit()"></label>
         </form>
         {% if pictures %}<button class="btn btn-sm btn-ghost" type="button" id="picture-choose">{{ _("Choose an existing picture") }}</button>{% endif %}
       </div>

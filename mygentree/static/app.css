@@ -141,6 +141,10 @@ small, .small { font-size: .85rem; }
 .flash-out { opacity: 0; }
 .flash-close { background: none; border: 0; color: inherit; padding: 0 .2rem; cursor: pointer; line-height: 1.4; opacity: .8; }
 .flash-close:hover, .flash-close:focus-visible { opacity: 1; }
+form.busy label.btn, form.busy .btn { opacity: .55; pointer-events: none; }
+.upload-status { display: inline-flex; align-items: center; gap: .4rem; font-size: .9rem; color: var(--ink-2); }
+.spinner { width: 1em; height: 1em; border: 2px solid currentColor; border-right-color: transparent; border-radius: 50%; animation: spin .8s linear infinite; }
+@keyframes spin { to { transform: rotate(360deg); } }
 .form-error { background: var(--oxblood); color: #fff; padding: .6rem .9rem; border-radius: var(--radius); }
 
 /* ---- layout primitives ---- */
