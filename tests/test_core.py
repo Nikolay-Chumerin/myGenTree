@@ -9,7 +9,7 @@ from pathlib import Path
 import pytest
 
 from mygentree import kinship, model, report, report_formats, tree_ops
-from mygentree.dates import parse_date
+from mygentree.dates import normalize, parse_date, to_gedcom
 from mygentree.storage import dumps, normalize_tree, write_atomic
 from mygentree.validation import errors, validate_tree
 from tests.conftest import make_tree
@@ -163,6 +163,34 @@ def test_parse_date(text, kind, display):
     assert d.kind == kind
     assert d.display() == display
     assert d.original == text
+
+
+@pytest.mark.parametrize("typed, gedcom", [
+    ("около 1850", "ABT 1850"),
+    ("Ок. 1850", "ABT 1850"),
+    ("до 1900", "BEF 1900"),
+    ("после 1.2.1900", "AFT 1 FEB 1900"),
+    ("12.03.1901", "12 MAR 1901"),
+    ("03.1901", "MAR 1901"),
+    ("9 мая 1945", "9 MAY 1945"),
+    ("март 1901 г.", "MAR 1901"),
+    ("between 1850 and 1852", "BET 1850 AND 1852"),
+    ("между 1850 и 1852 гг.", "BET 1850 AND 1852"),
+    ("с 1900 по 1910", "FROM 1900 TO 1910"),
+    ("по 1910", "TO 1910"),
+    ("abt 12.03.1850", "ABT 12 MAR 1850"),
+    # already understood or unreadable: kept exactly as typed
+    ("ABT 1850", "ABT 1850"),
+    ("1850-03-12", "1850-03-12"),
+    ("(в детстве)", "(в детстве)"),
+    ("31.02.1900", "31.02.1900"),
+    ("около", "около"),
+    ("", ""),
+])
+def test_normalize_turns_everyday_dates_into_gedcom(typed, gedcom):
+    assert normalize(typed) == gedcom
+    if gedcom != typed:  # what is written is valid GEDCOM, exported unchanged
+        assert parse_date(gedcom).valid and to_gedcom(gedcom) == gedcom
 
 
 def test_date_sort_keys():

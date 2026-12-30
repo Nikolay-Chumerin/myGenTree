@@ -8,7 +8,7 @@ import shutil
 from flask import (Blueprint, abort, current_app, flash, jsonify, redirect, render_template, request,
                    send_from_directory, url_for)
 
-from . import forms, i18n, model, tree_ops
+from . import dates, forms, i18n, model, tree_ops
 from .auth import local_url
 from .i18n import _
 from .storage import extension
@@ -187,6 +187,22 @@ def people_json():
         if len(out) == limit:
             break
     return jsonify(out)
+
+
+@bp.get("/api/date")
+def date_json():
+    """How a typed date is understood: its GEDCOM form (as it will be saved), kind and a sentence to show."""
+    gedcom = dates.normalize(request.args.get("text", "")[:100]).strip()
+    parsed = parse_date(gedcom)
+    if parsed.kind == "invalid":
+        text = _("⚠ Not a recognised date; it will be kept as typed.")
+    elif parsed.kind == "phrase":
+        text = _("A free phrase, kept as typed.")
+    elif parsed.kind == "about":
+        text = "≈ " + parsed.dates[0].display(i18n.date_words())
+    else:
+        text = parsed.display(i18n.date_words())
+    return jsonify(gedcom=gedcom, kind=parsed.kind, text=text)
 
 
 # ---------- people ----------
@@ -522,7 +538,7 @@ def _target_person(tree, form):
         given, patronymic = model.split_patronymic(given)
     person = model.new_person(given_names=given, patronymic=patronymic, surname=surname, sex=sex,
                               living=bool(form.get("new_living")))
-    birth = forms.clean(form.get("new_birth"), 100)
+    birth = dates.normalize(forms.clean(form.get("new_birth"), 100))
     if birth:
         person["events"].append(model.new_event("BIRT", birth))
     tree["people"][person["id"]] = person

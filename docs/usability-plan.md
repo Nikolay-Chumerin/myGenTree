@@ -188,7 +188,7 @@ otherwise.
     Description and Notes below) instead of a table that scrolls sideways. CSS only (grid on `tr`/`td`
     with `display:grid`).
   - *Accept:* no horizontal scrolling on 390 px wide screens.
-- [ ] **3.3 Date helper with live interpretation** · M · *Depends:* 3.1
+- [x] **3.3 Date helper with live interpretation** · M · *Depends:* 3.1 · `feature/date-helper`
   - *Change:*
     - Next to each date field, show a live, read-only preview of how the date is understood (e.g.
       "≈ 1850", "between 1850 and 1852", "⚠ not a recognised date — will be kept as typed"). Get it from
@@ -199,6 +199,9 @@ otherwise.
       Extend `dates.py` with the Russian keywords and a `DD.MM.YYYY` form.
   - *Accept:* a relative with no GEDCOM knowledge can enter "около 1850" and see "≈ 1850".
   - *Tests:* `test_core.py` covers the new `dates.parse_date` inputs, including a round trip to GEDCOM.
+  - *Done as:* `dates.normalize` (applied on save) rather than widening `parse_date`, so stored values keep
+    their meaning; the preview comes from `GET /api/date`. On phones the date now gets its own line in the
+    event card, because the qualifier menu does not fit beside the type.
 
 ### Phase 4 — Safety net
 

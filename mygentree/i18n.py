@@ -199,9 +199,12 @@ TRANSLATIONS: dict[str, dict[str, str]] = {"ru": {
     "Cancel": "Отмена",
     # event editor
     "Type": "Тип", "Date": "Дата", "Place": "Место", "Description": "Описание",
-    "Event type": "Тип события", "e.g. 1850-03-12 or ABT 1850": "напр. 1850-03-12 или ABT 1850",
-    "Dates use GEDCOM notation and are stored exactly as typed:": "Даты записываются в нотации GEDCOM и хранятся как введены:",
-    "or": "или", "or a free phrase in parentheses.": "или произвольная фраза в скобках.",
+    "Event type": "Тип события", "e.g. 12.03.1850 or about 1850": "напр. 12.03.1850 или около 1850",
+    "Type dates the usual way, for example 12.03.1901, March 1901, about 1850, before 1900 or between 1850 and 1852; they are saved in GEDCOM notation (ABT 1850). Put a free phrase in parentheses.":
+        "Даты вводятся как обычно, например 12.03.1901, март 1901, около 1850, до 1900 или между 1850 и 1852; сохраняются они в нотации GEDCOM (ABT 1850). Произвольную фразу заключите в скобки.",
+    "Date precision": "Точность даты", "exactly": "точно", "about": "около", "before": "до", "after": "после", "between": "между",
+    "⚠ Not a recognised date; it will be kept as typed.": "⚠ Дата не распознана и будет сохранена как введена.",
+    "A free phrase, kept as typed.": "Произвольная фраза, сохраняется как введена.",
     # family edit
     "Union / family": "Союз / семья", "Unknown partners": "Партнёры неизвестны", "Delete union": "Удалить союз",
     "Children": "Дети", "Child": "Ребёнок",

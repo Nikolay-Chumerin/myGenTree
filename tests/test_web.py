@@ -97,6 +97,26 @@ def test_masthead_search_offers_suggestions(app, client):
     assert re.search(r'<input id="q" name="q"[^>]*data-suggest', form)
 
 
+def test_date_api_reads_typed_dates(client):
+    def read(text):
+        return client.get("/api/date", query_string={"text": text}).get_json()
+    assert read("около 1850") == {"gedcom": "ABT 1850", "kind": "about", "text": "≈ 1850"}
+    assert read("between 1850 and 1852")["text"] == "between 1850 and 1852"
+    assert read("31.02.1900")["kind"] == "invalid" and "kept as typed" in read("31.02.1900")["text"]
+    assert read("")["kind"] == "empty"
+
+
+def test_everyday_dates_are_saved_in_gedcom(app, client):
+    tree, gp, p, c = seeded(app)
+    post(client, f"/people/{p['id']}/edit", given_names="Par", surname="Ent",
+         **{"ev-0-type": "BIRT", "ev-0-date": "около 1950", "ev-1-type": "DEAT", "ev-1-date": "12.03.2001"})
+    saved = storage_of(app).load()["people"][p["id"]]
+    assert [ev["date"] for ev in saved["events"]] == ["ABT 1950", "12 MAR 2001"]
+    post(client, f"/people/{p['id']}/relate", role="child", new_given="Kid", new_birth="до 1990")
+    kid = next(x for x in storage_of(app).load()["people"].values() if x["given_names"] == "Kid")
+    assert model.event_of(kid, "BIRT")["date"] == "BEF 1990"
+
+
 # ---------- auth / csrf ----------
 
 def test_health_is_public(anon):

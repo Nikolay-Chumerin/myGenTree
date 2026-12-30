@@ -13,6 +13,7 @@
   generational tree without collision-free routing for very wide generations. Printing the graph uses the
   browser's print dialog; for a document, use **Export → Readable report** (linked list of people as HTML, Markdown, DOCX or PDF).
 - **Dates.** Stored verbatim; only GEDCOM-style forms (plus ISO `YYYY-MM-DD`) are understood for sorting/validation.
+  Everyday Russian/English input (`около 1850`, `12.03.1901`) is converted to GEDCOM when saved from the editor.
   Non-Gregorian calendars are kept as text.
 - **Search** is substring matching on names; no fuzzy/soundex search.
 - **Translation** covers the interface; GEDCOM import warnings and validation messages stay in English.

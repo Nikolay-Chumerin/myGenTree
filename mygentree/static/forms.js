@@ -1,10 +1,55 @@
-/* Shared form behaviour. A form shown again after an error focuses its first invalid field.
+/* Shared form behaviour. Date fields get a qualifier menu and a live reading. A form shown again after an error focuses its first invalid field.
    Guarded forms (form[data-guard]; data-dirty when shown again with rejected input): leaving the page or
    submitting another form while one has unsaved changes asks first; saving it does not.
    Upload forms (enctype=multipart/form-data): refuse files over the server's limit before sending them,
    and show a busy state while the upload runs. */
 (function () {
   var body = document.body, max = parseInt(body.dataset.maxUpload, 10) || 0;
+
+  /* date fields: a live reading of the typed date (GET /api/date, debounced) and a menu that writes the GEDCOM
+     qualifier in front of it */
+  var QUAL = /^(ABT|CAL|EST|BEF|AFT|FROM|TO|BET)\s+(.*)$/i;
+  function dateField(field) {
+    var input = field.querySelector("input"), menu = field.querySelector("select"), out = field.querySelector("output");
+    var timer, seq = 0, gedcom = null;
+    function mark(value) {
+      var m = QUAL.exec(value.trim()), q = m ? m[1].toUpperCase() : "";
+      menu.value = q;
+      if (menu.value !== q) menu.selectedIndex = -1;
+    }
+    function show() {
+      var text = input.value.trim(), mine = ++seq;
+      if (!text) { gedcom = ""; out.textContent = ""; out.classList.remove("warn"); mark(""); return; }
+      fetch(body.dataset.dateApi + "?text=" + encodeURIComponent(text), { credentials: "same-origin" })
+        .then(function (r) { return r.ok ? r.json() : null; })
+        .then(function (d) {
+          if (!d || mine !== seq) return;
+          var bad = d.kind === "invalid";
+          gedcom = bad ? null : d.gedcom;
+          out.textContent = d.text + (!bad && d.gedcom !== text ? " · " + d.gedcom : "");
+          out.classList.toggle("warn", bad);
+          mark(bad ? text : d.gedcom);
+        }, function () {});
+    }
+    menu.hidden = false;
+    mark(input.value);
+    input.addEventListener("input", function () { clearTimeout(timer); timer = setTimeout(show, 300); });
+    input.addEventListener("focus", function () { if (gedcom === null && input.value.trim()) show(); });
+    if (input.form) input.form.addEventListener("reset", function () {
+      clearTimeout(timer); seq++; gedcom = null; out.textContent = ""; out.classList.remove("warn");
+      setTimeout(function () { mark(input.value); }, 0);
+    });
+    menu.addEventListener("change", function () {
+      var base = (gedcom !== null ? gedcom : input.value).trim(), m = QUAL.exec(base), rest = base;
+      if (m) rest = m[1].toUpperCase() === "BET" || m[1].toUpperCase() === "FROM" ? m[2].split(/\s+(?:AND|TO)\s+/i)[0] : m[2];
+      var q = menu.value;
+      input.value = q === "BET" ? "BET " + rest + " AND " : (q ? q + " " : "") + rest;
+      input.focus();
+      input.setSelectionRange(input.value.length, input.value.length);
+      input.dispatchEvent(new Event("input", { bubbles: true }));
+    });
+  }
+  document.querySelectorAll("[data-date-field]").forEach(dateField);
 
   var invalid = document.querySelector('[aria-invalid="true"]');
   if (invalid) { invalid.focus(); invalid.scrollIntoView({ block: "center" }); }
@@ -48,6 +93,7 @@
       tbody.insertAdjacentHTML("beforeend", html);
       var row = tbody.lastElementChild;
       removable(row);
+      row.querySelectorAll("[data-date-field]").forEach(dateField);
       row.querySelector("select").focus();
     });
   });

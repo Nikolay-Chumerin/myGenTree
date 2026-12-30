@@ -3,7 +3,7 @@
 from flask import abort, g
 from markupsafe import Markup, escape
 
-from . import i18n, model
+from . import dates, i18n, model
 from .storage import extension
 
 
@@ -84,7 +84,7 @@ def parse_events(form, allowed_types):
             abort(400, f"unknown event type {type_}")
         if not any(g(n) for n in ("date", "place", "description", "notes")):
             continue
-        events.append(model.new_event(type_, g("date"), g("place"), g("notes"), g("description")))
+        events.append(model.new_event(type_, dates.normalize(g("date")), g("place"), g("notes"), g("description")))
     return events
 
 
