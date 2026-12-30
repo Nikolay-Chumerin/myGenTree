@@ -9,7 +9,7 @@
   <a class="btn btn-danger-ghost" href="{{ url_for('people.family_delete', fid=family.id) }}">{{ _("Delete union") }}</a>
 </div>
 <div class="profile-grid">
-  <form method="post" class="editor stack">
+  <form method="post" class="editor stack" data-guard{% if g.form_errors %} data-dirty{% endif %}>
     {{ csrf() }}
     <input type="hidden" name="back" value="{{ back }}">
     <section class="card">

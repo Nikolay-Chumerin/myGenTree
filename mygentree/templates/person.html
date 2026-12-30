@@ -5,7 +5,7 @@
 {% block content %}
 {% set here = url_for('people.person_view', pid=person.id) %}
 {% set cancel_url = back or here %}
-<div class="profile{% if editing %} editing{% endif %}" id="profile" data-pid="{{ person.id }}" data-confirm="{{ _('Discard unsaved changes?') }}"{% if dirty %} data-dirty{% endif %}>
+<div class="profile{% if editing %} editing{% endif %}" id="profile" data-pid="{{ person.id }}">
 {# a relate form that failed is shown again open and filled in; others render empty #}
 {% macro rel_open(key) %}{% if relate_open == key %} open{% endif %}{% endmacro %}
 <div class="page-head profile-head">
@@ -80,7 +80,7 @@
     </section>
     {% if person.notes %}<section class="card view-only"><h2>{{ _("Notes") }}</h2><p class="prose">{{ person.notes }}</p></section>{% endif %}
     {# the person's own details, edited in place; the cards below have their own quick actions #}
-    <form method="post" action="{{ url_for('people.person_edit', pid=person.id) }}" class="editor stack edit-only" id="person-form">
+    <form method="post" action="{{ url_for('people.person_edit', pid=person.id) }}" class="editor stack edit-only" id="person-form" data-guard{% if dirty %} data-dirty{% endif %}>
       {{ csrf() }}{% if back %}<input type="hidden" name="back" value="{{ back }}">{% endif %}
       {{ person_fields(form_person or person, patronymic_hint) }}
       <div class="actions sticky-actions">
@@ -261,25 +261,18 @@
       params.delete("edit");
       history.replaceState(null, "", location.pathname + (params.toString() ? "?" + params : "") + location.hash);
     }
-    var dirty = page.hasAttribute("data-dirty");  /* a save that failed shows the unsaved values again */
-    form.addEventListener("input", function () { dirty = true; });
-    form.addEventListener("change", function () { dirty = true; });
-    form.addEventListener("submit", function () { dirty = false; set(false); });
+    form.addEventListener("submit", function () { set(false); });
     document.getElementById("edit-toggle").addEventListener("click", function (e) {
       e.preventDefault(); set(true);
       var first = form.querySelector("input:not([type=hidden])"); if (first) first.focus();
     });
+    /* forms.js has already asked about unsaved changes (and stopped the click if declined) */
     document.querySelectorAll("[data-cancel]").forEach(function (a) {
       a.addEventListener("click", function (e) {
-        if (dirty && !confirm(page.dataset.confirm)) { e.preventDefault(); return; }
         set(false);
         if (a.getAttribute("href") === location.pathname) { e.preventDefault(); location.replace(location.pathname); }
       });
     });
-    /* other forms on the page reload it and would drop edits in the details form */
-    document.addEventListener("submit", function (e) {
-      if (e.target !== form && dirty && !confirm(page.dataset.confirm)) e.preventDefault();
-    }, true);
   })();
   /* picture picker: reuse a picture already stored for someone else */
   (function () {
