@@ -288,6 +288,11 @@ def test_page_titles_contain_no_markup(client):
         assert "<" not in title, (url, title)
 
 
+def test_upload_limit_is_exposed_to_the_client(client):
+    html = client.get("/data").get_data(as_text=True)
+    assert 'data-max-upload="204800"' in html and "upload limit of 0.2 MB" in html and "/static/forms.js" in html
+
+
 def test_error_page_goes_back_to_local_referrer_only(client):
     html = client.get("/people/nope", headers={"Referer": "http://localhost/tree?focus=x"}).get_data(as_text=True)
     assert 'href="/tree?focus=x">Go back' in html and "history.back" not in html
