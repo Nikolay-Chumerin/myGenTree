@@ -346,6 +346,15 @@ steps above.
     old placement.
   - *Tests:* layout only (`tree.js`); checked in the browser in both orientations, including after
     opening the focus person's siblings.
+- [x] **Overlapping cards after folding and unfolding** · S · `fix/tree-overlaps`
+  - *Problem:* when a descendant's in-laws had ancestors in a generation already on screen (for
+    example a grandchild's parents-in-law beside the focus person), the partner of the person the
+    union was reached from could be drawn on top of one of those cards.
+  - *Change:* the slot reserved for that person is merged into the union's contour instead of
+    replacing that generation of it, so the partner is placed clear of every card in the row.
+  - *Tests:* layout only (`tree.js`); random fold/unfold/union click sequences in the browser,
+    checked for overlapping cards after each click: about 1,100 steps across several focus people,
+    both orientations and full names, against overlaps in 3 of 12 runs before the fix.
 
 ---
 
