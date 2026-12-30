@@ -540,6 +540,20 @@ def test_failed_person_save_keeps_the_input(app, client):
     assert r.status_code == 422 and 'value="1975"' in r.get_data(as_text=True) and st.load() == before
 
 
+def test_event_editor_adds_and_removes_rows(app, client):
+    tree, gp, p, c = seeded(app)  # p has one event (birth)
+    html = client.get(f"/people/{p['id']}").get_data(as_text=True)
+    assert len(re.findall(r'<tr data-spare>', html)) == 1 and 'name="ev-2-type"' in html and 'name="ev-3-type"' not in html
+    assert '<template>' in html and 'name="ev-__i__-remove"' in html and 'name="ev-1-remove"' not in html
+    events = {f"ev-{i}-type": "RESI" for i in range(1, 6)}
+    events.update({f"ev-{i}-place": f"Town {i}" for i in range(1, 6)})
+    r = post(client, f"/people/{p['id']}/edit", given_names="Par", surname="Ent", **{"ev-0-type": "BIRT", "ev-0-date": "ABT 1950",
+             "ev-0-remove": "on"}, **events)
+    assert r.status_code == 302
+    saved = storage_of(app).load()["people"][p["id"]]["events"]
+    assert [(e["type"], e["place"]) for e in saved] == [("RESI", f"Town {i}") for i in range(1, 6)]
+
+
 def test_edit_forms_guard_unsaved_changes(app, client):
     tree, gp, p, c = seeded(app)
     fid = next(iter(tree["families"]))

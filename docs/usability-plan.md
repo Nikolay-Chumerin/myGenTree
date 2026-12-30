@@ -174,7 +174,7 @@ otherwise.
 
 ### Phase 3 — Friendlier event and date entry
 
-- [ ] **3.1 Dynamic event rows** (F3) · M · `feature/event-editor`
+- [x] **3.1 Dynamic event rows** (F3) · M · `feature/event-editor`
   - *Change:*
     - Render existing events plus **one** blank row, with an "+ Add event" button that clones a
       `<template>` row and renumbers the `ev-N-*` names.
