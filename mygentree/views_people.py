@@ -163,6 +163,32 @@ def tree_json():
     return jsonify(tree_data(tree, focus_id, mode, depth_arg()))
 
 
+PICK_LIMIT = 50
+
+
+@bp.get("/api/people")
+def people_json():
+    """People matching ``q`` for the person picker, at most ``limit`` (capped), without ``exclude``."""
+    tree = load()
+    try:
+        limit = min(max(int(request.args.get("limit", 20)), 1), PICK_LIMIT)
+    except ValueError:
+        limit = 20
+    exclude = request.args.get("exclude", "")
+    native, words = i18n.prefer_native(), i18n.date_words()
+    out = []
+    for p in tree_ops.search_people(tree, request.args.get("q", "")):
+        if p["id"] == exclude:
+            continue
+        item = tree_ops.pick_summary(tree, p["id"], native, words)
+        item["portrait"] = url_for("people.portrait_file", pid=p["id"]) if item["portrait"] else ""
+        item["style"] = model.portrait_style(item.pop("crop"))
+        out.append(item)
+        if len(out) == limit:
+            break
+    return jsonify(out)
+
+
 # ---------- people ----------
 
 @bp.get("/people")

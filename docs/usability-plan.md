@@ -142,7 +142,7 @@ otherwise.
 
 ### Phase 2 — Scale: a real person picker
 
-- [ ] **2.1 People search endpoint** · S · `feature/person-picker`
+- [x] **2.1 People search endpoint** · S · `feature/person-picker`
   - *Change:*
     - Add `GET /api/people?q=…&limit=20&exclude=<id>`, returning `[{id, name, lifespan, portrait}]`.
       Use `tree_ops.search_people`; add birth year and parents' names so namesakes can be told apart.
