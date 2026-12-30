@@ -70,7 +70,7 @@ def create_app(config=None):
     app.extensions["storage"] = Storage(app.config["DATA_DIR"])
     app.extensions["credentials"] = CredentialStore(app.config.get("CREDENTIALS_DIR") or default_credentials_dir())
 
-    from . import auth, views_data, views_people
+    from . import auth, forms, views_data, views_people
 
     app.extensions["login_throttle"] = auth.LoginThrottle()
     app.register_blueprint(auth.bp)
@@ -161,7 +161,8 @@ def create_app(config=None):
     # macros imported from _macros.html need these as globals, not context variables
     app.jinja_env.globals.update(
         _=i18n._, _n=i18n._n, living_label=i18n.living_label, life_label=life_label, settings=settings, status_label=i18n.status_label,
-        csrf_token=auth.csrf_token, web_url=auth.web_url, referrer_url=auth.referrer_url, display_name=display_name, initials=initials,
+        csrf_token=auth.csrf_token, web_url=auth.web_url, referrer_url=auth.referrer_url,
+        error_attrs=forms.error_attrs, error_text=forms.error_text, display_name=display_name, initials=initials,
         surname_first=surname_first, by_surname=by_surname,
         portrait_crop=model.portrait_crop, PORTRAIT_ZOOM_MAX=model.PORTRAIT_ZOOM_MAX,
         portrait_style=lambda p: model.portrait_style(p["crop"] if "crop" in p else model.portrait_crop(p)),

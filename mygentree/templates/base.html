@@ -63,6 +63,12 @@
       </div>
     {% endfor %}
   {% endwith %}
+  {% if g.form_errors %}
+    <div class="form-error form-summary" role="alert">
+      <p>{{ _("Nothing was saved. Please correct the following:") }}</p>
+      <ul>{% for message in g.form_errors.values() %}<li>{{ message }}</li>{% endfor %}</ul>
+    </div>
+  {% endif %}
   {% block content %}{% endblock %}
 </main>
 <footer class="colophon">

@@ -1,9 +1,43 @@
 """Form parsing shared by person and family editors."""
 
-from flask import abort
+from flask import abort, g
+from markupsafe import Markup, escape
 
 from . import i18n, model
 from .storage import extension
+
+
+class FormError(Exception):
+    """A mistake the user can fix; ``errors`` lists (field name or None, message) pairs."""
+
+    def __init__(self, field, message, more=()):
+        super().__init__(message)
+        self.errors = [(field, message), *more]
+
+
+def raise_errors(errors):
+    if errors:
+        raise FormError(*errors[0], more=errors[1:])
+
+
+def show_errors(exc):
+    """Make ``exc``'s messages available to the page rendered next (first message per field)."""
+    shown = {}
+    for field, message in exc.errors:
+        shown.setdefault(field, message)
+    g.form_errors = shown
+
+
+def error_attrs(name):
+    """aria attributes marking field ``name`` invalid, if it has an error."""
+    if name in (g.get("form_errors") or {}):
+        return Markup(' aria-invalid="true" aria-describedby="err-%s"') % name
+    return ""
+
+
+def error_text(name):
+    message = (g.get("form_errors") or {}).get(name)
+    return Markup('<small class="field-error" id="err-%s">%s</small>') % (name, message) if message else ""
 
 
 def clean(value, limit=2000):
@@ -37,20 +71,26 @@ def checked_sex(value):
 
 
 def parse_events(form, allowed_types):
-    """Rows are indexed: ev-N-type, ev-N-date, ... Rows without type or with ev-N-remove are dropped."""
+    """Rows are indexed: ev-N-type, ev-N-date, ... Empty rows and rows with ev-N-remove are dropped; a row
+    with content but no type is kept with type "" (see ``event_errors``)."""
     events = []
     indexes = sorted({int(k.split("-")[1]) for k in form if k.startswith("ev-") and k.split("-")[1].isdigit()})
     for i in indexes:
         g = lambda name: clean(form.get(f"ev-{i}-{name}"))  # noqa: E731
         type_ = g("type")
-        if not type_ or form.get(f"ev-{i}-remove"):
+        if form.get(f"ev-{i}-remove"):
             continue
-        if type_ not in allowed_types:
+        if type_ and type_ not in allowed_types:
             abort(400, f"unknown event type {type_}")
         if not any(g(n) for n in ("date", "place", "description", "notes")):
             continue
         events.append(model.new_event(type_, g("date"), g("place"), g("notes"), g("description")))
     return events
+
+
+def event_errors(events):
+    """Errors for parsed rows that have content but no type, named as the rows are rendered again."""
+    return [(f"ev-{i}-type", i18n._("Choose what kind of event this is.")) for i, ev in enumerate(events) if not ev["type"]]
 
 
 def apply_person_form(person, form):
@@ -71,8 +111,10 @@ def apply_person_form(person, form):
     if status == "deceased" and not has_death:
         person["events"].append(model.new_event("DEAT"))  # died, date unknown
     person["living"] = status == "living" and not has_death
+    errors = event_errors(person["events"])
     if not person["given_names"] and not person["surname"]:
-        abort(400, i18n._("A person needs at least a given name or a surname."))
+        errors.insert(0, ("given_names", i18n._("A person needs at least a given name or a surname.")))
+    raise_errors(errors)
 
 
 def apply_family_form(family, form):
@@ -84,3 +126,4 @@ def apply_family_form(family, form):
             if relation not in model.CHILD_RELATIONS:
                 abort(400, "invalid relation")
             child["relation"] = relation
+    raise_errors(event_errors(family["events"]))
