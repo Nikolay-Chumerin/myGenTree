@@ -402,8 +402,10 @@
       merge(own, shifted(prow.contour, pshift));
     } else {
       /* the other partner of the person this union was reached from (who sits at -flip * a) */
-      var reserved = merge(shifted(own, 0), {});
-      reserved[n.gen - 1] = [-n.flip * a - breadth(n.parent) / 2, -n.flip * a + breadth(n.parent) / 2];
+      /* merged, not assigned: the children's in-laws may already reach that generation */
+      var reserved = shifted(own, 0), slot = {};
+      slot[n.gen - 1] = [-n.flip * a - breadth(n.parent) / 2, -n.flip * a + breadth(n.parent) / 2];
+      merge(reserved, slot);
       partners.forEach(function (p) {
         p.out = n.flip;
         var c = contour(p, gap);
