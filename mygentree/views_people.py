@@ -113,8 +113,12 @@ def default_focus(tree):
     if tree["start_person"] in tree["people"]:
         return tree["start_person"]
     people = tree_ops.search_people(tree, "")
-    roots = [p for p in people if p["surname"] and not tree_ops.parents_of(tree, p["id"])
-             and tree_ops.children_of(tree, p["id"])]
+    with_parents, with_children = set(), set()
+    for f in tree["families"].values():
+        if f["partners"] and f["children"]:
+            with_parents.update(c["person_id"] for c in f["children"])
+            with_children.update(f["partners"])
+    roots = [p for p in people if p["surname"] and p["id"] not in with_parents and p["id"] in with_children]
     if roots:
         roots.sort(key=lambda p: parse_date((model.event_of(p, "BIRT") or {}).get("date", "")).sort_key())
     return (roots or people)[0]["id"]
@@ -167,6 +171,7 @@ def tree_json():
 
 
 PICK_LIMIT = 50
+PEOPLE_PAGE = 100
 
 
 @bp.get("/api/people")
@@ -215,14 +220,32 @@ def people_list():
     """The register: overview figures, search, the list of people and the most common surnames."""
     tree = load()
     q = request.args.get("q", "")
-    people = tree_ops.search_people(tree, q)
-    summaries = [tree_ops.person_summary(tree, p["id"], i18n.prefer_native(), i18n.date_words()) for p in people]
+    sort = request.args.get("sort") if request.args.get("sort") in tree_ops.PEOPLE_SORTS else "name"
+    descending = request.args.get("dir") == "desc"
+    filters = [f for f in tree_ops.PEOPLE_FILTERS if f in request.args.getlist("f")]
+    show_all = bool(request.args.get("all"))
+    people = tree_ops.list_people(tree, q, sort, descending, filters)
+    pages = max(1, -(-len(people) // PEOPLE_PAGE))
+    page = 1 if show_all else min(max(request.args.get("page", 1, type=int) or 1, 1), pages)
+    shown = people if show_all else people[(page - 1) * PEOPLE_PAGE:page * PEOPLE_PAGE]
+    summaries = [tree_ops.person_summary(tree, p["id"], i18n.prefer_native(), i18n.date_words()) for p in shown]
     issues = validate_tree(tree, storage().media_dir, storage().portrait_dir)
     surnames = {}
     for p in tree["people"].values():
         if p["surname"]:
             surnames[p["surname"]] = surnames.get(p["surname"], 0) + 1
+
+    def list_url(**changes):
+        """This list's URL with ``changes`` applied (``None`` drops a parameter); paging restarts."""
+        args = {"q": q or None, "sort": sort if sort != "name" else None, "dir": "desc" if descending else None,
+                "f": filters or None, "all": 1 if show_all else None}
+        args.update(changes)
+        return url_for("people.people_list", **{k: v for k, v in args.items() if v})
+
     return render_template("people.html", tree=tree, people=summaries, q=q, total=len(tree["people"]),
+                           matched=len(people), sort=sort, descending=descending, filters=filters,
+                           page=page, pages=pages, show_all=show_all, list_url=list_url,
+                           filter_names=tree_ops.PEOPLE_FILTERS,
                            issue_count=len(issues), error_count=len(errors(issues)),
                            surnames=sorted(surnames.items(), key=lambda x: (-x[1], x[0]))[:30],
                            focus_id=default_focus(tree) if tree["people"] else None)

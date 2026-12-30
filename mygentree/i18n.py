@@ -174,6 +174,10 @@ TRANSLATIONS: dict[str, dict[str, str]] = {"ru": {
     "Surnames": "Фамилии",
     # people list
     "of": "из", "Search": "Поиск", "Search by any name…": "Поиск по любому имени…",
+    "Filters": "Фильтры", "Living people": "Живые", "Deceased people": "Умершие", "No dates": "Без дат",
+    "No portrait": "Без портрета", "No parents": "Без родителей", "Pages": "Страницы", "Previous": "Назад",
+    "Next": "Далее", "Show all": "Показать всех", "Show pages": "Показать по страницам",
+    "Page {page} of {pages}": "Страница {page} из {pages}",
     "Clear": "Сбросить", "Name": "Имя", "Sex": "Пол", "Born": "Родился", "Died": "Умер",
     "tree": "дерево", "edit": "изменить", "delete": "удалить", "living": "жив", "living (female)": "жива", "deceased": "умер", "deceased (female)": "умерла",
     "No people match": "Никто не найден",

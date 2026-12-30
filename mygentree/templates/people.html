@@ -11,7 +11,7 @@
   <div class="hero-actions">
     <a class="btn btn-primary" href="{{ url_for('people.person_new') }}">{{ _("Add a person") }}</a>
     {% if focus_id %}<a class="btn" href="{{ url_for('people.tree_view', focus=focus_id) }}">{{ _("Open tree") }}</a>{% endif %}
-    <a class="btn btn-ghost" href="{{ url_for('data.data_page', _anchor='import') }}">{{ _("Import GEDCOM") }}</a>
+    <a class="btn btn-ghost wide-only" href="{{ url_for('data.data_page', _anchor='import') }}">{{ _("Import GEDCOM") }}</a>
   </div>
 </section>
 
@@ -25,23 +25,35 @@
 <form method="get" class="searchbar" role="search">
   <label class="visually-hidden" for="q2">{{ _("Search") }}</label>
   <input id="q2" name="q" type="search" value="{{ q }}" placeholder="{{ _('Search by any name…') }}">
+  {% if sort != 'name' %}<input type="hidden" name="sort" value="{{ sort }}">{% endif %}
+  {% if descending %}<input type="hidden" name="dir" value="desc">{% endif %}
+  {% for f in filters %}<input type="hidden" name="f" value="{{ f }}">{% endfor %}
   <button class="btn" type="submit">{{ _("Search") }}</button>
-  {% if q %}<a class="btn btn-ghost" href="{{ url_for('people.people_list') }}">{{ _("Clear") }}</a>{% endif %}
+  {% if q %}<a class="btn btn-ghost" href="{{ list_url(q=None) }}">{{ _("Clear") }}</a>{% endif %}
 </form>
 {% if surnames and not q %}
-<section class="card">
-  <h2>{{ _("Surnames") }}</h2>
+<details class="card surname-cloud"{% if total <= 100 %} open{% endif %}>
+  <summary><h2>{{ _("Surnames") }}</h2></summary>
   <ul class="tag-cloud">
     {% for name, count in surnames %}
-      <li><a href="{{ url_for('people.people_list', q=name) }}">{{ name }} <small>{{ count }}</small></a></li>
+      <li><a href="{{ list_url(q=name) }}">{{ name }} <small>{{ count }}</small></a></li>
     {% endfor %}
   </ul>
-</section>
+</details>
 {% endif %}
-<h2>{{ _("People") }} <small class="count">{{ people|length }}{% if q %} {{ _("of") }} {{ total }}{% endif %}</small></h2>
+{% set filter_labels = {'living': _('Living people'), 'deceased': _('Deceased people'), 'no-dates': _('No dates'), 'no-portrait': _('No portrait'), 'no-parents': _('No parents')} %}
+<ul class="filter-chips" aria-label="{{ _('Filters') }}">
+  {% for f in filter_names %}{% set on = f in filters %}
+    <li><a class="chip{{ ' on' if on }}" href="{{ list_url(f=(filters|reject('equalto', f)|list) if on else filters + [f]) }}"{% if on %} aria-current="true"{% endif %}>{{ filter_labels[f] }}</a></li>
+  {% endfor %}
+</ul>
+<h2>{{ _("People") }} <small class="count">{{ matched }}{% if matched != total %} {{ _("of") }} {{ total }}{% endif %}</small></h2>
 {% if people %}
-<table class="ledger">
-  <thead><tr><th>{{ _("Name") }}</th><th>{{ _("Sex") }}</th><th>{{ _("Born") }}</th><th>{{ _("Died") }}</th><th></th></tr></thead>
+{% macro sort_th(key, label) %}{% set active = sort == key %}
+  <th{% if active %} aria-sort="{{ 'descending' if descending else 'ascending' }}"{% endif %}><a class="sort-link" href="{{ list_url(sort=key if key != 'name' else None, dir='desc' if active and not descending else None) }}">{{ label }}{% if active %} <span aria-hidden="true">{{ '↓' if descending else '↑' }}</span>{% endif %}</a></th>
+{% endmacro %}
+<table class="ledger people-table">
+  <thead><tr>{{ sort_th('name', _("Name")) }}<th>{{ _("Sex") }}</th>{{ sort_th('birth', _("Born")) }}{{ sort_th('death', _("Died")) }}<th></th></tr></thead>
   <tbody>
   {% for p in people %}
     <tr>
@@ -49,11 +61,23 @@
       <td>{{ _(SEX_LABELS[p.sex]) if p.sex else '' }}</td>
       <td class="mono">{{ p.birth }}</td>
       <td class="mono">{{ p.death }}</td>
-      <td class="row-actions"><a href="{{ url_for('people.tree_view', focus=p.id) }}">{{ _("tree") }}</a> <a href="{{ url_for('people.person_view', pid=p.id, edit=1) }}">{{ _("edit") }}</a></td>
+      <td class="row-actions"><a class="btn btn-sm" href="{{ url_for('people.tree_view', focus=p.id) }}">{{ _("Tree") }}</a><a class="btn btn-sm" href="{{ url_for('people.person_view', pid=p.id, edit=1) }}">{{ _("Edit") }}</a></td>
     </tr>
   {% endfor %}
   </tbody>
 </table>
+{% if pages > 1 or show_all %}
+<nav class="pager" aria-label="{{ _('Pages') }}">
+  {% if show_all %}
+    <a class="btn btn-sm" href="{{ list_url(all=None) }}">{{ _("Show pages") }}</a>
+  {% else %}
+    {% if page > 1 %}<a class="btn btn-sm" rel="prev" href="{{ list_url(page=page - 1) }}">← {{ _("Previous") }}</a>{% endif %}
+    <span class="muted">{{ _("Page {page} of {pages}").format(page=page, pages=pages) }}</span>
+    {% if page < pages %}<a class="btn btn-sm" rel="next" href="{{ list_url(page=page + 1) }}">{{ _("Next") }} →</a>{% endif %}
+    <a class="btn btn-sm btn-ghost" href="{{ list_url(all=1) }}">{{ _("Show all") }}</a>
+  {% endif %}
+</nav>
+{% endif %}
 {% else %}
 <p class="muted">{{ _("No people match") }}{% if q %} “{{ q }}”{% endif %}.</p>
 {% endif %}
