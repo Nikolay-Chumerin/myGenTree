@@ -126,6 +126,7 @@ small, .small { font-size: .85rem; }
 .mainnav a[aria-current="page"] { background: var(--ink); color: var(--paper); }
 .quicksearch { margin-left: auto; }
 .quicksearch input { width: 14rem; }
+.quicksearch .picker-list { left: auto; min-width: 20rem; }
 .prefs { display: flex; gap: .3rem; align-items: center; }
 .prefs form { margin: 0; }
 .btn-icon { min-width: 2rem; padding-left: .45rem; padding-right: .45rem; }
@@ -425,7 +426,7 @@ dl.events { margin: 0; } .event { display: grid; grid-template-columns: 9rem 1fr
 .union-line { color: var(--ink-2); }
 
 @media (max-width: 640px) {
-  .masthead { gap: .6rem; } .quicksearch { order: 5; width: 100%; margin-left: 0; } .quicksearch input { width: 100%; }
+  .masthead { gap: .6rem; } .quicksearch { order: 5; width: 100%; margin-left: 0; } .quicksearch input { width: 100%; } .quicksearch .picker-list { left: 0; min-width: 0; }
   .event { grid-template-columns: 1fr; }
 }
 

@@ -90,6 +90,13 @@ def test_people_api_finds_people_for_the_picker(app, client):
     assert p["id"] not in ids and gp["id"] in ids
 
 
+def test_masthead_search_offers_suggestions(app, client):
+    html = client.get("/people").get_data(as_text=True)
+    form = re.search(r'<form class="quicksearch".*?</form>', html, re.S).group(0)
+    assert 'data-api="/api/people"' in form and 'data-person-url="/people/PID"' in form
+    assert re.search(r'<input id="q" name="q"[^>]*data-suggest', form)
+
+
 # ---------- auth / csrf ----------
 
 def test_health_is_public(anon):

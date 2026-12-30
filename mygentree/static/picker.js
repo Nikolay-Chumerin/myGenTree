@@ -1,7 +1,8 @@
 /* Person picker: every [data-picker] (macro person_picker) becomes a search-as-you-type combobox
    (ARIA 1.2, list autocomplete) over GET /api/people. The server's fallback (a <select>, or a search on the
    people list) is replaced by a text input and a hidden input carrying the chosen person's id.
-   data-exclude on the picker leaves that person out of the results; it may change (tree.js). */
+   data-exclude on the picker leaves that person out of the results; it may change (tree.js).
+   An input[data-suggest] (the masthead search) gets the same suggestions; choosing one opens the profile. */
 (function () {
   var body = document.body, count = 0;
 
@@ -31,6 +32,36 @@
     if (fallback) fallback.remove();
     box.appendChild(list);
 
+    combobox(input, list, box, {
+      limit: 20, autoFirst: true, exclude: function () { return box.dataset.exclude; },
+      clear: function () { field.value = ""; },
+      choose: function (p) {
+        field.value = p.id; input.value = p.name;
+        field.dispatchEvent(new Event("change", { bubbles: true }));
+      }
+    });
+  }
+
+  /* the masthead search: suggestions open a profile; Enter on free text still searches the list.
+     The only match is highlighted, so a few letters and Enter open a profile. */
+  function suggest(input) {
+    var form = input.form, n = ++count;
+    var list = document.createElement("ul");
+    list.id = "picker-list-" + n; list.className = "picker-list"; list.hidden = true;
+    list.setAttribute("role", "listbox");
+    input.setAttribute("role", "combobox");
+    input.setAttribute("aria-autocomplete", "list");
+    input.setAttribute("aria-expanded", "false");
+    input.setAttribute("aria-controls", list.id);
+    form.classList.add("picker");
+    form.appendChild(list);
+    combobox(input, list, form, {
+      limit: 8, autoFirst: false,
+      choose: function (p) { location.href = form.dataset.personUrl.replace("PID", encodeURIComponent(p.id)); }
+    });
+  }
+
+  function combobox(input, list, box, opts) {
     var items = [], active = -1, timer = null, seq = 0;
     function close() {
       list.hidden = true; active = -1;
@@ -47,9 +78,8 @@
     }
     function choose(i) {
       var p = items[i];
-      field.value = p.id; input.value = p.name;
       close();
-      field.dispatchEvent(new Event("change", { bubbles: true }));
+      opts.choose(p);
     }
     function option(p, i) {
       var li = document.createElement("li");
@@ -92,11 +122,12 @@
       data.forEach(function (p, i) { list.appendChild(option(p, i)); });
       list.hidden = false;
       input.setAttribute("aria-expanded", "true");
-      if (data.length) move(0); else { active = -1; input.removeAttribute("aria-activedescendant"); }
+      if (data.length && (opts.autoFirst || data.length === 1)) move(0); else { active = -1; input.removeAttribute("aria-activedescendant"); }
     }
     function search() {
-      var mine = ++seq, url = box.dataset.api + "?limit=20&q=" + encodeURIComponent(input.value.trim());
-      if (box.dataset.exclude) url += "&exclude=" + encodeURIComponent(box.dataset.exclude);
+      var mine = ++seq, exclude = opts.exclude && opts.exclude();
+      var url = box.dataset.api + "?limit=" + opts.limit + "&q=" + encodeURIComponent(input.value.trim());
+      if (exclude) url += "&exclude=" + encodeURIComponent(exclude);
       fetch(url, { credentials: "same-origin", headers: { Accept: "application/json" } })
         .then(function (r) { return r.ok ? r.json() : []; })
         .then(function (data) { if (mine === seq && document.activeElement === input) show(data); })
@@ -104,7 +135,7 @@
     }
 
     input.addEventListener("input", function () {
-      field.value = "";
+      if (opts.clear) opts.clear();
       clearTimeout(timer);
       if (!input.value.trim()) { seq++; close(); return; }
       timer = setTimeout(search, 150);
@@ -121,14 +152,15 @@
       } else if (e.key === "Escape") {
         /* first Esc closes the list, the second clears the choice; neither closes a surrounding dialog */
         if (!list.hidden) { e.preventDefault(); close(); }
-        else if (input.value) { e.preventDefault(); input.value = ""; field.value = ""; }
+        else if (input.value) { e.preventDefault(); input.value = ""; if (opts.clear) opts.clear(); }
       }
     });
     input.addEventListener("blur", function () { seq++; close(); });
     if (input.form) input.form.addEventListener("reset", function () {
-      setTimeout(function () { input.value = ""; field.value = ""; close(); }, 0);
+      setTimeout(function () { input.value = ""; if (opts.clear) opts.clear(); close(); }, 0);
     });
-  }
+    }
 
   document.querySelectorAll("[data-picker]").forEach(enhance);
+  document.querySelectorAll("input[data-suggest]").forEach(suggest);
 })();
