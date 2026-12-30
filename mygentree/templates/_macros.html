@@ -47,8 +47,22 @@
 {# fields of a quick relate form (POST /people/<pid>/relate): pick an existing person or describe a new one;
    living=none leaves out the "living" box, relation=false the relation type; ``values`` (the submitted form)
    refills a form that failed and marks its errors #}
+{# "Did you mean …?" for a new person that looks like existing ones (views_people.check_duplicates); in relate
+   forms (choose=true) radios pick an existing person or confirm the new one, else a "Create anyway" button #}
+{% macro duplicates_box(choose=false) %}
+  {% if g.duplicates %}
+  <div class="duplicates" role="alert">
+    <p><strong>{{ _("Did you mean …?") }}</strong> {{ _("This looks like someone already in the tree.") }}</p>
+    <ul>{% for p in g.duplicates %}<li>{% if choose %}<label class="check"><input type="radio" name="dup_choice" value="{{ p.id }}"> {{ display_name(p) }}</label>{% else %}{{ person_link(p) }}{% endif %} {{ lifespan(p) }}</li>{% endfor %}
+    {% if choose %}<li><label class="check"><input type="radio" name="dup_choice" value="new"> {{ _("No, create a new person") }}</label></li>{% endif %}</ul>
+    {% if not choose %}<button class="btn btn-sm" type="submit" name="create_anyway" value="1">{{ _("Create anyway") }}</button>{% endif %}
+  </div>
+  {% endif %}
+{% endmacro %}
+
 {% macro relate_fields(people, sex=none, surname="", patronymic_hint="", born_hint="", living=none, relation=true, values=none, exclude=none) %}
   {% set v = values or {} %}
+  {% if values %}{{ duplicates_box(choose=true) }}{% endif %}
   {% if v.get('back') %}<input type="hidden" name="back" value="{{ v.get('back') }}">{% endif %}
   {{ person_picker('existing_id', people, exclude=exclude, selected=v.get('existing_id', ''), attrs=error_attrs('existing_id') if values else '',
                    after=error_text('existing_id') if values else '') }}

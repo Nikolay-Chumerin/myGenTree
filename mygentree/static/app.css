@@ -151,6 +151,10 @@ form.busy label.btn, form.busy .btn { opacity: .55; pointer-events: none; }
 .form-error { background: var(--oxblood); color: #fff; padding: .6rem .9rem; border-radius: var(--radius); }
 .form-summary { margin-bottom: 1.2rem; }
 .form-summary p, .form-summary ul { margin: 0; }
+.duplicates { border: 1px solid var(--brass); border-left-width: 4px; border-radius: var(--radius); padding: .6rem .9rem; margin-bottom: 1rem; }
+.duplicates p { margin: 0 0 .3rem; }
+.duplicates ul { margin: 0 0 .4rem; padding-left: 0; list-style: none; }
+.duplicates li { margin: .2rem 0; }
 .field-error { display: block; color: var(--oxblood); font-size: .85rem; margin-top: .2rem; }
 [aria-invalid="true"] { border-color: var(--oxblood) !important; box-shadow: 0 0 0 1px var(--oxblood); }
 

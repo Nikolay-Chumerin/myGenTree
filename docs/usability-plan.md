@@ -223,7 +223,7 @@ otherwise.
   - *Done as:* snapshots live in their own `backups/undo/<token>/` folder (tree plus the removed files and a
     `meta.json`) rather than as `tree-*.json` safety backups, so the restore list stays clean. Merge keeps
     its confirmation along with delete.
-- [ ] **4.2 Duplicate check when creating people** (F9) · S · *Depends:* 2.1
+- [x] **4.2 Duplicate check when creating people** (F9) · S · *Depends:* 2.1
   - *Change:* when "or create" in a relate form, or the new-person form, matches an existing person (same
     folded given name and surname, and a birth year that is the same or missing), show "Did you mean …?"
     with the matches and a "Create anyway" button. Reuse the import's duplicate scoring
@@ -231,6 +231,9 @@ otherwise.
   - *Accept:* adding "Anna Ivanova, 1902" next to an existing identical record asks first.
   - *Tests:* a matching post returns the suggestion page or fragment and creates nothing; "Create anyway"
     creates the person.
+  - *Done as:* `merge.possible_duplicates` (name keys and `_score`). In relate forms the matches are radio
+    buttons (pick the existing person, or "No, create a new person") confirmed with the form's own submit
+    button, so pressing Enter never picks one silently; the new-person page has a "Create anyway" button.
 
 ### Phase 5 — Unions edited in place
 

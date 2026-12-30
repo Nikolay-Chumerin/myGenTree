@@ -103,6 +103,21 @@ def suggest(existing, imported, limit=5):
     return candidates, defaults
 
 
+def possible_duplicates(tree, person, exclude=(), limit=5):
+    """People in ``tree`` that ``person`` (about to be created) probably repeats, best first: a shared first
+    given name and surname, the same birth year or none on either side, and no contradicting sex."""
+    keys, year = _name_keys(person), model.event_year(person, "BIRT")
+    found = []
+    for p in tree["people"].values():
+        if p["id"] == person["id"] or p["id"] in exclude or not keys & _name_keys(p):
+            continue
+        other = model.event_year(p, "BIRT")
+        score = _score(person, p)
+        if (not year or not other or year == other) and score >= MIN_SCORE:
+            found.append((-score, p["id"]))
+    return [tree["people"][pid] for _, pid in sorted(found)[:limit]]
+
+
 def differences(existing_person, imported_person):
     """[(field, existing value, imported value)] for resolvable fields whose values differ."""
     out = []

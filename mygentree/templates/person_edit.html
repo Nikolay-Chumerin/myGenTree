@@ -1,5 +1,5 @@
 {% extends "base.html" %}
-{% from "_macros.html" import csrf %}
+{% from "_macros.html" import csrf, duplicates_box %}
 {% from "_person_fields.html" import person_fields, person_fields_script %}
 {% block title %}{{ _('New person') }}{% endblock %}
 {% block content %}
@@ -12,6 +12,7 @@
 </div>
 <form method="post" class="editor stack" id="person-form" data-guard{% if g.form_errors %} data-dirty{% endif %}>
   {{ csrf() }}
+  {{ duplicates_box() }}
   {{ person_fields(person, autofocus=true) }}
   <div class="actions sticky-actions">
     <button class="btn btn-primary" type="submit">{{ _('Create person') }}</button>

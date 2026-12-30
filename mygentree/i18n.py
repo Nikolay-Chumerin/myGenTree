@@ -137,6 +137,8 @@ TRANSLATIONS: dict[str, dict[str, str]] = {"ru": {
     "Invalid username or password.": "Неверное имя пользователя или пароль.",
     "Close myGenTree": "Закрыть myGenTree", "Dismiss": "Закрыть", "Uploading…": "Загрузка…",
     "This file is larger than the upload limit of {mb} MB.": "Файл больше допустимого размера загрузки ({mb} МБ).",
+    "Did you mean …?": "Возможно, вы имели в виду …?", "This looks like someone already in the tree.": "Похоже, этот человек уже есть в дереве.",
+    "No, create a new person": "Нет, создать нового человека", "Create anyway": "Всё равно создать",
     "Undo": "Отменить", "Undone: {action}": "Отменено: {action}",
     "This can no longer be undone.": "Это действие уже нельзя отменить.",
     "This can no longer be undone: the tree has been changed since.": "Это действие уже нельзя отменить: после него дерево изменилось.",
