@@ -184,7 +184,8 @@ TRANSLATIONS: dict[str, dict[str, str]] = {"ru": {
     "Move these children into": "Перенести этих детей в", "union with {name}": "союз с {name}",
     "another union with unknown partner": "другой союз с неизвестным партнёром", "Merge unions": "Объединить союзы",
     "Unions merged.": "Союзы объединены.", "Union": "Союз", "new union": "новый союз",
-    "existing union with unknown partner": "союз с неизвестным партнёром", "Add child to this union": "Добавить ребёнка в этот союз",
+    "existing union with unknown partner": "союз с неизвестным партнёром", "Children with this partner": "Дети от этого партнёра",
+    "Ticked children get the new partner as their other parent.": "Отмеченные дети получат нового партнёра вторым родителем.", "Add child to this union": "Добавить ребёнка в этот союз",
     "Add child": "Добавить ребёнка", "No unions recorded.": "Союзы не записаны.", "Add partner": "Добавить партнёра",
     "Add child (new union)": "Добавить ребёнка (новый союз)",
     # person edit

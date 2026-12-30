@@ -298,6 +298,30 @@ def add_partner(tree, family_id, person_id):
     fam["partners"].append(person_id)
 
 
+def add_partner_with_children(tree, person_id, partner_id, child_ids):
+    """Union of ``person_id`` and ``partner_id`` that the chosen children of ``person_id``'s unions without a
+    known partner join, getting ``partner_id`` as their other parent. A union whose children are all chosen
+    becomes that union itself (keeping its events); one emptied by the move and holding nothing else is
+    dropped. Returns the union."""
+    wanted = set(child_ids)
+    lone = [f for f in families_as_partner(tree, person_id) if len(f["partners"]) == 1]
+    whole = [f for f in lone if f["children"] and all(c["person_id"] in wanted for c in f["children"])]
+    # of several, the one with its own records, then the largest, becomes the union
+    base = max(whole, default=None, key=lambda f: (any(f[k] for k in ("events", "notes", "media")), len(f["children"])))
+    if base:
+        add_partner(tree, base["id"], partner_id)
+    else:
+        base = find_or_create_family(tree, [person_id, partner_id])
+    for fam in lone:
+        moving = [c for c in fam["children"] if c["person_id"] in wanted] if fam is not base else []
+        for child in moving:
+            add_child(tree, base["id"], child["person_id"], child["relation"])
+            remove_child(tree, fam["id"], child["person_id"])
+        if moving and not any(fam[k] for k in ("children", "events", "notes", "media", "gedcom_extra")):
+            delete_family(tree, fam["id"])
+    return base
+
+
 def remove_partner(tree, family_id, person_id):
     fam = tree["families"][family_id]
     fam["partners"] = [p for p in fam["partners"] if p != person_id]

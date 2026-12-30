@@ -12,6 +12,7 @@ No external services, no CDN assets, no telemetry. Everything stays on your NAS.
 ## Features
 
 - People, families (partners + children with birth/adopted/foster/step relation), events, notes, media.
+- Adding a partner lists the person's children whose other parent is unknown; the ticked ones (all of them for a first partner, none when there is already a known partner) get the new partner as their other parent, so no union has to be fixed up afterwards.
 - Names in two spellings (Latin + native script, e.g. Russian); the UI language decides which is shown first.
 - Portraits (JPEG/PNG/GIF/WebP), stored as `data/portraits/<Given_Surname>_<birth date>.<ext>`; shown on the profile, in the people list and on tree cards. A person can keep several photos with one of them as the main portrait. A picture is stored once and can serve several people (e.g. an old group photo): each person places their own circle on it (*Choose an existing picture*; uploading an identical file reuses it too). Deceased people carry a black mourning ribbon on their tree card.
 - One page per person for viewing and editing: the profile is read-only until **Edit**, which turns it into the editor in place (names, status, events and notes, plus the portrait, photo, media and relative actions); edit mode stays on across those quick actions until *Save changes* or *Cancel*.

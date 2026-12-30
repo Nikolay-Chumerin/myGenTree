@@ -326,6 +326,17 @@ steps above.
   - *Change:* the label column holds only the event type. The value column shows the description,
     date and place in that order, wrapping as whole items, with notes on their own line.
   - *Tests:* `test_profile_event_list_keeps_the_type_apart_from_its_details`.
+- [x] **Children of a new partner** · M · `feature/partner-adopts-children`
+  - *Problem:* adding a partner to someone who already had children (in a union with an unknown
+    partner) always started a new, childless union. The children then had to be moved into it by
+    hand.
+  - *Change:* "Add partner" (profile and tree dialog) lists the children whose other parent is
+    unknown. They are all ticked for a first partner and unticked when there is already a known
+    partner. The ticked children join the new partner's union, keeping their relation. A union
+    whose children are all chosen becomes that union, keeping its events, and one emptied by the
+    move is dropped.
+  - *Tests:* `test_new_partner_takes_on_the_chosen_children`,
+    `test_new_partner_without_chosen_children_starts_an_empty_union`.
 
 ---
 

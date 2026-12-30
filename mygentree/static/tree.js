@@ -985,9 +985,6 @@
         out.push([f.id, other ? unionName(other) : tr("unknown partner union")]);
       });
       if (!lone) out.push(["", tr("new union")]);  /* the server reuses a union without a partner */
-    } else if (role === "partner") {
-      out.push(["", tr("new union")]);
-      (asPartner[id] || []).forEach(function (f) { if (f.partners.length < 2) out.push([f.id, tr("unknown partner union")]); });
     } else if (role === "parent") {
       (asChild[id] || []).forEach(function (l) {
         if (l.fam.partners.length < 2) out.push([l.fam.id, l.fam.partners.length ? unionName(l.fam.partners[0]) : tr("unknown partner union")]);
@@ -1005,6 +1002,23 @@
     }
     var sex = { M: "F", F: "M" }[other];
     if (sex) f.new_sex.value = sex;
+  }
+  /* a new partner: offer the children whose other parent is unknown, ticked unless there is another known partner */
+  function childChoices(id, role) {
+    var box = relateForm.querySelector(".relate-children"), list = box.querySelector("div"), kids = [], partnered = false;
+    list.innerHTML = "";
+    if (role === "partner") (asPartner[id] || []).forEach(function (f) {
+      if (f.partners.length > 1) partnered = true;
+      else f.children.forEach(function (c) { kids.push(c.id); });
+    });
+    kids.forEach(function (cid) {
+      var label = document.createElement("label"), box = document.createElement("input");
+      label.className = "check";
+      box.type = "checkbox"; box.name = "child_ids"; box.value = cid; box.checked = !partnered;
+      label.append(box, " " + (people[cid] ? people[cid].name : cid));
+      list.appendChild(label);
+    });
+    box.hidden = !kids.length;
   }
   function openRelate(n, role, title) {
     var f = relateForm.elements, id = n.d.id;
@@ -1028,6 +1042,7 @@
     f.new_surname.value = surnameHint;
     f.new_living.checked = role === "child" || role === "sibling";
     relateForm.querySelector("label.relation").hidden = role === "partner";
+    childChoices(id, role);
     defaultSex();
     relateError.hidden = true;
     dialog.showModal();

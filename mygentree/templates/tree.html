@@ -69,6 +69,8 @@
     {{ csrf() }}<input type="hidden" name="role"><input type="hidden" name="back">
     <label class="relate-union">{{ _("Union") }} <select name="family_id"></select></label>
     {{ relate_fields(tree.people.values(), living=false) }}
+    <fieldset class="relate-children" hidden><legend>{{ _("Children with this partner") }}</legend><div></div>
+      <p class="hint">{{ _("Ticked children get the new partner as their other parent.") }}</p></fieldset>
     <p class="form-error" id="relate-error" role="alert" hidden></p>
     <div class="actions"><button class="btn" type="submit">{{ _("Add") }}</button>
       <button class="btn btn-ghost" type="button" data-close>{{ _("Cancel") }}</button></div>
