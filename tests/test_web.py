@@ -254,10 +254,13 @@ def test_desktop_data_folder_switch(app, client, tmp_path, monkeypatch):
     assert storage_of(app).data_dir == other and len(storage_of(app).load()["people"]) == 3
     assert (other / desktop.INSTANCE_FILE).is_file() and not (old / desktop.INSTANCE_FILE).exists()
     assert desktop.choose_data_dir([]) == other  # remembered for the next start
-    assert "Now using the tree in" in client.get("/settings").get_data(as_text=True)
+    html = client.get("/settings").get_data(as_text=True)
+    assert "Now using the tree in" in html
+    assert 'class="flash" role="status" data-autohide' in html and 'class="flash-close"' in html
     for bad, message in (("relative/dir", "full path"), (str(other / "tree.json"), "is a file")):
         post(client, "/settings/data-dir", data_dir=bad)
-        assert message in client.get("/settings").get_data(as_text=True)
+        html = client.get("/settings").get_data(as_text=True)
+        assert message in html and 'class="flash flash-error" role="alert">' in html
         assert storage_of(app).data_dir == other
 
 

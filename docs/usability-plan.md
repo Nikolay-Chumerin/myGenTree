@@ -91,7 +91,7 @@ otherwise.
   - *Accept:* the browser tab reads "Данные · myGenTree", and "Go back" works on a directly opened error
     URL.
   - *Tests:* `test_web.py` checks that the `<title>` of `/data` contains no `<`.
-- [ ] **0.2 Dismissable, self-hiding success messages** (F8) · S
+- [x] **0.2 Dismissable, self-hiding success messages** (F8) · S
   - *Change:*
     - Give each flash a ✕ button.
     - Success messages fade out after about 6 s unless hovered or focused; errors stay.

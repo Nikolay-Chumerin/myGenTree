@@ -55,10 +55,12 @@
 </header>
 {% endif %}
 <main class="page {% block pageclass %}{% endblock %}">
-  {% with messages = get_flashed_messages() %}
-    {% if messages %}
-      <div class="flash" role="status">{% for m in messages %}<p>{{ m }}</p>{% endfor %}</div>
-    {% endif %}
+  {% with messages = get_flashed_messages(with_categories=true) %}
+    {% for category, m in messages %}
+      <div class="flash{{ ' flash-error' if category == 'error' }}" role="{{ 'alert' if category == 'error' else 'status' }}"{% if category != 'error' %} data-autohide{% endif %}>
+        <p>{{ m }}</p><button type="button" class="flash-close" hidden aria-label="{{ _('Dismiss') }}" title="{{ _('Dismiss') }}">✕</button>
+      </div>
+    {% endfor %}
   {% endwith %}
   {% block content %}{% endblock %}
 </main>
@@ -81,6 +83,25 @@
   {% endif %}
   <span>{{ _('Private family archive · runs entirely on your own hardware') }}</span>
 </footer>
+<script>
+document.querySelectorAll(".flash").forEach(function (f) {
+  var close = f.querySelector(".flash-close"), timer;
+  close.hidden = false;
+  close.addEventListener("click", function () { f.remove(); });
+  if (!f.hasAttribute("data-autohide")) return;
+  function arm() {
+    clearTimeout(timer);
+    timer = setTimeout(function () {
+      if (f.matches(":hover, :focus-within")) return arm();
+      f.classList.add("flash-out");
+      setTimeout(function () { f.remove(); }, 400);
+    }, 6000);
+  }
+  f.addEventListener("mouseleave", arm);
+  f.addEventListener("focusout", arm);
+  arm();
+});
+</script>
 {% block scripts %}{% endblock %}
 </body>
 </html>
