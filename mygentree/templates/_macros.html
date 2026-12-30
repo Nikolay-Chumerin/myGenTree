@@ -25,13 +25,32 @@
   </label>
 {% endmacro %}
 
+{# a person chooser; picker.js turns it into a search-as-you-type combobox (GET /api/people). Without
+   JavaScript a tree of up to PICKER_SELECT_MAX people gets a <select>, a larger one a search on the people
+   list, so a page never carries the whole tree #}
+{% macro person_picker(name, people, label=None, required=false, exclude=None, selected="", attrs="", after="") %}
+  {% set people = people|list %}
+  <div class="picker" data-picker data-api="{{ url_for('people.people_json') }}"{% if exclude %} data-exclude="{{ exclude }}"{% endif %}>
+  {% if people|length <= PICKER_SELECT_MAX %}
+    {{ person_select(name, people, label, required, exclude, selected, attrs, after) }}
+  {% else %}
+    {% set chosen = (people|selectattr('id', 'equalto', selected)|first) if selected else none %}
+    <label>{{ label or _('Existing person') }}
+      <input type="hidden" name="{{ name }}" value="{{ chosen.id if chosen else '' }}" data-label="{{ surname_first(chosen) if chosen else '' }}"{% if required %} data-required{% endif %}{{ attrs }}>
+      <span class="picker-fallback"><input type="search" name="q" form="people-search" aria-label="{{ _('Search people') }}" placeholder="{{ _('Search people…') }}">
+        <button class="btn btn-ghost" form="people-search">{{ _("Find on the people list") }}</button></span>{{ after }}
+    </label>
+  {% endif %}
+  </div>
+{% endmacro %}
+
 {# fields of a quick relate form (POST /people/<pid>/relate): pick an existing person or describe a new one;
    living=none leaves out the "living" box, relation=false the relation type; ``values`` (the submitted form)
    refills a form that failed and marks its errors #}
-{% macro relate_fields(people, sex=none, surname="", patronymic_hint="", born_hint="", living=none, relation=true, values=none) %}
+{% macro relate_fields(people, sex=none, surname="", patronymic_hint="", born_hint="", living=none, relation=true, values=none, exclude=none) %}
   {% set v = values or {} %}
   {% if v.get('back') %}<input type="hidden" name="back" value="{{ v.get('back') }}">{% endif %}
-  {{ person_select('existing_id', people, selected=v.get('existing_id', ''), attrs=error_attrs('existing_id') if values else '',
+  {{ person_picker('existing_id', people, exclude=exclude, selected=v.get('existing_id', ''), attrs=error_attrs('existing_id') if values else '',
                    after=error_text('existing_id') if values else '') }}
   <p class="or">{{ _("or create") }}</p>
   <div class="row"><label>{{ _("Given names") }} <input name="new_given" value="{{ v.get('new_given', '') }}"{{ error_attrs('new_given') if values }}>{{ error_text('new_given') if values }}</label><label>{{ _("Patronymic") }} <input name="new_patronymic"{% if patronymic_hint %} placeholder="{{ patronymic_hint }}"{% endif %} value="{{ v.get('new_patronymic', '') }}"></label><label>{{ _("Surname") }} <input name="new_surname" value="{{ v.get('new_surname', surname) if values else surname }}"></label></div>

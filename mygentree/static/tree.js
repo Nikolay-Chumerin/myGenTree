@@ -1023,7 +1023,7 @@
     });
     sel.disabled = !choices.length;  /* a single choice is still sent, just not shown */
     sel.closest("label").hidden = choices.length < 2;
-    Array.prototype.forEach.call(f.existing_id.options, function (o) { o.disabled = o.value === id; });
+    relateForm.querySelector("[data-picker]").dataset.exclude = id;
     surnameHint = role === "child" || role === "sibling" ? people[id].surname || "" : "";
     f.new_surname.value = surnameHint;
     f.new_living.checked = role === "child" || role === "sibling";
@@ -1031,7 +1031,7 @@
     defaultSex();
     relateError.hidden = true;
     dialog.showModal();
-    f.existing_id.focus();
+    (relateForm.querySelector("[role=combobox]") || f.existing_id).focus();
   }
   relateForm.elements.family_id.addEventListener("change", function () { if (relateForm.elements.role.value === "parent") defaultSex(); });
   relateForm.addEventListener("submit", function (e) {

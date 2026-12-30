@@ -48,6 +48,10 @@ def config_from_env():
     return cfg
 
 
+# without JavaScript a person picker is a <select> of everyone up to this many people
+PICKER_SELECT_MAX = 300
+
+
 def create_app(config=None):
     app = Flask(__name__, static_folder="static", template_folder="templates")
     app.config.update(config_from_env())
@@ -163,7 +167,7 @@ def create_app(config=None):
         _=i18n._, _n=i18n._n, living_label=i18n.living_label, life_label=life_label, settings=settings, status_label=i18n.status_label,
         csrf_token=auth.csrf_token, web_url=auth.web_url, referrer_url=auth.referrer_url,
         error_attrs=forms.error_attrs, error_text=forms.error_text, display_name=display_name, initials=initials,
-        surname_first=surname_first, by_surname=by_surname,
+        surname_first=surname_first, by_surname=by_surname, PICKER_SELECT_MAX=PICKER_SELECT_MAX,
         portrait_crop=model.portrait_crop, PORTRAIT_ZOOM_MAX=model.PORTRAIT_ZOOM_MAX,
         portrait_style=lambda p: model.portrait_style(p["crop"] if "crop" in p else model.portrait_crop(p)),
         display_date=lambda value: display_date(value, i18n.date_words()),

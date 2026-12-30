@@ -173,6 +173,8 @@ TRANSLATIONS: dict[str, dict[str, str]] = {"ru": {
     "Parents": "Родители", "None recorded.": "Не записаны.", "Siblings": "Братья и сёстры",
     "Unlink from parents": "Отвязать от родителей", "Edit parents' union": "Изменить союз родителей",
     "Add parent": "Добавить родителя", "Existing person": "Существующий человек", "— choose —": "— выберите —",
+    "Type a name…": "Начните вводить имя…", "No one found": "Никого не найдено", "child of {names}": "родители: {names}",
+    "Find on the people list": "Найти в списке людей",
     "or create": "или создать", "Given names": "Имя", "Patronymic": "Отчество", "From father’s name:": "По имени отца:", "Surname": "Фамилия", "Relation": "Родство",
     "biological": "родной", "adopted": "приёмный", "foster": "опека", "step": "неродной",
     "Partners & children": "Партнёры и дети", "with": "с", "partner unknown": "партнёр неизвестен",

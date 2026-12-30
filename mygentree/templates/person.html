@@ -160,14 +160,14 @@
         <form method="post" action="{{ url_for('people.person_relate', pid=person.id) }}" class="stack">
           {{ csrf() }}<input type="hidden" name="role" value="parent">
           {% if child_families %}<input type="hidden" name="family_id" value="{{ child_families[0].id }}">{% endif %}
-          {{ relate_fields(others, born_hint="ABT 1900", values=relate_values if relate_open == 'parent') }}
+          {{ relate_fields(others, exclude=person.id, born_hint="ABT 1900", values=relate_values if relate_open == 'parent') }}
           <button class="btn btn-sm" type="submit">{{ _("Add parent") }}</button>
         </form>
       </details>
       <details class="add-rel edit-only"{{ rel_open('sibling') }}><summary>{{ _("Add sibling") }}</summary>
         <form method="post" action="{{ url_for('people.person_relate', pid=person.id) }}" class="stack">
           {{ csrf() }}<input type="hidden" name="role" value="sibling">
-          {{ relate_fields(others, surname=person.surname, living=true, values=relate_values if relate_open == 'sibling') }}
+          {{ relate_fields(others, exclude=person.id, surname=person.surname, living=true, values=relate_values if relate_open == 'sibling') }}
           <button class="btn btn-sm" type="submit">{{ _("Add sibling") }}</button>
         </form>
       </details>
@@ -195,7 +195,7 @@
           <details class="add-rel edit-only" {% if u.children or relate_open == key %}open{% endif %}><summary>{{ _("Specify partner") }}</summary>
             <form method="post" action="{{ url_for('people.person_relate', pid=person.id) }}" class="stack">
               {{ csrf() }}<input type="hidden" name="role" value="partner"><input type="hidden" name="family_id" value="{{ u.family.id }}">
-              {{ relate_fields(others, sex=partner_sex, living=false, relation=false, values=relate_values if relate_open == key) }}
+              {{ relate_fields(others, exclude=person.id, sex=partner_sex, living=false, relation=false, values=relate_values if relate_open == key) }}
               <p class="muted small">{{ _("The children of this union stay linked; they get the new partner as their other parent.") }}</p>
               <button class="btn btn-sm" type="submit">{{ _("Specify partner") }}</button>
             </form>
@@ -214,7 +214,7 @@
           <details class="add-rel edit-only"{{ rel_open(key) }}><summary>{{ _("Add child to this union") }}</summary>
             <form method="post" action="{{ url_for('people.person_relate', pid=person.id) }}" class="stack">
               {{ csrf() }}<input type="hidden" name="role" value="child"><input type="hidden" name="family_id" value="{{ u.family.id }}">
-              {{ relate_fields(others, surname=person.surname, patronymic_hint=u.patronymic_hint, living=true, values=relate_values if relate_open == key) }}
+              {{ relate_fields(others, exclude=person.id, surname=person.surname, patronymic_hint=u.patronymic_hint, living=true, values=relate_values if relate_open == key) }}
               <button class="btn btn-sm" type="submit">{{ _("Add child") }}</button>
             </form>
           </details>
@@ -223,7 +223,7 @@
       <details class="add-rel edit-only"{{ rel_open('partner') }}><summary>{{ _("Add partner") }}</summary>
         <form method="post" action="{{ url_for('people.person_relate', pid=person.id) }}" class="stack">
           {{ csrf() }}<input type="hidden" name="role" value="partner">
-          {{ relate_fields(others, sex=partner_sex, living=false, relation=false, values=relate_values if relate_open == 'partner') }}
+          {{ relate_fields(others, exclude=person.id, sex=partner_sex, living=false, relation=false, values=relate_values if relate_open == 'partner') }}
           {% set open_unions = unions|rejectattr('partner')|list %}
           {% if open_unions %}
           <label>{{ _("Union") }} <select name="family_id">
@@ -237,7 +237,7 @@
       <details class="add-rel edit-only"{{ rel_open('child') }}><summary>{{ _("Add child (new union)") }}</summary>
         <form method="post" action="{{ url_for('people.person_relate', pid=person.id) }}" class="stack">
           {{ csrf() }}<input type="hidden" name="role" value="child">
-          {{ relate_fields(others, surname=person.surname, patronymic_hint=child_patronymic_hint, living=true, values=relate_values if relate_open == 'child') }}
+          {{ relate_fields(others, exclude=person.id, surname=person.surname, patronymic_hint=child_patronymic_hint, living=true, values=relate_values if relate_open == 'child') }}
           <button class="btn btn-sm" type="submit">{{ _("Add child") }}</button>
         </form>
       </details>
