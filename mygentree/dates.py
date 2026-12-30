@@ -148,6 +148,73 @@ def parse_date(value):
     return ParsedDate(text, "exact", [d]) if d else ParsedDate(text, "invalid")
 
 
+# localised (Russian or English) words typed in place of GEDCOM keywords, lower case
+_KEYWORDS = {
+    "ABT": ("abt", "about", "circa", "ca.", "c.", "около", "ок.", "ок", "примерно", "приблизительно"),
+    "CAL": ("cal", "calculated", "вычисл.", "расч."),
+    "EST": ("est", "estimated", "оценочно"),
+    "BEF": ("bef", "before", "до"),
+    "AFT": ("aft", "after", "после"),
+    "FROM": ("from", "с", "со"),
+    "TO": ("to", "по"),
+}
+_KEYWORD = {word: kw for kw, words in _KEYWORDS.items() for word in words}
+# (start words, GEDCOM start, separator words, GEDCOM separator) of the two-date forms
+_RANGES = (({"bet", "between", "между"}, "BET", {"and", "и"}, "AND"),
+           ({"from", "с", "со"}, "FROM", {"to", "по"}, "TO"))
+# month name prefixes, English and Russian (any case of the noun: март, марта)
+_MONTH_STEMS = [("jan", "янв"), ("feb", "фев"), ("mar", "мар"), ("apr", "апр"), ("may", "май"), ("jun", "июн"),
+                ("jul", "июл"), ("aug", "авг"), ("sep", "сен"), ("oct", "окт"), ("nov", "ноя"), ("dec", "дек")]
+_MONTH_FORMS = {"мая": "MAY", "мае": "MAY"}
+_NUMERIC_RE = re.compile(r"(?:(\d{1,2})\.)?(\d{1,2})\.(\d{1,4})")
+_YEAR_SUFFIX_RE = re.compile(r"\s*(?:г\.?|гг\.?|год|года|году)$")
+
+
+def _month(word):
+    word = word.rstrip(".")
+    for i, stems in enumerate(_MONTH_STEMS):
+        if word.startswith(stems):
+            return MONTHS[i]
+    return _MONTH_FORMS.get(word)
+
+
+def _localised_simple(words):
+    """GEDCOM form of one date written as ``12.03.1901``, ``03.1901`` or with a month name; None if unknown."""
+    text = _YEAR_SUFFIX_RE.sub("", " ".join(words))
+    m = _NUMERIC_RE.fullmatch(text)
+    if m:
+        day, month, year = (int(x) if x else None for x in m.groups())
+        if not 1 <= month <= 12 or (day is not None and not 1 <= day <= calendar.monthrange(year or 4, month)[1]):
+            return None
+        return " ".join(str(x) for x in (day, MONTHS[month - 1], year) if x)
+    parts = [_month(w) if not w.isdigit() else w for w in text.split()]
+    if not parts or None in parts:
+        return None
+    gedcom = " ".join(parts)
+    return gedcom if _parse_simple(gedcom) else None
+
+
+def normalize(value):
+    """GEDCOM form of a date typed in everyday words (``около 1850``, ``до 1900``, ``12.03.1901``,
+    ``между 1850 и 1852``); a date that is already understood, or that cannot be read, is returned as typed."""
+    text = " ".join((value or "").split())
+    if parse_date(text).kind != "invalid":
+        return value
+    words = text.lower().split()
+    for starts, start, seps, sep in _RANGES:
+        if words[0] in starts:
+            for j in range(2, len(words) - 1):
+                if words[j] in seps:
+                    a, b = _localised_simple(words[1:j]), _localised_simple(words[j + 1:])
+                    if a and b:
+                        return f"{start} {a} {sep} {b}"
+    keyword = _KEYWORD.get(words[0])
+    simple = _localised_simple(words[1:] if keyword else words)
+    if simple:
+        return f"{keyword} {simple}" if keyword else simple
+    return value
+
+
 def to_gedcom(value):
     """GEDCOM form of a stored date: ISO parts such as ``1977-07-29`` become ``29 JUL 1977``."""
     if parse_date(value).kind in ("invalid", "phrase"):

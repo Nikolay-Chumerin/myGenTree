@@ -63,6 +63,9 @@ families as child (birth and adoptive parents).
 (`12 MAR 1900`, `MAR 1900`, `1900`, or ISO `1900-03-12` / `1900-03`, written to GEDCOM as
 `12 MAR 1900`), `ABT`/`CAL`/`EST`, `BEF`/`AFT`, `BET … AND …`, `FROM … TO …`,
 and free-text phrases in parentheses. Unparseable dates are kept and reported as a warning.
+Dates typed in everyday words in the editor (`около 1850`, `до 1900`, `12.03.1901`, `март 1901`,
+`между 1850 и 1852`, or the English `about`/`before`/`after`/`between … and …`) are turned into the
+GEDCOM form on save (`dates.normalize`); anything else is stored as typed.
 
 ## Media
 

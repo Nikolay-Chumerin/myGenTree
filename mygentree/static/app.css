@@ -318,6 +318,14 @@ table { border-collapse: collapse; width: 100%; }
 .event-editor .remove-event { padding: .25rem .5rem; font-size: .8rem; white-space: nowrap; }
 .event-editor .add-event { margin-top: .4rem; }
 .event-editor .check-inline[hidden] { display: none; }
+.date-field { display: grid; grid-template-columns: minmax(5rem, 1fr) auto; align-items: center; gap: .2rem .25rem; }
+.date-field input { width: 100%; min-width: 0; }
+.date-field .date-qual { width: auto; min-width: 0; padding: .3rem .1rem; font-size: .8rem; }
+.date-field .date-qual[hidden] { display: none; }
+.editor-table .date-field { min-width: 9.5rem; }
+.date-preview { grid-column: 1 / -1; font-size: .78rem; color: var(--ink-3); font-family: var(--sans); }
+.date-preview:empty { display: none; }
+.date-preview.warn { color: var(--oxblood); }
 dl.facts { display: grid; grid-template-columns: max-content 1fr; gap: .3rem 1rem; margin: 0; }
 dl.facts dt { color: var(--ink-3); } dl.facts dd { margin: 0; }
 
@@ -440,15 +448,15 @@ dl.events { margin: 0; } .event { display: grid; grid-template-columns: 9rem 1fr
 @media (max-width: 640px) {
   .masthead { gap: .6rem; } .quicksearch { order: 5; width: 100%; margin-left: 0; } .quicksearch input { width: 100%; } .quicksearch .picker-list { left: 0; min-width: 0; }
   .event { grid-template-columns: 1fr; }
-  /* event rows become cards: Type and Date side by side, then Place, Description and Notes */
+  /* event rows become cards: Type (and Remove), then Date, Place, Description and Notes */
   .event-editor { overflow-x: visible; }
   .event-editor thead { display: none; }
   .event-editor :is(table, tbody) { display: block; width: 100%; }
-  .event-editor tr { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) auto; align-items: end; gap: .3rem .5rem;
+  .event-editor tr { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: end; gap: .3rem .5rem;
     padding: .5rem 0; border-bottom: 1px dotted var(--rule); }
   .event-editor td { display: block; padding: 0; min-width: 0; }
-  .event-editor td:nth-child(n+3):not(:last-child) { grid-column: 1 / -1; }
-  .event-editor td:last-child { grid-row: 1; grid-column: 3; }
+  .event-editor td:nth-child(n+2):not(:last-child) { grid-column: 1 / -1; }
+  .event-editor td:last-child { grid-row: 1; grid-column: 2; }
   .event-editor td[data-label]::before { content: attr(data-label); display: block; font-size: .7rem; font-weight: 600;
     color: var(--ink-3); text-transform: uppercase; letter-spacing: .08em; }
   .event-editor :is(input, select) { min-width: 0; }
