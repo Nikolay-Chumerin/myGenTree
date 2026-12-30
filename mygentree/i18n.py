@@ -136,6 +136,10 @@ TRANSLATIONS: dict[str, dict[str, str]] = {"ru": {
     "Username": "Имя пользователя", "Password": "Пароль",
     "Invalid username or password.": "Неверное имя пользователя или пароль.",
     "Close myGenTree": "Закрыть myGenTree", "Dismiss": "Закрыть",
+    "Remove the file “{title}”?": "Удалить файл «{title}»?", "Remove the portrait of {name}?": "Удалить портрет: {name}?",
+    "Remove this photo of {name}?": "Удалить эту фотографию: {name}?",
+    "Unlink {name} from their parents?": "Отвязать {name} от родителей?", "Unlink {name} from this union?": "Отвязать {name} от этого союза?",
+    "Move these children into the chosen union and remove this one?": "Перенести этих детей в выбранный союз и удалить этот?",
     "myGenTree is closed": "myGenTree закрыт",
     "You can close this browser tab. To open the family tree again, start myGenTree.":
         "Эту вкладку браузера можно закрыть. Чтобы снова открыть древо, запустите myGenTree.",

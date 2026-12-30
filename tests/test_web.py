@@ -489,6 +489,36 @@ def test_deleting_a_person_removes_their_own_media(app, client):
     assert sorted(f.name for f in st.media_dir.iterdir()) == sorted(m["path"] for m in tree["media"].values())
 
 
+def test_one_click_destructive_forms_ask_first(app, client):
+    tree, gp, p, c = seeded(app)
+    mate = model.new_person(given_names="Mate")
+    tree["people"][mate["id"]] = mate
+    tree_ops.find_or_create_family(tree, [p["id"], mate["id"]])
+    storage_of(app).save(tree)
+    for name in ("a.png", "b.png"):
+        client.post(f"/people/{c['id']}/portrait", data={"csrf_token": client.tok, "file": (io.BytesIO(b"PNG"), name, "image/png")},
+                    content_type="multipart/form-data")
+    client.post("/media/upload", data={"csrf_token": client.tok, "owner_type": "person", "owner_id": c["id"], "title": "Scan",
+                                       "file": (io.BytesIO(b"PNG"), "s.png", "image/png")}, content_type="multipart/form-data")
+
+    def forms(html, action):
+        found = re.findall(r'<form[^>]*action="' + re.escape(action) + r'"[^>]*>', html)
+        assert found, action
+        return found
+
+    html = client.get(f"/people/{p['id']}").get_data(as_text=True)
+    unlinks = [f for fid in tree["families"] for f in re.findall(r'<form[^>]*action="/families/' + fid + r'/unlink"[^>]*>', html)]
+    assert len(unlinks) == 2 and all("return confirm(" in f for f in unlinks)
+    assert "Unlink Par Ent from their parents?" in html and "Unlink Mate from this union?" in html
+    merge = [f for fid in tree["families"] for f in re.findall(r'<form[^>]*action="/families/' + fid + r'/merge"[^>]*>', html)]
+    assert merge and all("return confirm(" in f for f in merge)
+    html = client.get(f"/people/{c['id']}").get_data(as_text=True)
+    mid = next(iter(storage_of(app).load()["media"]))
+    for action in (f"/people/{c['id']}/portrait/delete", f"/people/{c['id']}/photos/delete", f"/media/{mid}/delete"):
+        assert all("return confirm(" in f for f in forms(html, action)), action
+    assert "Scan" in forms(html, f"/media/{mid}/delete")[0]
+
+
 def test_portrait_lifecycle(app, client):
     tree, gp, p, c = seeded(app)
     st = storage_of(app)

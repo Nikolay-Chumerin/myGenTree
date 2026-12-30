@@ -98,7 +98,7 @@ otherwise.
     - Add a `category` to `flash()` calls that report problems.
   - *Accept:* the message disappears by itself, and a screen reader still announces it (`role="status"`).
   - *Tests:* the template renders a close button.
-- [ ] **0.3 Confirm one-click destructive actions** (F4, interim until 4.1) · S
+- [x] **0.3 Confirm one-click destructive actions** (F4, interim until 4.1) · S
   - *Change:* add `onsubmit="return confirm(…)"` (the pattern used in `data.html`) to *Unlink partner*,
     *Unlink from parents*, *Merge unions*, *Remove photo*, *Remove* media and *Remove portrait*. The
     message names the person or file.

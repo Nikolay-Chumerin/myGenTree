@@ -1,5 +1,8 @@
 {% macro csrf() %}<input type="hidden" name="csrf_token" value="{{ csrf_token() }}">{% endmacro %}
 
+{# onsubmit attribute asking before a one-click destructive POST #}
+{% macro confirm_submit(message) %}onsubmit="return confirm({{ message|tojson|forceescape }})"{% endmacro %}
+
 {% macro person_link(p, cls="") %}<a class="person-link {{ cls }}" href="{{ url_for('people.person_view', pid=p.id) }}">{{ display_name(p) }}</a>{% endmacro %}
 
 {% macro lifespan(p) -%}
@@ -95,7 +98,7 @@
           <form method="post" action="{{ url_for('people.portrait_from_media', pid=owner_id, mid=m.id) }}">{{ csrf() }}
             <button class="btn btn-sm" type="submit">{{ _("Use as portrait") }}</button></form>
           {% endif %}
-          <form method="post" action="{{ url_for('data.media_delete', mid=m.id) }}">{{ csrf() }}<input type="hidden" name="back" value="{{ back }}">
+          <form method="post" action="{{ url_for('data.media_delete', mid=m.id) }}" {{ confirm_submit(_("Remove the file “{title}”?", title=m.title or m.path)) }}>{{ csrf() }}<input type="hidden" name="back" value="{{ back }}">
             <button class="btn btn-sm btn-danger-ghost" type="submit">{{ _("Remove") }}</button></form>
         </div>
       </li>
