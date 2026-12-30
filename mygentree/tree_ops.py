@@ -139,6 +139,42 @@ def search_people(tree, query):
     return sorted(people, key=model.surname_sort_key)
 
 
+PEOPLE_FILTERS = ("living", "deceased", "no-dates", "no-portrait", "no-parents")
+PEOPLE_SORTS = ("name", "birth", "death")
+
+
+def list_people(tree, query="", sort="name", descending=False, filters=()):
+    """The people list: ``search_people`` narrowed by every filter in ``filters`` and sorted by
+    ``sort`` (unknown dates always last)."""
+    people = search_people(tree, query)
+    filters = set(filters)
+    with_parents = set()
+    if "no-parents" in filters:
+        with_parents = {c["person_id"] for fam in tree["families"].values() if fam["partners"] for c in fam["children"]}
+
+    def dated(p, tag):
+        event = model.event_of(p, tag)
+        return parse_date(event["date"]) if event and event["date"] else None
+
+    def keep(p):
+        deceased = model.event_of(p, "DEAT") is not None
+        return (("living" not in filters or (p["living"] and not deceased))
+                and ("deceased" not in filters or deceased)
+                and ("no-dates" not in filters or not (dated(p, "BIRT") or dated(p, "DEAT")))
+                and ("no-portrait" not in filters or not p["portrait"])
+                and ("no-parents" not in filters or p["id"] not in with_parents))
+
+    if filters:
+        people = [p for p in people if keep(p)]
+    if sort in ("birth", "death"):
+        tag = "BIRT" if sort == "birth" else "DEAT"
+        keyed = [(dated(p, tag), p) for p in people]
+        known = [(d.sort_key(), p) for d, p in keyed if d and d.dates]
+        known.sort(key=lambda kp: kp[0], reverse=descending)
+        return [p for _, p in known] + [p for d, p in keyed if not (d and d.dates)]
+    return people[::-1] if descending else people
+
+
 def lifespan_years(person):
     """``1848–1911``, ``1950–`` or ``?–1911`` from the birth and death years; '' when neither is known."""
     birth, death = model.event_of(person, "BIRT"), model.event_of(person, "DEAT")

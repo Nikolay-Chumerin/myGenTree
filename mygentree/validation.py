@@ -6,7 +6,7 @@ Warnings mark data that is suspicious but kept as-is (odd dates, ages...).
 
 from dataclasses import dataclass
 
-from . import model, tree_ops
+from . import model
 from .dates import parse_date
 from .storage import safe_name
 
@@ -99,8 +99,9 @@ def validate_tree(tree, media_dir=None, portrait_dir=None):
             warn(f"family:{fid}", f"same partner pair as family {seen_sets[key]}")
         seen_sets.setdefault(key, fid)
 
+    in_cycle = _people_in_cycles(tree)
     for pid in people:
-        if _has_cycle(tree, pid):
+        if pid in in_cycle:
             err(f"person:{pid}", "person is their own ancestor (ancestry cycle)")
 
     for pid, p in people.items():
@@ -120,10 +121,50 @@ def validate_tree(tree, media_dir=None, portrait_dir=None):
     return issues
 
 
-def _has_cycle(tree, start):
-    """True when ``start`` is a parent of themselves or of one of their ancestors."""
-    return any(parent == start for pid in tree_ops.ancestors_of(tree, start, include_self=True)
-               for parent, _rel in tree_ops.parents_of(tree, pid))
+def _people_in_cycles(tree):
+    """Ids of everyone who is their own ancestor, in one linear pass (Tarjan's strongly connected components)."""
+    parents = {}
+    for f in tree["families"].values():
+        for c in f["children"]:
+            parents.setdefault(c["person_id"], []).extend(f["partners"])
+    index, low, on_stack, stack, found, counter = {}, {}, set(), [], set(), 0
+    for root in parents:
+        if root in index:
+            continue
+        work = [(root, iter(parents.get(root, ())))]
+        index[root] = low[root] = counter
+        counter += 1
+        stack.append(root)
+        on_stack.add(root)
+        while work:
+            node, it = work[-1]
+            for nxt in it:
+                if nxt == node:
+                    found.add(node)
+                if nxt not in index:
+                    index[nxt] = low[nxt] = counter
+                    counter += 1
+                    stack.append(nxt)
+                    on_stack.add(nxt)
+                    work.append((nxt, iter(parents.get(nxt, ()))))
+                    break
+                if nxt in on_stack:
+                    low[node] = min(low[node], index[nxt])
+            else:
+                work.pop()
+                if work:
+                    low[work[-1][0]] = min(low[work[-1][0]], low[node])
+                if low[node] == index[node]:
+                    component = []
+                    while True:
+                        member = stack.pop()
+                        on_stack.discard(member)
+                        component.append(member)
+                        if member == node:
+                            break
+                    if len(component) > 1:
+                        found.update(component)
+    return found
 
 
 def _check_lifespan(person, label, warn):

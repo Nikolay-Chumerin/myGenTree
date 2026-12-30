@@ -267,7 +267,7 @@ otherwise.
 
 ### Phase 6 — People and data quality
 
-- [ ] **6.1 Sortable, filterable, paged people list** (F7) · M · `feature/people-list`
+- [x] **6.1 Sortable, filterable, paged people list** (F7) · M · `feature/people-list`
   - *Change:*
     - Clicking a column header sorts by name, birth or death (`?sort=birth&dir=desc`, using the date
       sort key).
@@ -278,6 +278,10 @@ otherwise.
   - *Accept:* a 5,000-person tree loads the list in under 300 ms on the server; sorting and filters
     combine with `q`.
   - *Tests:* sort order and filters in `test_web.py`.
+  - *Done as:* `tree_ops.list_people` (search + filters `f=…` + sort, undated last); pages of 100
+    with "Show all"; surname cloud in `<details>` (open up to 100 people); phone table hides *Sex*.
+    5,000 people: ~150 ms per page after making the ancestry-cycle check linear and `default_focus`
+    index-based (both were quadratic). A small pre-existing horizontal overflow at 390 px remains.
 - [ ] **6.2 A "Checks" page for data quality** (F6) · M · *Depends:* none
   - *Change:*
     - Move the validation report from Settings to its own page (`/checks`, reachable from People's

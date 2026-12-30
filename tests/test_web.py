@@ -90,6 +90,36 @@ def test_people_api_finds_people_for_the_picker(app, client):
     assert p["id"] not in ids and gp["id"] in ids
 
 
+def test_people_list_sorts_filters_and_pages(app, client):
+    tree, gp, p, c = seeded(app)
+    gp["events"].append(model.new_event("DEAT", "1990"))
+    storage_of(app).save(tree)
+
+    def names(query):
+        html = client.get("/people" + query).get_data(as_text=True)
+        return re.findall(r'<a href="/people/[0-9a-f-]{36}">([^<]+)</a>', html)
+
+    assert names("") == ["Par Ent", "Chi Ld", "Grand Parent"]  # by surname
+    assert names("?dir=desc") == ["Grand Parent", "Chi Ld", "Par Ent"]
+    assert names("?sort=birth") == ["Par Ent", "Chi Ld", "Grand Parent"]  # undated last
+    assert names("?sort=birth&dir=desc") == ["Chi Ld", "Par Ent", "Grand Parent"]  # still last
+    assert names("?f=deceased") == ["Grand Parent"]
+    assert names("?f=no-parents") == ["Grand Parent"]
+    assert names("?sort=birth&f=no-portrait&q=e") == ["Par Ent", "Grand Parent"]
+    assert names("?f=deceased&f=no-dates") == []
+    html = client.get("/people?sort=death&q=ent").get_data(as_text=True)
+    assert 'name="sort" value="death"' in html and 'aria-sort="ascending"' in html  # the search keeps the sort
+    assert 'href="/people?q=ent&amp;sort=death&amp;f=deceased"' in html  # a chip keeps search and sort
+
+    for i in range(120):
+        extra = model.new_person(given_names=f"Extra{i:03d}", surname="Zz")
+        tree["people"][extra["id"]] = extra
+    storage_of(app).save(tree)
+    assert len(names("")) == 100 and "Page 1 of 2" in client.get("/people").get_data(as_text=True)
+    assert len(names("?page=2")) == 23 and len(names("?page=99")) == 23
+    assert len(names("?all=1")) == 123
+
+
 def test_masthead_search_offers_suggestions(app, client):
     html = client.get("/people").get_data(as_text=True)
     form = re.search(r'<form class="quicksearch".*?</form>', html, re.S).group(0)
