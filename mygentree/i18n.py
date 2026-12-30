@@ -272,7 +272,7 @@ TRANSLATIONS: dict[str, dict[str, str]] = {"ru": {
     "Full ZIP (JSON + media)": "Полный ZIP (JSON + медиа)", "Automatic snapshots": "Автоматические снимки",
     "Written to": "Записываются в", "before destructive imports, restores and sample loading. They are never deleted automatically.":
         "перед заменяющим импортом, восстановлением и загрузкой примера. Автоматически не удаляются.",
-    "No snapshots yet.": "Снимков пока нет.", "Restore": "Восстановить",
+    "No snapshots yet.": "Снимков пока нет.", "Restore": "Восстановить", "Add event": "Добавить событие",
     "Restoring replaces the current tree after validation. A snapshot of the current tree is written first. Upload limit: {mb} MB; ZIP contents limit: {zmb} MB uncompressed.":
         "Восстановление заменяет текущее дерево после проверки. Сначала записывается снимок текущего дерева. Лимит загрузки: {mb} МБ; лимит содержимого ZIP: {zmb} МБ без сжатия.",
     "Replace the current tree with this JSON file?": "Заменить текущее дерево этим JSON-файлом?",

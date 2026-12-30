@@ -9,6 +9,49 @@
   var invalid = document.querySelector('[aria-invalid="true"]');
   if (invalid) { invalid.focus(); invalid.scrollIntoView({ block: "center" }); }
 
+  /* event editor: one blank row; "Add event" fills it first, then copies the <template> row with the next
+     free index;
+     Remove/Restore buttons drive the ev-N-remove boxes and grey the row out */
+  document.querySelectorAll("[data-event-editor]").forEach(function (editor) {
+    var tbody = editor.querySelector("tbody"), template = editor.querySelector("template");
+    var add = editor.querySelector(".add-event");
+    function empty(row) {
+      return Array.prototype.every.call(row.querySelectorAll("input:not([type=checkbox]), select"), function (f) { return !f.value; });
+    }
+    function removable(row) {
+      var box = row.querySelector("input[name$='-remove']");
+      if (!box) return;
+      var label = box.closest("label"), button = document.createElement("button");
+      label.hidden = true;
+      button.type = "button"; button.className = "btn btn-ghost remove-event";
+      function show() {
+        row.classList.toggle("removed", box.checked);
+        button.textContent = box.checked ? editor.dataset.restore : editor.dataset.remove;
+        button.setAttribute("aria-pressed", box.checked ? "true" : "false");
+      }
+      button.addEventListener("click", function () {
+        box.checked = !box.checked; show();
+        box.dispatchEvent(new Event("change", { bubbles: true }));
+      });
+      label.parentNode.appendChild(button);
+      show();
+    }
+    tbody.querySelectorAll("tr[data-spare]").forEach(function (row) { if (empty(row) && !row.querySelector("[aria-invalid]")) row.remove(); });
+    tbody.querySelectorAll("tr").forEach(removable);
+    var next = 0;
+    tbody.querySelectorAll("[name^='ev-']").forEach(function (f) { next = Math.max(next, parseInt(f.name.split("-")[1], 10) + 1); });
+    add.hidden = false;
+    add.addEventListener("click", function () {
+      var last = tbody.lastElementChild;
+      if (last && empty(last) && !last.classList.contains("removed")) { last.querySelector("select").focus(); return; }
+      var html = template.innerHTML.replace(/__i__/g, String(next++));
+      tbody.insertAdjacentHTML("beforeend", html);
+      var row = tbody.lastElementChild;
+      removable(row);
+      row.querySelector("select").focus();
+    });
+  });
+
   var guarded = Array.prototype.slice.call(document.querySelectorAll("form[data-guard]"));
   var dirty = guarded.filter(function (f) { return f.hasAttribute("data-dirty"); });
   function discard() { return confirm(body.dataset.discard); }
