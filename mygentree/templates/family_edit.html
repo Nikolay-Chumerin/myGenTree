@@ -1,5 +1,5 @@
 {% extends "base.html" %}
-{% from "_macros.html" import csrf, person_link, lifespan, event_rows, media_block %}
+{% from "_macros.html" import csrf, confirm_submit, person_link, lifespan, event_rows, media_block %}
 {% block title %}{{ _("Edit union") }}{% endblock %}
 {% block content %}
 {% set back = url_for('people.family_edit', fid=family.id) %}
@@ -43,12 +43,12 @@
       <h2>{{ _("Partners") }}</h2>
       <ul class="plain">{% for p in partners %}
         <li>{{ person_link(p) }} {{ lifespan(p) }}
-          <form method="post" action="{{ url_for('people.family_unlink', fid=family.id) }}" class="inline">{{ csrf() }}
+          <form method="post" action="{{ url_for('people.family_unlink', fid=family.id) }}" class="inline" {{ confirm_submit(_("Unlink {name} from this union?", name=display_name(p))) }}>{{ csrf() }}
             <input type="hidden" name="person_id" value="{{ p.id }}"><input type="hidden" name="as" value="partner"><input type="hidden" name="back" value="{{ back }}">
             <button class="btn btn-sm btn-ghost" type="submit">{{ _("Unlink") }}</button></form></li>
       {% else %}<li class="muted">{{ _("No partners linked.") }}</li>{% endfor %}</ul>
       {% for c, rel in children %}{% if loop.first %}<h3>{{ _("Unlink a child") }}</h3>{% endif %}
-        <form method="post" action="{{ url_for('people.family_unlink', fid=family.id) }}" class="inline">{{ csrf() }}
+        <form method="post" action="{{ url_for('people.family_unlink', fid=family.id) }}" class="inline" {{ confirm_submit(_("Unlink {name} from this union?", name=display_name(c))) }}>{{ csrf() }}
           <input type="hidden" name="person_id" value="{{ c.id }}"><input type="hidden" name="as" value="child"><input type="hidden" name="back" value="{{ back }}">
           <button class="btn btn-sm btn-ghost" type="submit">{{ _("Unlink {name}", name=display_name(c)) }}</button></form>
       {% endfor %}
