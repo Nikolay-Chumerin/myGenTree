@@ -1061,25 +1061,17 @@
   (function autoRedraw() {
     var form = document.getElementById("tree-controls");
     if (!form) return;
-    var focusSel = form.elements.focus, depth = form.elements.depth;
-    var submitted = false, stepping = false, pending = false, timer = null;
-    var startFocus = focusSel.value, startDepth = depth.value;
+    var focus = form.elements.focus, depth = form.elements.depth;
+    var submitted = false, timer = null;
+    var startFocus = focus.value, startDepth = depth.value;
     function go() {
       clearTimeout(timer);
-      if (submitted || (focusSel.value === startFocus && depth.value === startDepth)) return;
+      if (submitted || (focus.value === startFocus && depth.value === startDepth)) return;
       if (!depth.checkValidity()) { depth.reportValidity(); return; }
       submitted = true;
       form.submit();
     }
-    // Arrow/letter keys on a closed <select> fire "change" per step: treat those as browsing and
-    // redraw on Enter or when the field is left. A pick from the open list redraws at once.
-    focusSel.addEventListener("keydown", function (e) {
-      if (e.key === "Enter" && pending) { e.preventDefault(); go(); }
-      else if (e.key !== "Enter" && e.key !== "Tab" && e.key !== "Escape") stepping = true;
-    });
-    focusSel.addEventListener("keyup", function () { stepping = false; });
-    focusSel.addEventListener("change", function () { if (stepping) pending = true; else go(); });
-    focusSel.addEventListener("blur", function () { if (pending) go(); });
+    focus.addEventListener("change", go);  /* the person picker's hidden field: a person was chosen */
     depth.addEventListener("input", function () { clearTimeout(timer); timer = setTimeout(go, 600); });
     depth.addEventListener("blur", go);
     form.addEventListener("submit", function (e) { e.preventDefault(); go(); });

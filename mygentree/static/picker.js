@@ -14,7 +14,8 @@
     var input = document.createElement("input");
     input.type = "text"; input.className = "picker-input"; input.autocomplete = "off"; input.spellcheck = false;
     input.placeholder = body.dataset.pickerPlaceholder || "";
-    input.value = select ? (select.value ? select.options[select.selectedIndex].text.trim() : "") : (hidden.dataset.label || "");
+    var chosen = select ? (select.value ? select.options[select.selectedIndex] : null) : hidden;
+    input.value = chosen ? chosen.dataset.label || "" : "";
     input.setAttribute("role", "combobox");
     input.setAttribute("aria-autocomplete", "list");
     input.setAttribute("aria-expanded", "false");

@@ -72,8 +72,8 @@ def test_person_selects_list_surname_first_sorted(app, client):
     options = re.findall(r'<option value="[0-9a-f-]{36}">([^<·]+)', html)
     assert [o.strip() for o in options[:3]] == ["Ent Par", "Ld Chi", "Aaron"]
     tree_html = client.get(f"/tree?focus={gp['id']}").get_data(as_text=True)
-    focus_select = re.search(r'<select name="focus">.*?</select>', tree_html, re.S).group(0)
-    assert re.findall(r'<option value="[0-9a-f-]{36}"[^>]*>([^<]+)', focus_select) == ["Ent Par", "Ld Chi", "Parent Grand", "Aaron"]
+    focus_select = re.search(r'<select name="focus"[^>]*>.*?</select>', tree_html, re.S).group(0)
+    assert [o.strip() for o in re.findall(r'<option value="[0-9a-f-]{36}"[^>]*>([^<·]+)', focus_select)] == ["Ent Par", "Ld Chi", "Parent Grand", "Aaron"]
 
 def test_people_api_finds_people_for_the_picker(app, client):
     tree, gp, p, c = seeded(app)
@@ -357,7 +357,7 @@ def test_start_page_shows_descendants_of_oldest_ancestor(app, client):
     tree, gp, p, c = seeded(app)
     html = client.get("/").get_data(as_text=True)
     assert 'id="tree-svg"' in html
-    assert f'<option value="{gp["id"]}" selected>' in html
+    assert f'<option value="{gp["id"]}" selected data-label="Grand Parent">' in html
     assert 'name="depth" min="0" max="8" value="8"' in html  # whole tree sent; the client folds it
     assert "Register overview" in client.get("/people").get_data(as_text=True)
 
@@ -558,10 +558,15 @@ def test_large_trees_get_a_picker_instead_of_a_select_of_everyone(app, client):
         html = client.get(path).get_data(as_text=True)
         assert "data-picker" in html and 'name="existing_id" value=""' in html
         assert not re.search(r'<select name="existing_id"', html) and "Extra7 " not in html
+    for path in ("/settings", "/data", f"/tree?focus={p['id']}"):  # the other person fields
+        html = client.get(path).get_data(as_text=True)
+        assert "data-picker" in html and not person_option.search(html), path
+    tree_html = client.get(f"/tree?focus={p['id']}").get_data(as_text=True)
+    assert f'name="focus" value="{p["id"]}" data-label="Par Ent"' in tree_html
     assert f'data-exclude="{p["id"]}"' in client.get(f"/people/{p['id']}").get_data(as_text=True)
     r = post(client, f"/people/{p['id']}/relate", role="sibling", existing_id=gp["id"])
     html = r.get_data(as_text=True)
-    assert r.status_code == 422 and f'name="existing_id" value="{gp["id"]}" data-label="Parent Grand"' in html
+    assert r.status_code == 422 and f'name="existing_id" value="{gp["id"]}" data-label="Grand Parent"' in html
     r = post(client, f"/people/{c['id']}/relate", role="partner", existing_id=gp["id"])
     assert r.status_code == 302 and any(set(f["partners"]) == {c["id"], gp["id"]} for f in storage_of(app).load()["families"].values())
 

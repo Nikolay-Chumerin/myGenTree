@@ -354,6 +354,7 @@ dl.events { margin: 0; } .event { display: grid; grid-template-columns: 9rem 1fr
 .tree-controls .controls { display: flex; gap: .7rem; align-items: flex-end; flex-wrap: wrap; }
 .tree-controls .controls label { font-size: .8rem; }
 .tree-controls input[type=number] { width: 5rem; }
+.tree-controls .picker-input { width: 16rem; }
 .tree-stage { position: relative; height: min(70vh, 760px); border: 1px solid var(--rule); border-radius: var(--radius);
   background: rgba(255,255,255,.35) radial-gradient(circle, rgba(28,34,51,.12) 1px, transparent 1px) 0 0 / 22px 22px; overflow: hidden; }
 .tree-toolbar { position: absolute; top: .6rem; left: .6rem; z-index: 2; display: flex; gap: .3rem; align-items: center; }
@@ -448,8 +449,8 @@ dl.events { margin: 0; } .event { display: grid; grid-template-columns: 9rem 1fr
   .tree-controls h1 { font-size: 1.3rem; }
   .tree-controls .eyebrow { display: none; }
   .tree-controls .controls { width: 100%; flex-wrap: nowrap; }
-  .tree-controls .controls label:first-child { flex: 1; min-width: 0; }
-  .tree-controls select { width: 100%; }
+  .tree-controls .controls > :first-child { flex: 1; min-width: 0; }
+  .tree-controls select, .tree-controls .picker-input { width: 100%; }
   .tree-stage { border-radius: calc(var(--radius) / 2); }
   .tree-toolbar { top: .4rem; left: .4rem; right: .4rem; flex-wrap: wrap; }
   .tree-toolbar .hint { display: none !important; }
