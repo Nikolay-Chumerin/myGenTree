@@ -114,6 +114,24 @@
 </div>
 {% endmacro %}
 
+{# a union's events, its children's relations and notes, edited in place on a profile (posts to family_edit and
+   comes back to ``back``#union-<id>); files and deleting stay on the union's own page #}
+{% macro union_editor(family, people, back, label=none) %}
+<details class="add-rel union-edit edit-only" id="union-{{ family.id }}"><summary>{{ label or _("Edit union") }}</summary>
+  <form method="post" action="{{ url_for('people.family_edit', fid=family.id) }}" class="stack" data-guard>
+    {{ csrf() }}<input type="hidden" name="back" value="{{ back }}#union-{{ family.id }}">
+    {{ event_rows(family.events, FAMILY_EVENT_TYPES, blank=1) }}
+    {% set kids = family.children|selectattr('person_id', 'in', people)|list %}
+    {% if kids %}<fieldset class="child-relations"><legend>{{ _("Children") }}</legend>
+      {% for ch in kids %}<label>{{ display_name(people[ch.person_id]) }} <select name="rel-{{ ch.person_id }}">{% for r, label in [('birth', _("biological")), ('adopted', _("adopted")), ('foster', _("foster")), ('step', _("step"))] %}<option value="{{ r }}"{% if r == ch.relation %} selected{% endif %}>{{ label }}</option>{% endfor %}</select></label>{% endfor %}
+    </fieldset>{% endif %}
+    <label>{{ _("Notes") }} <textarea name="notes" rows="3">{{ family.notes }}</textarea></label>
+    <div class="actions"><button class="btn btn-sm btn-primary" type="submit">{{ _("Save union") }}</button>
+      <a class="btn btn-sm btn-ghost" href="{{ url_for('people.family_edit', fid=family.id, back=back) }}">{{ _("Files and more") }}</a></div>
+  </form>
+</details>
+{% endmacro %}
+
 {% macro event_list(events) %}
 <dl class="events">
   {% for ev in events %}

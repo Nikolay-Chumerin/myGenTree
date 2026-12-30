@@ -237,7 +237,7 @@ otherwise.
 
 ### Phase 5 — Unions edited in place
 
-- [ ] **5.1 Union editing on the profile** (F5, F14) · L · `feature/union-in-place`
+- [x] **5.1 Union editing on the profile** (F5, F14) · L · `feature/union-in-place`
   - *Change:*
     - In the profile's edit mode, each union block in *Partners & children* gets an inline "Edit" that
       expands into a form: marriage and divorce events (`event_rows` with family types), notes, each
@@ -250,6 +250,11 @@ otherwise.
   - *Accept:* the usual union tasks (set the wedding date, change a child to adopted, add a child) can be
     done without leaving the profile, and the user returns to where they started.
   - *Tests:* posting from the profile redirects back; `back` is respected; the old URL still works.
+  - *Done as:* an *Edit union* / *Edit parents' union* section (`union_editor` macro) under each union in
+    edit mode: events, each child's relation and notes, returning to `#union-<id>`. Partners and children are
+    added and unlinked with the forms already on the profile; files and deleting stay on the union's page,
+    which keeps `back` and links back to every partner. The event editor now switches to its card layout by
+    its own width (a container query), so it fits the narrow column and no longer overflows at 1024 px.
 - [ ] **5.2 One name for "union"** (F12) · S
   - *Change:* pick one term per language: EN "Partnership" or keep "Union"; RU «Союз» or «Семья». Use it
     everywhere (headings, buttons, flashes, docs); "Unlink" means "remove from this union", "Remove"

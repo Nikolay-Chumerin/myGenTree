@@ -139,6 +139,7 @@ TRANSLATIONS: dict[str, dict[str, str]] = {"ru": {
     "This file is larger than the upload limit of {mb} MB.": "Файл больше допустимого размера загрузки ({mb} МБ).",
     "Did you mean …?": "Возможно, вы имели в виду …?", "This looks like someone already in the tree.": "Похоже, этот человек уже есть в дереве.",
     "No, create a new person": "Нет, создать нового человека", "Create anyway": "Всё равно создать",
+    "Files and more": "Файлы и другое",
     "Undo": "Отменить", "Undone: {action}": "Отменено: {action}",
     "This can no longer be undone.": "Это действие уже нельзя отменить.",
     "This can no longer be undone: the tree has been changed since.": "Это действие уже нельзя отменить: после него дерево изменилось.",

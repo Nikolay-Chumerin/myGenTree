@@ -2,7 +2,7 @@
 {% from "_macros.html" import csrf, person_link, lifespan, event_rows, media_block %}
 {% block title %}{{ _("Edit union") }}{% endblock %}
 {% block content %}
-{% set back = url_for('people.family_edit', fid=family.id) %}
+{% set here = url_for('people.family_edit', fid=family.id, back=back or none) %}
 <div class="page-head">
   <div><p class="eyebrow">{{ _("Union / family") }}</p>
     <h1>{% for p in partners %}{{ display_name(p) }}{% if not loop.last %} &amp; {% endif %}{% else %}{{ _("Unknown partners") }}{% endfor %}</h1></div>
@@ -11,7 +11,7 @@
 <div class="profile-grid">
   <form method="post" class="editor stack" data-guard{% if g.form_errors %} data-dirty{% endif %}>
     {{ csrf() }}
-    <input type="hidden" name="back" value="{{ back }}">
+    <input type="hidden" name="back" value="{{ back or here }}">
     <section class="card">
       <h2>{{ _("Events") }}</h2>
       {{ event_rows(family.events, FAMILY_EVENT_TYPES) }}
@@ -36,7 +36,8 @@
       <label>{{ _("Notes") }} <textarea name="notes" rows="4">{{ family.notes }}</textarea></label>
     </section>
     <div class="actions"><button class="btn btn-primary" type="submit">{{ _("Save union") }}</button>
-      {% if partners %}<a class="btn btn-ghost" href="{{ url_for('people.person_view', pid=partners[0].id) }}">{{ _("Back to {name}", name=display_name(partners[0])) }}</a>{% endif %}</div>
+      {% if back %}<a class="btn btn-ghost" href="{{ back }}">{{ _("Back") }}</a>{% endif %}
+      {% for p in partners %}{% set to = url_for('people.person_view', pid=p.id) %}{% if not back or back.split('#')[0] != to %}<a class="btn btn-ghost" href="{{ to }}">{{ _("Back to {name}", name=display_name(p)) }}</a>{% endif %}{% endfor %}</div>
   </form>
   <aside class="stack">
     <section class="card">
@@ -44,16 +45,16 @@
       <ul class="plain">{% for p in partners %}
         <li>{{ person_link(p) }} {{ lifespan(p) }}
           <form method="post" action="{{ url_for('people.family_unlink', fid=family.id) }}" class="inline">{{ csrf() }}
-            <input type="hidden" name="person_id" value="{{ p.id }}"><input type="hidden" name="as" value="partner"><input type="hidden" name="back" value="{{ back }}">
+            <input type="hidden" name="person_id" value="{{ p.id }}"><input type="hidden" name="as" value="partner"><input type="hidden" name="back" value="{{ here }}">
             <button class="btn btn-sm btn-ghost" type="submit">{{ _("Unlink") }}</button></form></li>
       {% else %}<li class="muted">{{ _("No partners linked.") }}</li>{% endfor %}</ul>
       {% for c, rel in children %}{% if loop.first %}<h3>{{ _("Unlink a child") }}</h3>{% endif %}
         <form method="post" action="{{ url_for('people.family_unlink', fid=family.id) }}" class="inline">{{ csrf() }}
-          <input type="hidden" name="person_id" value="{{ c.id }}"><input type="hidden" name="as" value="child"><input type="hidden" name="back" value="{{ back }}">
+          <input type="hidden" name="person_id" value="{{ c.id }}"><input type="hidden" name="as" value="child"><input type="hidden" name="back" value="{{ here }}">
           <button class="btn btn-sm btn-ghost" type="submit">{{ _("Unlink {name}", name=display_name(c)) }}</button></form>
       {% endfor %}
     </section>
-    {{ media_block(media, 'family', family.id, back, missing_media) }}
+    {{ media_block(media, 'family', family.id, here, missing_media) }}
     <p class="muted small">ID <code>{{ family.id }}</code>{% if family.gedcom_id %} · GEDCOM <code>{{ family.gedcom_id }}</code>{% endif %}</p>
   </aside>
 </div>
