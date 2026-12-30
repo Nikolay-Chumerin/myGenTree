@@ -167,7 +167,7 @@ otherwise.
     tree's relate dialog (`tree.html`, `tree.js`).
   - *Accept:* no `person_select` with the full tree is left (`grep person_select` finds only the macro
     and the fallback).
-- [ ] **2.4 Header search with suggestions** · S · *Depends:* 2.2
+- [x] **2.4 Header search with suggestions** · S · *Depends:* 2.2
   - *Change:* the masthead search shows the top 8 matches as you type. Enter on a match opens the
     profile; Enter on free text opens the list, as now.
   - *Accept:* with three keystrokes and Enter you land on a profile.

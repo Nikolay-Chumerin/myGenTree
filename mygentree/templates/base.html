@@ -27,9 +27,10 @@
       <a href="{{ href }}" {% if request_path.startswith(href) or request_path.startswith(prefixes) %}aria-current="page"{% endif %}>{{ label }}</a>
     {% endfor %}
   </nav>
-  <form class="quicksearch" action="{{ url_for('people.people_list') }}" method="get" role="search">
+  <form class="quicksearch" action="{{ url_for('people.people_list') }}" method="get" role="search"
+        data-api="{{ url_for('people.people_json') }}" data-person-url="{{ url_for('people.person_view', pid='PID') }}">
     <label class="visually-hidden" for="q">{{ _('Search people') }}</label>
-    <input id="q" name="q" type="search" placeholder="{{ _('Search people…') }}" autocomplete="off">
+    <input id="q" name="q" type="search" placeholder="{{ _('Search people…') }}" autocomplete="off" data-suggest>
   </form>
   <div class="prefs">
     <form method="post" action="{{ url_for('auth.prefs') }}" class="inline">
