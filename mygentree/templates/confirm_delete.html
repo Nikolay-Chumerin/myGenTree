@@ -6,7 +6,7 @@
   <p class="eyebrow">{{ _("Destructive action") }}</p>
   <h1>{{ title }}</h1>
   <p>{{ details }}</p>
-  <p class="hint">{{ _("A copy of the previous state is not kept automatically for single edits. Use Backup if you want a snapshot first.") }}</p>
+  <p class="hint">{{ _("You can undo this right afterwards, as long as nothing else is changed first.") }}</p>
   <form method="post" class="actions">
     {{ csrf() }}
     <button type="submit" class="btn btn-danger">{{ _("Yes, delete") }}</button>

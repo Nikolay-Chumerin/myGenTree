@@ -1,16 +1,22 @@
 """File-backed storage: canonical JSON, atomic writes, backups, media paths."""
 
+import hashlib
 import json
 import os
+import re
+import secrets
 import shutil
 import tempfile
 import threading
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 from pathlib import Path
 
 from .model import SCHEMA_VERSION, empty_tree
 
 _write_lock = threading.Lock()
+
+# undo snapshots kept: at most this many, none older than this many days
+UNDO_KEEP, UNDO_DAYS = 20, 7
 
 
 def user_config_dir():
@@ -39,6 +45,8 @@ class Storage:
         self.media_dir = self.data_dir / "media"
         self.portrait_dir = self.data_dir / "portraits"
         self.backup_dir = self.data_dir / "backups"
+        # one folder per undoable action: the tree before it, files it removed and meta.json
+        self.undo_dir = self.backup_dir / "undo"
         self.tmp_dir = self.data_dir / "tmp"
         # sync with a data repository: config.json (credentials; never synced) and base.json (copy after the last sync)
         self.sync_dir = self.data_dir / "sync"
@@ -105,6 +113,61 @@ class Storage:
     def list_backups(self):
         return sorted(self.backup_dir.glob("tree-*.json"), reverse=True)
 
+    def tree_hash(self):
+        try:
+            return hashlib.sha256(self.tree_path.read_bytes()).hexdigest()
+        except FileNotFoundError:
+            return ""
+
+    def undo_snapshot(self):
+        """Start an undo snapshot before a destructive action (see ``UndoSnapshot``)."""
+        return UndoSnapshot(self)
+
+    def undo(self, token):
+        """Put the tree and files back as they were before the action of snapshot ``token``.
+        Returns (meta, None) on success, else (meta or None, "gone" | "changed")."""
+        folder = self._undo_folder(token)
+        meta = _read_json(folder / "meta.json") if folder else None
+        if not meta:
+            return None, "gone"
+        with _write_lock:
+            if self.tree_hash() != meta.get("after"):
+                return meta, "changed"
+            before = folder / "tree.json"
+            if before.exists():
+                write_atomic(self.tree_path, before.read_text(encoding="utf-8"))
+            else:
+                self.tree_path.unlink(missing_ok=True)
+        for kind in ("media", "portraits"):
+            for path in sorted((folder / kind).glob("*")) if (folder / kind).is_dir() else ():
+                target = self.path_in(kind, path.name)
+                if not target.exists():
+                    shutil.move(path, target)
+        shutil.rmtree(folder, ignore_errors=True)
+        return meta, None
+
+    def prune_undo(self, now=None):
+        """Drop undo snapshots beyond the newest UNDO_KEEP or older than UNDO_DAYS, and unfinished ones."""
+        now = now or datetime.now(timezone.utc)
+        finished, stamp = [], lambda m: m.get("created", "")
+        for folder in self.undo_dir.glob("*") if self.undo_dir.is_dir() else ():
+            meta = _read_json(folder / "meta.json")
+            if meta:
+                finished.append((stamp(meta), folder))
+            elif now.timestamp() - folder.stat().st_mtime > 3600:
+                shutil.rmtree(folder, ignore_errors=True)
+        finished.sort(reverse=True)
+        oldest = (now - timedelta(days=UNDO_DAYS)).strftime("%Y-%m-%dT%H:%M:%S.%fZ")
+        for i, (created, folder) in enumerate(finished):
+            if i >= UNDO_KEEP or created < oldest:
+                shutil.rmtree(folder, ignore_errors=True)
+
+    def _undo_folder(self, token):
+        if not isinstance(token, str) or not re.fullmatch(r"[0-9a-f]{16}", token):
+            return None
+        folder = self.undo_dir / token
+        return folder if folder.is_dir() else None
+
     def path_in(self, folder, name):
         """Path of file ``name`` in the "media" or "portraits" folder; ValueError unless it is a
         plain file name that stays inside that folder (symlinks pointing elsewhere included)."""
@@ -127,6 +190,47 @@ class Storage:
             n += 1
             candidate = f"{stem}-{n}.{ext}"
         return candidate
+
+
+class UndoSnapshot:
+    """The tree as it was before a destructive action, plus the files the action removes (moved here
+    with ``keep`` instead of being deleted). ``finish`` records the tree as saved after the action:
+    undo is only allowed while tree.json is still exactly that."""
+
+    def __init__(self, storage):
+        self.storage = storage
+        self.token = secrets.token_hex(8)
+        self.dir = storage.undo_dir / self.token
+        self.dir.mkdir(parents=True)
+        if storage.tree_path.exists():
+            with _write_lock:
+                shutil.copy2(storage.tree_path, self.dir / "tree.json")
+
+    def keep(self, kind, name):
+        """Move file ``name`` out of "media" or "portraits" into the snapshot."""
+        try:
+            path = self.storage.path_in(kind, name)
+        except ValueError:
+            return
+        if path.is_file():
+            (self.dir / kind).mkdir(exist_ok=True)
+            shutil.move(path, self.dir / kind / name)
+
+    def finish(self, label, back):
+        """Seal the snapshot after the action was saved; returns its token."""
+        meta = {"label": label, "back": back, "after": self.storage.tree_hash(),
+                "created": datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%S.%fZ")}
+        write_atomic(self.dir / "meta.json", dumps(meta))
+        self.storage.prune_undo()
+        return self.token
+
+
+def _read_json(path):
+    try:
+        data = json.loads(Path(path).read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return None
+    return data if isinstance(data, dict) else None
 
 
 def clean_settings(stored):

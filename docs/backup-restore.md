@@ -104,6 +104,15 @@ both copies keeps this copy's version.
 `pre-import` (replace-mode GEDCOM import), `pre-restore`, `pre-pull`, `pre-sync`, `pre-sample`. They are never deleted
 automatically; prune them by hand if the folder grows.
 
+## Undo
+
+Deleting a person or a union, unlinking, merging unions and removing a portrait, photo or file show an
+**Undo** button in the message that follows. Before the action, `backups/undo/<token>/` receives a copy of
+`tree.json`; files the action removes are moved there instead of being deleted, and `meta.json` records a
+hash of the tree as saved afterwards. Undo puts both back, but only while `tree.json` is unchanged since the
+action — after any other edit it is refused. The newest 20 snapshots are kept for up to 7 days. They are not
+part of the ZIP backup or of *Sync*.
+
 ## Manual recovery
 
 1. Stop the container (`docker compose stop`).

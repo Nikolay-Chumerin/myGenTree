@@ -23,6 +23,20 @@ def test_load_empty_dir_gives_empty_tree(storage):
     assert storage.media_dir.is_dir() and storage.backup_dir.is_dir()
 
 
+def test_undo_snapshots_are_pruned(storage):
+    from datetime import datetime, timedelta, timezone
+    storage.save(make_tree()[0])
+    tokens = [storage.undo_snapshot().finish(f"action {i}", "/") for i in range(22)]
+    kept = {f.name for f in storage.undo_dir.iterdir()}
+    assert len(kept) == 20 and set(tokens[-20:]) == kept
+    storage.undo_snapshot()  # never finished, e.g. the action failed
+    storage.prune_undo(now=datetime.now(timezone.utc) + timedelta(hours=2))
+    assert {f.name for f in storage.undo_dir.iterdir()} == kept
+    storage.prune_undo(now=datetime.now(timezone.utc) + timedelta(days=8))
+    assert not any(storage.undo_dir.iterdir())
+    assert storage.undo(tokens[-1]) == (None, "gone")
+
+
 def test_save_is_deterministic_and_roundtrips(storage):
     tree, gp, p, c = make_tree()
     storage.save(tree)
