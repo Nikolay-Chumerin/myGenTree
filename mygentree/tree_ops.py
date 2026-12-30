@@ -139,6 +139,30 @@ def search_people(tree, query):
     return sorted(people, key=model.surname_sort_key)
 
 
+def lifespan_years(person):
+    """``1848–1911``, ``1950–`` or ``?–1911`` from the birth and death years; '' when neither is known."""
+    birth, death = model.event_of(person, "BIRT"), model.event_of(person, "DEAT")
+    born = parse_date(birth["date"]).year() if birth else None
+    died = parse_date(death["date"]).year() if death else None
+    if born is None and died is None:
+        return ""
+    return f"{born or '?'}–{died or ('?' if death else '')}"
+
+
+def pick_summary(tree, person_id, native=False, words=None):
+    """What a person picker shows to tell namesakes apart: name, years and parents."""
+    p = tree["people"][person_id]
+    parents = [tree["people"][pid] for pid, _ in parents_of(tree, person_id) if pid in tree["people"]]
+    return {
+        "id": p["id"],
+        "name": model.display_name(p, native, words),
+        "lifespan": lifespan_years(p),
+        "parents": [model.display_name(q, native, words, patronymic=False) for q in parents],
+        "portrait": bool(p["portrait"]),
+        "crop": model.portrait_crop(p),
+    }
+
+
 # ---------- tree layout data ----------
 
 def children_by_age(tree, fam):

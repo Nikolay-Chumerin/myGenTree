@@ -75,6 +75,21 @@ def test_person_selects_list_surname_first_sorted(app, client):
     focus_select = re.search(r'<select name="focus">.*?</select>', tree_html, re.S).group(0)
     assert re.findall(r'<option value="[0-9a-f-]{36}"[^>]*>([^<]+)', focus_select) == ["Ent Par", "Ld Chi", "Parent Grand", "Aaron"]
 
+def test_people_api_finds_people_for_the_picker(app, client):
+    tree, gp, p, c = seeded(app)
+    for i in range(60):
+        extra = model.new_person(given_names=f"Пётр{i}", surname="Ёлкин")
+        tree["people"][extra["id"]] = extra
+    storage_of(app).save(tree)
+    assert client.get("/api/people?q=PAR%20ent").get_json()[0] == {
+        "id": p["id"], "name": "Par Ent", "lifespan": "1950–", "parents": ["Grand Parent"], "portrait": "", "style": ""}
+    assert len(client.get("/api/people?q=петр%20елкин").get_json()) == 20  # ё/е-insensitive, default limit
+    assert len(client.get("/api/people?q=ЁЛКИН&limit=500").get_json()) == 50
+    assert len(client.get("/api/people?q=ёлкин&limit=x").get_json()) == 20
+    ids = [x["id"] for x in client.get(f"/api/people?q=ent&exclude={p['id']}&limit=50").get_json()]
+    assert p["id"] not in ids and gp["id"] in ids
+
+
 # ---------- auth / csrf ----------
 
 def test_health_is_public(anon):
@@ -82,7 +97,8 @@ def test_health_is_public(anon):
     assert r.status_code == 200 and r.get_json()["status"] == "ok"
 
 
-@pytest.mark.parametrize("url", ["/", "/tree", "/people", "/settings", "/backup/tree.json", "/api/tree.json?focus=x"])
+@pytest.mark.parametrize("url", ["/", "/tree", "/people", "/settings", "/backup/tree.json", "/api/tree.json?focus=x",
+                                 "/api/people?q=a"])
 def test_routes_require_login(anon, url):
     r = anon.get(url)
     assert r.status_code == 302 and "/login" in r.headers["Location"]
